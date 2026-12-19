@@ -66,7 +66,7 @@ def create_app(agent_name: str, handler=None, async_handler=None, cors=False) ->
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "agent": agent_name, "version": "0.1.0-day3" if handler else "0.1.0-day1"}
+        return {"status": "ok", "agent": agent_name, "build": "20261218o", "version": "0.1.0-day3" if handler else "0.1.0-day1"}
 
     @app.get("/.well-known/agent.json")
     def agent_card():

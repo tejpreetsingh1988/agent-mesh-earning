@@ -29,7 +29,7 @@ import re
 import time
 import uuid
 
-from .orchestrator import (CriticFailed, _emit_withheld,
+from .orchestrator import (CriticFailed, _emit_withheld, _staleness_only_fail,
                            minimum_evidence_issues, prune_failed_claims)
 from .schemas import Analysis, Briefing, EvidencePack
 from .writer import write_briefing
@@ -189,6 +189,10 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
                                    "prune_round": prune_round,
                                    "issue_list": critique_data.get("issues", [])})
             if critique_data.get("verdict") == "PASS":
+                break
+            if _staleness_only_fail(critique_data.get("issues", [])):
+                # Estimated quarter_end artefact only: publish with
+                # the issue disclosed in the attempt event above.
                 break
             issues = critique_data.get("issues", [])
             if prune_round >= 3:

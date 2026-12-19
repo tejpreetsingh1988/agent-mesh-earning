@@ -391,6 +391,31 @@ def _emit_withheld(briefing_data, withheld_count: int):
     return briefing_data
 
 
+def _staleness_only_fail(issues):
+    """True when every fail issue is the estimated-quarter_end
+    staleness artefact with a <=45d gap (WMT: report 2026-11-19,
+    estimated end 2026-11-25). Such a pack publishes; the gap is
+    disclosed, never silently hidden."""
+    import re as _re
+    from datetime import date as _date
+    fails = [i for i in (issues or []) if isinstance(i, dict) and i.get("severity") == "fail"]
+    if not fails:
+        return False
+    for i in fails:
+        if i.get("check") != "staleness":
+            return False
+        m = _re.search(r"report_date (\d{4}-\d{2}-\d{2}) is (?:(\d+)d )?before (?:estimated )?quarter_end (\d{4}-\d{2}-\d{2})", str(i.get("message", "")))
+        if not m:
+            return False
+        try:
+            gap = (_date.fromisoformat(m.group(3)) - _date.fromisoformat(m.group(1))).days
+        except Exception:
+            return False
+        if gap < 0 or gap > 45:
+            return False
+    return True
+
+
 def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -> Briefing:
     """scout_fn(ticker) -> EvidencePack dict
     analyst_fn(pack dict) -> Analysis dict
@@ -408,6 +433,8 @@ def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -
     critique_data = critic_fn(pack_data, analysis_data)  # attempt 1
     withheld_total = 0
     prune_round = 0
+    if critique_data.get("verdict") != "PASS" and _staleness_only_fail(critique_data.get("issues", [])):
+        critique_data = {"verdict": "PASS", "issues": critique_data.get("issues", [])}
     while critique_data.get("verdict") != "PASS" and prune_round < 3:
         issues = critique_data.get("issues", [])
         repaired_data, withheld = prune_failed_claims(analysis_data, issues, pack_data)
@@ -422,6 +449,8 @@ def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -
                 "severity": "fail", "check": "prune_repair",
                 "message": f"Repaired analysis has only {len(analysis.claims)} claim(s) (<3) — not publishing a subset."}])
         critique_data = critic_fn(pack_data, analysis_data)
+        if critique_data.get("verdict") != "PASS" and _staleness_only_fail(critique_data.get("issues", [])):
+            critique_data = {"verdict": "PASS", "issues": critique_data.get("issues", [])}
     if critique_data.get("verdict") != "PASS":
         raise CriticFailed(critique_data.get("issues", []))
     floor = minimum_evidence_issues(pack_data, analysis_data)

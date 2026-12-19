@@ -485,6 +485,32 @@ def collect_evidence(ticker: str, mcp_call, quarter: str = "") -> EvidencePack:
         quarter_end = date.fromisoformat(quarter_end_str)
     except ValueError:
         quarter_end = date.fromisoformat(report_date_str)
+    # WMT class (Dec 18): estimated quarter_end after the report
+    # date is an artefact (fiscal calendars, shares-cover dates).
+    # A quarter cannot end after it was reported: clamp to the
+    # latest real fact period on/before the report date.
+    try:
+        _rd = date.fromisoformat(report_date_str)
+        if quarter_end > _rd:
+            _cands = []
+            for _f in (facts_list or []):
+                if "shares" in str(getattr(_f, "metric", "")).lower():
+                    continue
+                try:
+                    _pd = date.fromisoformat(str(_f.period))
+                except Exception:
+                    continue
+                if _pd <= _rd:
+                    _cands.append(_pd)
+            _clamped = max(_cands) if _cands else _rd
+            missing.append(
+                f"Estimated quarter end {quarter_end} was after the "
+                f"report date {report_date_str}; using {_clamped} "
+                "(latest fact period on/before the report).")
+            quarter_end = _clamped
+            quarter_end_str = _clamped.isoformat()
+    except Exception:
+        pass
     quarter_label = quarter or _quarter_label(quarter_end_str)
 
     # 6. Earnings-call transcript (management commentary only — never

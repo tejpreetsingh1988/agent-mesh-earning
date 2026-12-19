@@ -2398,3 +2398,35 @@ body.focus-mode .skip-link:not(.skip-link-briefing){display:none}
 .issue-raw{font-size:12px;color:var(--muted-foreground)}
 .chart-load-error,.offline-banner{padding:12px 14px;border:1px dashed var(--border);border-radius:10px;color:var(--muted-foreground);font-size:14px}
 .offline-banner{position:sticky;top:0;z-index:60;text-align:center;background:color-mix(in srgb,var(--cat-amber) 18%,var(--background))}
+
+/* ---- Round 21:48 creative/a11y layer ---- */
+::placeholder{color:var(--muted-foreground);opacity:1}
+:focus-visible{outline:2px solid var(--accent,#2dd4bf);outline-offset:2px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
+  background:radial-gradient(900px 500px at 85% 30%,rgba(96,165,250,.07),transparent 60%),
+             radial-gradient(800px 600px at 10% 75%,rgba(167,139,250,.06),transparent 60%),
+             linear-gradient(rgba(255,255,255,.025) 1px,transparent 1px),
+             linear-gradient(90deg,rgba(255,255,255,.025) 1px,transparent 1px);
+  background-size:auto,auto,72px 72px,72px 72px}
+#sec-story{border-left:3px solid #2dd4bf}#sec-claims{border-left:3px solid #60a5fa}
+#sec-qoq-diff{border-left:3px solid #a78bfa}
+#glance-card,#b-verdict{background:linear-gradient(135deg,rgba(45,212,191,.10),rgba(96,165,250,.08) 55%,rgba(167,139,250,.10))}
+@media (min-width:1024px){.page-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:2rem;align-items:center}
+  .hero-preview{max-width:none;transform:rotate(-.4deg);box-shadow:0 24px 60px rgba(0,0,0,.45)}}
+.cmp-bar{display:block;height:4px;margin-top:3px;background:rgba(127,127,127,.18);border-radius:2px;overflow:hidden}
+.cmp-bar-fill{display:block;height:100%;background:linear-gradient(90deg,#2dd4bf,#60a5fa)}
+.cmp-bar-fill.neg{background:linear-gradient(90deg,#f59e0b,#ef4444)}
+.cal-agenda-date{margin:1rem 0 .4rem;font-size:.95rem}
+.cal-agenda-row{display:flex;align-items:center;gap:.5rem;padding:.3rem 0;border-bottom:1px solid var(--border)}
+.cal-agenda-run{flex:1;display:flex;align-items:center;gap:.6rem;background:none;border:0;color:inherit;text-align:left;cursor:pointer;min-height:44px;font:inherit}
+.cal-agenda-name{opacity:.75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-star{background:none;border:0;color:var(--accent,#2dd4bf);font-size:1.15rem;cursor:pointer;min-width:44px;min-height:44px}
+.qoq-changed td{background:rgba(167,139,250,.08)}
+.data-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.45rem 0;border-bottom:1px solid var(--border);flex-wrap:wrap}
+.data-manager-wrap{margin-top:1rem}
+.week-tape-chip{min-height:44px}
+@media (max-width:560px){.top-nav{gap:.4rem}.top-nav .top-nav-link{padding:.4rem .45rem}
+  .cal-agenda-name{display:none}}
+@media print{.chart-slot canvas{display:none!important}.cal-agenda,.data-manager-wrap{display:none!important}}
+@supports (padding:env(safe-area-inset-top)){.top-nav{padding-top:env(safe-area-inset-top)}
+  body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}

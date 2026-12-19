@@ -80,7 +80,11 @@ function observeReveal(root) {
     const scope = root && root.querySelectorAll ? root : document;
     const els = [...scope.querySelectorAll(".card, .chart-card, section[id], .disc-card")]
       .filter((el) => !el.dataset.revealWired);
-    els.forEach((el) => { el.dataset.revealWired = "1"; el.classList.add("reveal"); });
+    els.forEach((el) => { el.dataset.revealWired = "1"; el.classList.add("reveal");
+      // Tall sections can never reach a % threshold: reveal now.
+      if (el.getBoundingClientRect().height > window.innerHeight * 2) el.classList.add("is-revealed", "revealed");
+      el.addEventListener("focusin", () => el.classList.add("is-revealed", "revealed")); });
+    setTimeout(() => els.forEach((el) => el.classList.add("is-revealed", "revealed")), 1500);
     if (reducedMotion() || typeof IntersectionObserver === "undefined") {
       els.forEach((el) => el.classList.add("is-revealed", "revealed"));
       return;
@@ -93,7 +97,7 @@ function observeReveal(root) {
             revealObserver.unobserve(en.target);
           }
         });
-      }, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
+      }, { threshold: 0, rootMargin: "0px 0px -4% 0px" });
     }
     els.forEach((el) => revealObserver.observe(el));
   } catch { /* reveal never breaks rendering */ }
@@ -125,7 +129,9 @@ function countUpEl(el) {
 function countUpKpis(scope) {
   try {
     const root = scope && scope.querySelectorAll ? scope : document;
-    root.querySelectorAll("#glance-revenue, #glance-margin, #glance-eps, .key-stat-value, .story-num")
+    // Verified figures render final value immediately (trust);
+    // count-up is decorative hero-preview only.
+    root.querySelectorAll(".hero-preview .story-num, .hero-preview .key-stat-value")
       .forEach(countUpEl);
   } catch {}
 }
@@ -578,6 +584,10 @@ function parseClaim(c) {
     // Only a date / date-range counts as a period. A long source
     // note (e.g. the EPS-vs-consensus basis note) is not a period.
     period = /\d{4}-\d{2}-\d{2}/.test(inside) ? inside : "—";
+    // Basis note (GAAP vs adjusted) is part of the metric identity:
+    // compare/pins must never collide across bases.
+    if (period === "—" && /gaap|adjusted|non-gaap/i.test(inside))
+      metric = `${metric} (${/non-gaap/i.test(inside) ? "non-GAAP" : /adjusted/i.test(inside) ? "adjusted" : "GAAP"})`;
   }
   const rounded = valueNum === null ? 0 : Math.round(valueNum * 10) / 10;
   const arrow = valueNum === null || rounded === 0 ? "" : rounded < 0 ? " ▼" : " ▲";
@@ -674,14 +684,14 @@ function analystTableHtml(key, claims) {
 
 // [PHASE1-PURE:GLOSSARY]
 const GLOSSARY = {
-  "YoY": "Compared with the same quarter a year earlier: the Analyst pairs periods exactly 12 months apart.",
-  "QoQ": "Compared with the previous quarter: the Analyst pairs periods exactly 3 months apart.",
+  "YoY": "Compared with the same quarter a year earlier: the Analyst pairs periods 12 months apart by month (fiscal quarter ends can differ by a few days).",
+  "QoQ": "Compared with the previous quarter: the Analyst pairs periods 3 months apart by month (fiscal quarter ends can differ by a few days).",
   "Margin": "Operating income divided by revenue, for the same period only.",
   "FCF": "Free cash flow: operating cash flow minus capital expenditure, for the same period.",
   "EBITDA": "Operating income plus depreciation and amortization, as derived from the filing (there is no GAAP EBITDA tag).",
-  "Beat/miss": "Reported EPS compared with the consensus forecast on the same basis; the briefing names the basis and never mixes bases.",
+  "Beat/miss": "Reported EPS compared with the consensus forecast. The consensus basis is not always stated by the source, so the briefing names the reported basis and flags when it is not a clean like-for-like comparison.",
   "Buybacks": "Cash the company paid to repurchase its own common stock, as reported in the filing's cash-flow statement.",
-  "Guidance": "An outlook statement from the company itself; shown only as reported, never as a verified claim unless the Critic passed it as one.",
+  "Guidance": "An outlook statement from the company itself. It is shown as reported commentary, not as a Critic-verified claim.",
   "non-GAAP": "A company-defined profit measure that excludes some costs GAAP includes (often stock pay). It can flatter results, so the briefing names the basis and never mixes it with GAAP.",
   "GAAP": "Generally accepted accounting principles: the standard U.S. accounting rules filings must follow, including stock-based pay as a cost.",
   "EPS": "Earnings per share: net income divided by the share count. Diluted EPS counts shares that could be issued, so it is the more conservative figure.",
@@ -690,6 +700,10 @@ const GLOSSARY = {
   "consensus": "The average analyst forecast for a figure such as EPS, collected before the report. A beat or miss is reported results versus this forecast, on the same basis.",
   "10-Q": "The quarterly report a U.S. public company files with the SEC, with unaudited financial statements for the quarter.",
   "10-K": "The annual report a U.S. public company files with the SEC, with audited full-year financial statements.",
+  "withheld": "A claim the Critic rejected, so it was not published. The briefing discloses how many were withheld and why; the rest published as a verified subset.",
+  "provisional": "Shown during a run before the Critic has passed it. Provisional figures can still be withheld or corrected.",
+  "basis": "Which profit definition a figure uses — GAAP, non-GAAP, or adjusted. Figures on different bases are not like-for-like and are never mixed in one comparison.",
+  "derivation": "The arithmetic behind a claim, naming the filing facts it was computed from, so you can recompute it yourself.",
 };
 // [/PHASE1-PURE]
 
@@ -3022,9 +3036,11 @@ function cacheKey(ticker, quarter) { return `ame_briefing_${ticker}_${quarter ||
 function legacyCacheKey(ticker) { return `ame_briefing_${ticker}`; }
 let lastCacheExpiredTicker = "";
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-function cacheEntryExpired(savedAt) {
+const CACHE_LATEST_MAX_AGE_MS = 6 * 60 * 60 * 1000; // a new quarter can land any day
+function cacheEntryExpired(savedAt, quarter) {
   const t = Number(savedAt);
-  return !Number.isFinite(t) || t > Date.now() + 5 * 60 * 1000 || Date.now() - t > CACHE_MAX_AGE_MS;
+  const maxAge = quarter ? CACHE_MAX_AGE_MS : CACHE_LATEST_MAX_AGE_MS;
+  return !Number.isFinite(t) || t > Date.now() + 5 * 60 * 1000 || Date.now() - t > maxAge;
 }
 function readBriefingCache(ticker, quarter, opts = {}) {
   try {
@@ -3040,13 +3056,18 @@ function readBriefingCache(ticker, quarter, opts = {}) {
     // >30d (or future-dated = corrupt) entries expire on read —
     // except on the failed-refresh restore path (opts.expire
     // === false), where the saved copy is the only good one.
-    if (opts.expire !== false && cacheEntryExpired(entry.savedAt)) {
+    if (opts.expire !== false && cacheEntryExpired(entry.savedAt, quarter)) {
       try { localStorage.removeItem(key); } catch { /* best-effort */ }
       lastCacheExpiredTicker = String(ticker || "").toUpperCase();
       return null;
     }
     // A mismatched entry under this key (corrupt write, ticker
     // rename) must never render as this company: drop it.
+    if (quarter && /^Q[1-4] \d{4}$/.test(quarter) && /^Q[1-4] \d{4}$/.test(entry.briefing.quarter_label || "")
+        && entry.briefing.quarter_label !== quarter) {
+      try { localStorage.removeItem(key); } catch { /* best-effort */ }
+      return null;
+    }
     if (String(entry.briefing.ticker || "").toUpperCase() !== String(ticker || "").toUpperCase()) {
       try { localStorage.removeItem(key); } catch { /* best-effort */ }
       return null;
@@ -3668,9 +3689,13 @@ function compareTableHtml(tickers, rows) {
   const twoWay = tickers.length === 2;
   const head = `<tr><th scope="col">Metric</th>${tickers.map((t) => `<th scope="col" class="num">${esc(t)}</th>`).join("")}`
     + (twoWay ? `<th scope="col" class="num">Δ ${esc(tickers[1])} − ${esc(tickers[0])}</th>` : "") + `</tr>`;
-  const body = rows.map((r) =>
-    `<tr><td>${esc(r.metric)}</td>${r.values.map((v) => `<td class="num">${esc(v)}</td>`).join("")}`
-    + (twoWay ? `<td class="num compare-delta">${esc(compareDelta(r.parsed))}</td>` : "") + `</tr>`).join("");
+  const body = rows.map((r) => {
+    const nums = (r.parsed || []).map((p) => (p && Number.isFinite(p.valueNum) ? p.valueNum : null));
+    const maxAbs = Math.max(0, ...nums.filter((n) => n !== null).map(Math.abs));
+    const bar = (n) => (n === null || !maxAbs ? "" :
+      `<span class="cmp-bar" aria-hidden="true"><span class="cmp-bar-fill${n < 0 ? " neg" : ""}" style="width:${Math.max(3, Math.round(Math.abs(n) / maxAbs * 100))}%"></span></span>`);
+    return `<tr><td>${esc(r.metric)}</td>${r.values.map((v, i) => `<td class="num">${esc(v)}${bar(nums[i])}</td>`).join("")}`
+    + (twoWay ? `<td class="num compare-delta">${esc(compareDelta(r.parsed))}</td>` : "") + `</tr>`; }).join("");
   return `<table class="compare-table"><caption class="visually-hidden">Comparison of verified claims across companies</caption><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
@@ -4764,8 +4789,12 @@ async function renderFilings(ticker) {
     const all = [...(data.filings["10-K"] || []), ...(data.filings["10-Q"] || []), ...(data.filings["8-K"] || [])]
       .sort((a, b) => String(b.filingDate || "").localeCompare(String(a.filingDate || "")));
     if (!all.length) { markSectionOk("filings", ticker); return; }
-    setHTML($("b-filings"), all.map((f) =>
-      `<li data-form="${esc(f.form)}"><strong>${esc(f.form)}</strong> · report ${esc(f.reportDate || "—")} · filed ${esc(f.filingDate || "—")} · ${safeHttpUrl(f.url) ? `<a href="${esc(safeHttpUrl(f.url))}" target="_blank" rel="noopener">Open filing</a>` : "Open filing"}</li>`).join(""));
+    setHTML($("b-filings"), all.map((f) => {
+      const lag = f.reportDate && f.filingDate
+        ? Math.round((new Date(`${f.filingDate}T00:00:00`) - new Date(`${f.reportDate}T00:00:00`)) / 86400000) : null;
+      const lagTxt = lag !== null && lag >= 0 && lag <= 400 ? ` · filed ${lag}d after period end` : "";
+      return `<li data-form="${esc(f.form)}"><strong>${esc(f.form)}</strong> · report ${esc(f.reportDate || "—")} · filed ${esc(f.filingDate || "—")}${lagTxt} · ${safeHttpUrl(f.url) ? `<a href="${esc(safeHttpUrl(f.url))}" target="_blank" rel="noopener">Open filing</a>` : "Open filing"}</li>`;
+    }).join(""));
     const ff = $("filing-filters");
     if (ff) {
       const forms = [...new Set(all.map((f) => f.form).filter(Boolean))];
@@ -5800,7 +5829,7 @@ function calToolsHtml(shown, total) {
     : "";
   return strip
     + `<div class="cal-tools" role="group" aria-label="Calendar filters">${chips}`
-    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting</span>`
+    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting in the 169-company directory</span>`
     + `<button type="button" class="btn-secondary cal-ics-btn"${shown ? "" : " disabled"}>Add to calendar (.ics)</button></div>`;
 }
 function calIcsEscape(v) {
@@ -5887,7 +5916,9 @@ function paintCalendar(focusSel) {
   const shown = filtered.reduce((n, d) => n + (d.error ? 0 : (d.rows || []).length), 0);
   const total = (calCache.days || []).reduce((n, d) => n + (d.error ? 0 : calDirectoryRows(d).length), 0);
   const todayIso = calTodayIso();
-  const grid = calCache.kind === "month"
+  const grid = calView === "agenda"
+    ? `<div class="cal-nav"><span class="cal-title">Agenda · expected dates via Nasdaq</span>${calViewToggleHtml()}</div>` + calAgendaHtml()
+    : calCache.kind === "month"
     ? calGridHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso)
     : calWeekHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso);
   const empty = calFilter !== "all" && shown === 0
@@ -5924,7 +5955,8 @@ function paintCalendar(focusSel) {
   const wkTodayBtn = box.querySelector(".wk-today-btn");
   if (wkTodayBtn) wkTodayBtn.addEventListener("click", () => { calWeek = null; renderCalendarWeek(); });
   wireCalViewToggle(box);
-  box.querySelectorAll(".cal-entry, .wk-tile, .cal-next-chip").forEach((btn) => {
+  wireCalStars(box);
+  box.querySelectorAll(".cal-entry, .wk-tile, .cal-next-chip, .cal-agenda-run").forEach((btn) => {
     btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
   });
   box.querySelectorAll(".cal-more").forEach((btn) => {
@@ -6005,7 +6037,33 @@ async function renderCalendarGrid() {
 let calView = "week"; // "week" | "month"
 let calWeek = null; // Monday "YYYY-MM-DD"; null = current week
 function calViewToggleHtml() {
-  return `<span class="cal-toggle" role="group" aria-label="Calendar view"><button type="button" class="cal-view-btn${calView === "week" ? " is-on" : ""}" data-view="week" aria-pressed="${calView === "week"}">Week</button><button type="button" class="cal-view-btn${calView === "month" ? " is-on" : ""}" data-view="month" aria-pressed="${calView === "month"}">Month</button></span>`;
+  const btn = (v, label) => `<button type="button" class="cal-view-btn${calView === v ? " is-on" : ""}" data-view="${v}" aria-pressed="${calView === v}">${label}</button>`;
+  return `<span class="cal-toggle" role="group" aria-label="Calendar view">${btn("week", "Week")}${btn("month", "Month")}${btn("agenda", "Agenda")}</span>`;
+}
+function calStarHtml(t) {
+  const on = isWatched(t);
+  return `<button type="button" class="cal-star" data-cal-star="${esc(t)}" aria-pressed="${on}" aria-label="${on ? "Remove" : "Add"} ${esc(t)} ${on ? "from" : "to"} watchlist" title="${on ? "Watching" : "Watch"} ${esc(t)}">${on ? "★" : "☆"}</button>`;
+}
+function calAgendaHtml() {
+  const days = calFilteredDays().filter((d) => (d.rows || []).length);
+  if (!days.length) return `<p class="disc-empty">No reporting companies match this filter in the loaded window.</p>`;
+  return `<div class="cal-agenda">` + days.map((day) =>
+    `<h4 class="cal-agenda-date">${esc(calFullDate(day.date))}${day.date === calTodayIso() ? " · today" : ""}</h4>` +
+    day.rows.map((r) => {
+      const t = String(r.ticker || "").toUpperCase();
+      const name = esc(calCache.names[t] || r.name || t);
+      return `<div class="cal-agenda-row">${calStarHtml(t)}<button type="button" class="cal-agenda-run" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span><span class="cal-agenda-name">${name}</span>${calTimePill(r.time)}</button></div>`;
+    }).join("")).join("") + `</div>`;
+}
+function wireCalStars(box) {
+  box.querySelectorAll("[data-cal-star]").forEach((b) => b.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const t = b.dataset.calStar;
+    let list = readWatchlist();
+    list = list.includes(t) ? list.filter((x) => x !== t) : [...list, t].slice(-50);
+    try { localStorage.setItem("el:watchlist", JSON.stringify(list)); } catch {}
+    renderWatchlist(); renderCalendar();
+  }));
 }
 function wireCalViewToggle(box) {
   box.querySelectorAll(".cal-view-btn").forEach((btn) => {
@@ -6125,7 +6183,7 @@ async function renderCalendarWeek() {
 }
 function renderCalendar() {
   if (calView === "month") renderCalendarGrid();
-  else renderCalendarWeek();
+  else renderCalendarWeek(); // week + agenda share the week fetch
 }
 renderCalendar();
 // Batch 63: debounced, and never blocked by an in-flight AI search
@@ -6756,7 +6814,7 @@ if (glossaryLink) glossaryLink.addEventListener("click", () => {
 const SAMPLE_AAPL_BRIEFING = {
   ticker: "AAPL",
   name: "Apple Inc.",
-  quarter: "Sample Q4 FY2026 (Illustrative Preview)",
+  quarter: "Sample quarter (illustrative preview — not a real report)",
   verdict: "Sample briefing — illustrative figures only. Nothing here was checked against a filing; run a live briefing for verified numbers.",
   claims: [
     { metric: "Total revenue", value: "$94.9B", change: "+6.1% YoY", formula: "(94.9 - 89.5) / 89.5", source: "Illustrative — not a filing" },
@@ -6982,10 +7040,12 @@ function nextEarningsFor(ticker) {
 function watchNextText(ticker) {
   const next = nextEarningsFor(ticker);
   if (!next) return "Next earnings not in this window";
+  const days = Math.round((new Date(`${next.date}T00:00:00`) - new Date(`${calTodayIso()}T00:00:00`)) / 86400000);
+  const rel = days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days}d`;
   const d = new Date(`${next.date}T00:00:00`);
   const when = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   const timing = next.time === "before" ? " before open" : next.time === "after" ? " after close" : "";
-  return `Next earnings ${when}${timing}`;
+  return `Next earnings ${when}${timing} (${rel})`;
 }
 function renderWatchlist() {
   const card = $("watchlist-card"), chips = $("watchlist-chips"), count = $("watchlist-count");
@@ -6995,7 +7055,13 @@ function renderWatchlist() {
   if (chips && !list.length) {
     chips.innerHTML = `<p class="disc-empty">Star a briefing to pin it here — watchlist stays in this browser.</p>`;
   } else if (chips) {
-    chips.innerHTML = list.map((t) => {
+    const sorted = [...list].sort((a, b) => {
+      const na = nextEarningsFor(a), nb = nextEarningsFor(b);
+      if (!na && !nb) return a.localeCompare(b);
+      if (!na) return 1; if (!nb) return -1;
+      return na.date.localeCompare(nb.date);
+    });
+    chips.innerHTML = sorted.map((t) => {
       const next = watchNextText(t);
       return `<span class="chip watch-chip">`
         + `<button type="button" class="watch-run" data-watch-ticker="${esc(t)}" aria-label="Run briefing for ${esc(t)}. ${esc(next)}">${logoImg(t, "logo-img logo-chip")}<span>${esc(t)}</span><span class="watch-next">${esc(next)}</span></button>`
@@ -7376,3 +7442,132 @@ window.addEventListener("afterprint", () => {
 
 // B11/C11 initial paint hooks.
 try { observeReveal(document); paintOnlineBanner(); } catch {}
+
+// ---- Round 21:48: QoQ claim diff, local-data manager, 5-line share ----
+function renderQoqDiff(b) {
+  try {
+    let sec = $("sec-qoq-diff");
+    if (!sec) {
+      sec = document.createElement("section");
+      sec.className = "card"; sec.id = "sec-qoq-diff"; sec.tabIndex = -1;
+      const claims = $("sec-claims");
+      if (claims && claims.parentNode) claims.parentNode.insertBefore(sec, claims.nextSibling);
+      else return;
+    }
+    if (!b || sampleActive) { sec.hidden = true; return; }
+    let prior = null;
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (!k || !k.startsWith("ame_briefing_")) continue;
+      try {
+        const e = JSON.parse(localStorage.getItem(k));
+        const br = e && e.briefing;
+        if (!br || String(br.ticker).toUpperCase() !== String(b.ticker).toUpperCase()) continue;
+        if (!br.quarter_label || br.quarter_label === b.quarter_label || !Array.isArray(br.table)) continue;
+        if (!prior || e.savedAt > prior.savedAt) prior = { briefing: br, savedAt: e.savedAt };
+      } catch {}
+    }
+    if (!prior) {
+      sec.hidden = false;
+      sec.innerHTML = `<p class="eyebrow">What changed</p><h3>Quarter-over-quarter claim diff</h3>`
+        + `<p class="meta">No earlier quarter of ${esc(b.ticker)} is saved in this browser yet. Run an earlier quarter from the quarter picker above and this card will diff its verified claims against ${esc(b.quarter_label || "this quarter")} — both sides Critic-verified, nothing interpolated.</p>`;
+      return;
+    }
+    const rows = alignClaims(prior.briefing.table, b.table)
+      .filter((r) => r.values[0] !== "—" || r.values[1] !== "—");
+    const changed = rows.filter((r) => r.values[0] !== r.values[1]);
+    const body = (changed.length ? changed : rows).map((r) =>
+      `<tr${r.values[0] !== r.values[1] ? ' class="qoq-changed"' : ""}><td>${esc(r.metric)}</td><td class="num">${esc(r.values[0])}</td><td class="num">${esc(r.values[1])}</td><td class="num compare-delta">${esc(compareDelta(r.parsed))}</td></tr>`).join("");
+    sec.hidden = false;
+    sec.innerHTML = `<p class="eyebrow">What changed</p><h3>${esc(prior.briefing.quarter_label)} → ${esc(b.quarter_label || "")}</h3>`
+      + `<p class="meta">Verified claims only, from your saved copy of ${esc(prior.briefing.quarter_label)} (${new Date(prior.savedAt).toLocaleDateString()}) vs this briefing. ${changed.length} of ${rows.length} metrics changed; missing metric = —.</p>`
+      + `<div class="table-wrap"><table class="compare-table"><thead><tr><th scope="col">Metric</th><th scope="col" class="num">${esc(prior.briefing.quarter_label)}</th><th scope="col" class="num">${esc(b.quarter_label || "Current")}</th><th scope="col" class="num">Δ</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  } catch {}
+}
+const _renderQoqOrig = render;
+render = function (b, ...rest) { _renderQoqOrig(b, ...rest); renderQoqDiff(b); };
+
+(function wireDataManager() {
+  const host = $("data-manager");
+  if (!host) return;
+  const families = [
+    ["Saved briefings", (k) => k.startsWith("ame_briefing_")],
+    ["Watchlist", (k) => k === "el:watchlist"],
+    ["Pinned claims", (k) => k === "el:pins"],
+    ["Notes", (k) => k.startsWith("el:note:")],
+    ["Recent compares & searches", (k) => ["el:recent-compares", "el:find-queries"].includes(k)],
+    ["Preferences", (k) => ["el:cal-filter", "el:density", "ame_theme_v2", "ame_explainer_dismissed"].includes(k)],
+  ];
+  const paint = () => {
+    host.innerHTML = families.map(([label, match], i) => {
+      let n = 0, bytes = 0;
+      for (let j = 0; j < localStorage.length; j++) {
+        const k = localStorage.key(j);
+        if (k && match(k)) { n++; bytes += (localStorage.getItem(k) || "").length; }
+      }
+      return `<div class="data-row"><span>${esc(label)} · ${n} item${n === 1 ? "" : "s"} · ~${Math.max(1, Math.round(bytes / 1024))} KB</span>`
+        + `<button type="button" class="btn-secondary" data-data-clear="${i}" ${n ? "" : "disabled"}>Clear</button></div>`;
+    }).join("")
+      + `<div class="data-row"><span>Watchlist, pins & notes (JSON)</span><span>`
+      + `<button type="button" class="btn-secondary" id="data-export">Export</button> `
+      + `<label class="btn-secondary data-import-label">Import<input type="file" id="data-import" accept="application/json" class="visually-hidden"></label></span></div>`
+      + `<p class="meta" id="data-manager-status" role="status" aria-live="polite"></p>`;
+    host.querySelectorAll("[data-data-clear]").forEach((btn) => btn.addEventListener("click", () => {
+      const match = families[Number(btn.dataset.dataClear)][1];
+      const keys = [];
+      for (let j = 0; j < localStorage.length; j++) { const k = localStorage.key(j); if (k && match(k)) keys.push(k); }
+      keys.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
+      paint(); renderWatchlist();
+      const st = $("data-manager-status"); if (st) st.textContent = `Cleared ${keys.length} item(s).`;
+    }));
+    const exp = $("data-export");
+    if (exp) exp.addEventListener("click", () => {
+      const out = { watchlist: readWatchlist(), pins: readPins(), notes: {} };
+      for (let j = 0; j < localStorage.length; j++) {
+        const k = localStorage.key(j);
+        if (k && k.startsWith("el:note:")) out.notes[k.slice(8)] = localStorage.getItem(k);
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+      a.download = "earnings-ledger-my-data.json";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    });
+    const imp = $("data-import");
+    if (imp) imp.addEventListener("change", async () => {
+      const st = $("data-manager-status");
+      try {
+        const data = JSON.parse(await imp.files[0].text());
+        const tickers = (Array.isArray(data.watchlist) ? data.watchlist : [])
+          .filter((t) => /^[A-Z.\-]{1,12}$/.test(String(t).toUpperCase())).map((t) => String(t).toUpperCase());
+        const merged = [...new Set([...readWatchlist(), ...tickers])].slice(-50);
+        localStorage.setItem("el:watchlist", JSON.stringify(merged));
+        let notes = 0;
+        if (data.notes && typeof data.notes === "object")
+          for (const [k, v] of Object.entries(data.notes).slice(0, 100))
+            if (/^[A-Za-z0-9 .\-]{1,40}$/.test(k) && typeof v === "string") { localStorage.setItem(`el:note:${k}`, v.slice(0, 5000)); notes++; }
+        paint(); renderWatchlist();
+        const st2 = $("data-manager-status");
+        if (st2) st2.textContent = `Imported: watchlist now ${merged.length}, ${notes} note(s) merged. Briefing cache is never imported.`;
+      } catch { if (st) st.textContent = "Import failed — not a valid Earnings Ledger data file."; }
+    });
+  };
+  paint();
+})();
+
+(function wireFiveLine() {
+  const btn = $("briefing-copy-summary");
+  if (!btn) return;
+  btn.addEventListener("click", async () => {
+    const st = $("briefing-copy-status");
+    if (!lastBriefing || sampleActive) { if (st) st.textContent = "Run a live briefing first — sample figures are never shared."; return; }
+    const b = lastBriefing;
+    const top = (b.table || []).slice(0, 3).map((c) => `• ${c.text}`);
+    const next = nextEarningsFor(b.ticker);
+    const lines = [`${b.ticker} ${b.quarter_label || ""} — ${b.verdict || ""}`, ...top,
+      next ? `Next earnings expected ${next.date}${next.time === "before" ? " before open" : next.time === "after" ? " after close" : ""} (via Nasdaq calendar).` : null,
+      `Verified briefing: ${location.origin}${location.pathname}?ticker=${encodeURIComponent(b.ticker)}`].filter(Boolean);
+    try { await navigator.clipboard.writeText(lines.join("\n")); if (st) st.textContent = "5-line summary copied."; }
+    catch { if (st) st.textContent = "Copy failed — clipboard unavailable."; }
+  });
+})();

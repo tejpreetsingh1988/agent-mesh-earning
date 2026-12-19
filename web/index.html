@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Earnings Ledger — Verified Earnings Briefings</title>
 <meta name="description" content="Earnings Ledger: four-agent earnings briefings where Scout finds the SEC filing, Analyst computes the numbers, Critic re-checks every figure, and Writer writes only what passed.">
 <meta property="og:title" content="Earnings Ledger — Verified Earnings Briefings">
@@ -22,8 +22,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261218n">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218n">
+<link rel="stylesheet" href="styles.css?v=20261218o">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218o">
+  <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
@@ -53,7 +54,7 @@
       numbers, re-check every one, and only then write the story. Nothing
       publishes without the Critic&rsquo;s pass.</p>
     </div>
-    <div class="hero-preview" aria-label="Illustrative sample briefing preview">
+    <div class="hero-preview" role="group" aria-label="Illustrative sample briefing preview — placeholder figures, not real results">
       <div class="hero-preview-head">
         <span class="tag tag-amber">Illustrative sample</span>
         <span class="hero-preview-ticker">AAPL &middot; sample briefing</span>
@@ -90,7 +91,7 @@
       <label class="label" for="company-search">Search by company name or ticker</label>
       <div class="search-row">
         <span class="search-input-wrap">
-          <input id="company-search" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Apple, Nvidia, Costco, or GOOGL">
+          <input id="company-search" aria-keyshortcuts="/ Meta+K Control+K" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Apple, Nvidia, Costco, or GOOGL">
           <kbd class="search-kbd" aria-hidden="true">/</kbd>
         </span>
         <button id="company-go" type="button" class="btn-primary">Search</button>
@@ -170,7 +171,7 @@
     <span class="focus-time" id="focus-time" aria-hidden="true"></span>
     <button id="run-cancel" type="button" hidden>Cancel run</button>
     <div class="focus-search-wrap">
-      <input id="focus-search" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
+      <input id="focus-search" aria-keyshortcuts="/ Meta+K Control+K" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
       <span id="focus-search-results-announcer" class="visually-hidden" role="status" aria-live="polite"></span>
       <div id="focus-search-results" class="search-results focus-results" aria-label="Company search results" hidden></div>
     </div>
@@ -356,13 +357,14 @@
           <p class="meta">Simplified model — illustrative, from the company's earnings release.</p>
         </section>
         <div class="briefing-actions" id="briefing-actions">
-          <button id="briefing-download" type="button" class="btn-secondary" action-export>Download briefing (.md)</button>
-          <button id="briefing-copy-link" type="button" class="btn-secondary" action-export>Copy briefing link</button>
-          <button id="briefing-share" type="button" class="btn-secondary" action-primary hidden>Share briefing</button>
-          <button id="briefing-watch" type="button" class="btn-secondary" action-primary aria-pressed="false">☆ Watch</button>
-          <button id="briefing-claims-csv" type="button" class="btn-secondary" action-export>Claims CSV</button>
-          <button id="briefing-copy-md" type="button" class="btn-secondary" action-export>Copy as Markdown</button>
-          <button id="density-toggle" type="button" class="btn-secondary" action-export aria-pressed="false">Compact</button>
+          <button id="briefing-download" type="button" class="btn-secondary action-export">Download briefing (.md)</button>
+          <button id="briefing-copy-link" type="button" class="btn-secondary action-export">Copy briefing link</button>
+          <button id="briefing-share" type="button" class="btn-secondary action-primary" hidden>Share briefing</button>
+          <button id="briefing-watch" type="button" class="btn-secondary action-primary" aria-pressed="false">☆ Watch</button>
+          <button id="briefing-claims-csv" type="button" class="btn-secondary action-export">Claims CSV</button>
+          <button id="briefing-copy-md" type="button" class="btn-secondary action-export">Copy as Markdown</button>
+          <button id="briefing-copy-summary" type="button" class="btn-secondary action-export">Copy 5-line summary</button>
+          <button id="density-toggle" type="button" class="btn-secondary action-export" aria-pressed="false">Compact</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
         <div id="quarter-picker" class="quarter-picker" hidden role="group" aria-label="Earlier quarters">
@@ -637,10 +639,11 @@
     <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K search.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
+    <details class="data-manager-wrap"><summary>Your data on this device</summary><div id="data-manager"></div><p class="meta">Everything above lives only in this browser. Nothing is uploaded.</p></details>
   </footer>
 
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218n"></script>
+<script defer src="app.js?v=20261218o"></script>
 </body>
 </html>
