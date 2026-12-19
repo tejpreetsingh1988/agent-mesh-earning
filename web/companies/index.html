@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,12 +11,12 @@
 <link rel="canonical" href="https://earningsbrief.pages.dev/companies/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" id="theme-color" content="#ffffff">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218j">
+<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218k">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"}]}</script>
 </head>
@@ -32,7 +32,7 @@
       <a href="../" class="top-nav-link">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
       <a href="../#glossary-list" class="top-nav-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
 
@@ -48,6 +48,7 @@
       <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off" enterkeyhint="search" autocapitalize="off">
       <div class="dir-sort-group" role="group" aria-label="Sort companies">
         <button type="button" class="btn-secondary dir-sort-btn" data-sort="alpha" aria-pressed="false">A–Z</button>
+        <button type="button" class="btn-secondary" id="dir-watch-only" aria-pressed="false" title="Show only companies on your watchlist">★ Watchlist</button>
         <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="mcap" aria-pressed="true">Largest first (directory order)</button>
       </div>
     </div>
@@ -272,6 +273,13 @@ function esc(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
 let sortMode = "mcap";
+let watchOnly = false;
+function localMarks() {
+  const watched = new Set(), saved = new Set();
+  try { const v = JSON.parse(localStorage.getItem("el:watchlist") || "[]"); if (Array.isArray(v)) v.forEach((t) => { if (typeof t === "string") watched.add(t); }); } catch {}
+  try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && k.startsWith("ame_briefing_")) saved.add(k.slice("ame_briefing_".length).split("_")[0]); } } catch {}
+  return { watched, saved };
+}
 let letterFilter = "";
 const _params = new URLSearchParams(location.search);
 if (_params.get("sort") === "alpha" || _params.get("sort") === "mcap") sortMode = _params.get("sort");
@@ -295,21 +303,26 @@ syncSortBtns();
 
 function render() {
   const q = (filterEl.value || "").trim().toLowerCase();
-  let rows = COMPANIES.filter((c) => (!q || c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q)) && (!letterFilter || c.name.toUpperCase().startsWith(letterFilter)));
+  const marks = localMarks();
+  let rows = COMPANIES.filter((c) => (!q || c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q)) && (!letterFilter || c.name.toUpperCase().startsWith(letterFilter)) && (!watchOnly || marks.watched.has(c.ticker)));
   if (sortMode === "alpha") rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   countEl.textContent = rows.length + (rows.length === 1 ? " company" : " companies");
   emptyEl.hidden = rows.length > 0;
-  document.getElementById("dir-clear").hidden = !(q || letterFilter);
+  document.getElementById("dir-clear").hidden = !(q || letterFilter || watchOnly);
   syncUrl();
   listEl.innerHTML = rows.map((c) =>
     `<li><a class="dir-card" href="${encodeURIComponent(c.ticker)}">` +
     `<span class="logo-initials logo-dir" style="background:${colorFor(c.ticker)}" aria-hidden="true">${esc(c.ticker.slice(0, 2))}</span>` +
-    `<span class="dir-card-meta"><span class="dir-card-ticker">${esc(c.ticker)}</span><span class="dir-card-name" title="${esc(c.name)} (${esc(c.ticker)})">${esc(c.name)}</span></span>` +
+    `<span class="dir-card-meta"><span class="dir-card-ticker">${esc(c.ticker)}</span><span class="dir-card-name" title="${esc(c.name)} (${esc(c.ticker)})">${esc(c.name)}</span>` +
+    ((marks.watched.has(c.ticker) || marks.saved.has(c.ticker)) ? `<span class="dir-badges">${marks.watched.has(c.ticker) ? '<span class="tag tag-amber" title="On your watchlist">★ Watchlist</span>' : ""}${marks.saved.has(c.ticker) ? '<span class="tag tag-green" title="You have a saved briefing for this company">Saved</span>' : ""}</span>` : "") +
+    `</span>` +
     `</a></li>`
   ).join("");
 }
 filterEl.addEventListener("input", render);
-document.getElementById("dir-clear").addEventListener("click", () => { filterEl.value = ""; letterFilter = ""; syncLetterBtns(); render(); filterEl.focus(); });
+document.getElementById("dir-clear").addEventListener("click", () => { filterEl.value = ""; letterFilter = ""; watchOnly = false; syncWatchBtn(); syncLetterBtns(); render(); filterEl.focus(); });
+function syncWatchBtn() { const b = document.getElementById("dir-watch-only"); b.classList.toggle("is-active", watchOnly); b.setAttribute("aria-pressed", String(watchOnly)); }
+document.getElementById("dir-watch-only").addEventListener("click", () => { watchOnly = !watchOnly; syncWatchBtn(); render(); });
 document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     sortMode = btn.dataset.sort;
@@ -341,13 +354,13 @@ syncLetterBtns();
 function syncThemeBtn() {
   const btn = document.getElementById("theme-toggle");
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (btn) { btn.textContent = cur === "dark" ? "Light mode" : "Dark mode"; btn.setAttribute("aria-pressed", String(cur === "dark")); }
-  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#09090b" : "#ffffff");
+  if (btn) btn.setAttribute("aria-pressed", String(cur === "dark"));
+  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#0a0a0c" : "#f7f7f5");
 }
 document.getElementById("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("ame_theme", next); } catch {}
+  try { localStorage.setItem("ame_theme_v2", next); } catch {}
   syncThemeBtn();
 });
 syncThemeBtn();

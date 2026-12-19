@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,12 +11,12 @@
 <link rel="canonical" href="https://earningsbrief.pages.dev/companies/DIS">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" id="theme-color" content="#ffffff">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218j">
+<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218k">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"DIS","item":"https://earningsbrief.pages.dev/companies/DIS"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/DHR">
@@ -35,7 +35,7 @@
       <a href="../" class="top-nav-link">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
       <a href="../#glossary-list" class="top-nav-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="false">Dark mode</button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
 
@@ -77,13 +77,13 @@
 function syncThemeBtn() {
   const btn = document.getElementById("theme-toggle");
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (btn) { btn.textContent = cur === "dark" ? "Light mode" : "Dark mode"; btn.setAttribute("aria-pressed", String(cur === "dark")); }
-  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#09090b" : "#ffffff");
+  if (btn) btn.setAttribute("aria-pressed", String(cur === "dark"));
+  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#0a0a0c" : "#f7f7f5");
 }
 document.getElementById("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
   document.documentElement.dataset.theme = next;
-  try { localStorage.setItem("ame_theme", next); } catch {}
+  try { localStorage.setItem("ame_theme_v2", next); } catch {}
   syncThemeBtn();
 });
 syncThemeBtn();

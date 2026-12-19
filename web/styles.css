@@ -1513,3 +1513,201 @@ button:active,.chip:active{transform:translateY(1px)}
   .story-kicker{color:#0b6e63}
   #run-cancel{display:none!important}
 }
+
+/* ============================================================
+   Round 20:19 (builder 1: index.html + styles.css only).
+   Un-nested launcher grid, hero stats, search command centre
+   with overlay results, discover rows (not pills), quick-start
+   rail, particles killed, plus styles for the classes the
+   app.js builder injects (cal/chart tools, resume banner...).
+   Appended last so equal-specificity rules win. IDs unchanged.
+   ============================================================ */
+
+/* Theme: dark default; toggle label names the destination. */
+[data-theme="dark"]{--border:#33333a}
+[data-theme="dark"] .tt-to-dark{display:none}
+[data-theme="light"] .tt-to-light{display:none}
+#bg-particles{display:none!important}
+.chip .tag{font-size:11px;height:20px}
+.tag{font-size:11px} /* tag/meta floor: tags 11px, meta body text stays 13px */
+
+/* Shell + launcher grid (kills the old 820px caps; wins over
+   #launcher-main{display:block} by coming later). */
+.shell{max-width:1200px}
+.page-head,.search-card,#calendar-grid-card{max-width:none}
+#launcher-main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:16px;align-items:start}
+body.focus-mode #launcher-main{display:none!important}
+#launcher-main>.card{margin-top:0;min-width:0}
+#explainer-card{grid-column:1/-1}
+#explainer-card[hidden]{display:none!important}
+#search-card{grid-column:1;grid-row:span 2}
+#workspace-empty-state{grid-column:2;margin-top:0}
+#watchlist-card{grid-column:2;margin-top:0;background:var(--card);padding:24px;border-radius:var(--radius)}
+#watchlist-card[hidden]{display:none!important}
+#calendar-grid-card{grid-column:1/-1}
+.card{padding:24px}
+.btn-primary{height:44px;min-height:44px}
+.search-row .btn-primary{height:56px;min-height:56px}
+
+/* Hero: copy left, honest stats right. */
+.page-head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:24px 48px;align-items:end;padding:36px 0 24px}
+.page-head h1{font-size:clamp(32px,4vw,48px)}
+.page-sub{font-size:16px;max-width:58ch}
+.home-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 28px;margin:0;min-width:300px}
+.home-stats>div{display:flex;flex-direction:column;border-left:1px solid var(--border);padding-left:14px;min-width:0}
+.home-stats dt{order:2;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground)}
+.home-stats dd{order:1;margin:0 0 2px;font-size:24px;font-weight:700;letter-spacing:-.02em;line-height:1.15;font-variant-numeric:tabular-nums;color:var(--foreground)}
+
+/* Search command centre + overlay results. */
+.search-command{position:relative}
+.search-command>.label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground);margin-bottom:10px}
+.search-row{flex-wrap:nowrap}
+.search-input-wrap{position:relative;flex:1;min-width:0;display:block}
+.search-row input{width:100%;padding-right:44px}
+.search-kbd{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-family:var(--font-mono);font-size:12px;line-height:1;padding:4px 7px;color:var(--muted-foreground);background:var(--card);border:1px solid var(--border);border-bottom-width:2px;border-radius:6px;pointer-events:none}
+#company-results,#compare-results,#compare-results-3{
+  position:absolute;left:0;right:0;top:calc(100% + 8px);z-index:40;
+  display:grid;gap:2px;margin:0;padding:6px;max-height:360px;overflow-y:auto;
+  background:var(--card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--shadow-md)}
+#company-results[hidden],#compare-results[hidden],#compare-results-3[hidden]{display:none!important}
+#company-results .search-match,#compare-results .search-match,#compare-results-3 .search-match,
+.focus-results .search-match{
+  width:100%;min-height:44px;height:auto;justify-content:flex-start;text-align:left;
+  border:0;background:transparent;border-radius:8px;padding:8px 10px;box-shadow:none}
+#company-results .search-match:hover,#compare-results .search-match:hover,
+#compare-results-3 .search-match:hover,.focus-results .search-match:hover{background:var(--muted);border-color:transparent}
+#company-results .search-match .tag,#compare-results .search-match .tag,
+#compare-results-3 .search-match .tag{margin-left:auto}
+.search-match.is-active,.search-match[aria-selected="true"]{background:var(--muted)!important;outline:2px solid var(--accent);outline-offset:-2px}
+#company-results .search-empty,#compare-results .search-empty,#compare-results-3 .search-empty{padding:10px}
+.compare-box{position:relative}
+.compare-input-wrap{position:relative}
+
+/* Discover: rows, not pills. */
+.discover{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:20px}
+.discover-card{padding:16px}
+.discover-head{margin-bottom:8px}
+.discover-head h2{margin:0;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+.discover-head .tag{margin-left:auto}
+#recent-searches-badge{display:none!important} /* ID kept for app.js; Live tag retired */
+.disc-chips,#recent-chips,#recent-briefing-chips,#watchlist-chips{display:grid;gap:2px}
+.discover-card .chip{width:100%;height:36px;min-height:36px;justify-content:flex-start;text-align:left;border:0;background:transparent;border-radius:8px;padding:0 8px;box-shadow:none}
+.discover-card .chip:hover{background:var(--muted);border-color:transparent}
+.discover-card .chip .tag{margin-left:auto}
+.vol-row{height:36px;min-height:36px;padding:0 8px;border-color:transparent}
+.vol-row:hover{background:var(--muted);border-color:transparent}
+.discover-card .skeleton-line{height:36px;margin:0;border-radius:8px}
+.search-card .hint{font-size:12.5px;margin-top:16px}
+
+/* Quick-start rail. */
+#workspace-empty-state .eyebrow{margin-bottom:6px}
+.workspace-empty-head h2{font-size:20px;letter-spacing:-.02em;line-height:1.25}
+#workspace-empty-state .body-text{font-size:14px}
+.quick-start-row{margin-top:16px}
+#sample-briefing-btn{width:100%}
+.quick-ticker-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.quick-ticker-btn{margin-top:0;height:36px;padding:0 12px;font-family:var(--font-mono);font-size:12.5px;border-radius:8px}
+.critic-stub-preview{margin-top:20px;padding:16px 0 0;background:transparent;border:0;border-top:1px solid var(--border);border-radius:0}
+.critic-stub-title{margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+.critic-stub-list{gap:8px}
+.critic-stub-list li{position:relative;padding-left:18px}
+.critic-stub-list li::before{content:"—";position:absolute;left:0;color:var(--muted-foreground)}
+
+/* Explainer: three columns on wide, quiet Got it. */
+#explainer-card .body-text{font-size:14px;max-width:72ch}
+#explainer-gotit{margin-top:12px}
+@media (min-width:900px){
+  #explainer-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 24px;align-items:start}
+  #explainer-card>h2{grid-column:1/-1}
+  #explainer-card .body-text{margin:0}
+  #explainer-gotit{grid-column:1;justify-self:start}
+}
+
+/* Calendar header alignment (full-width card). */
+#calendar-grid-card .card-head{align-items:baseline}
+#calendar-grid-card .card-head h2{order:1}
+#calendar-grid-card .card-head .card-sub{order:2}
+#calendar-grid-card .card-head #calendar-status-badge{order:3;margin-left:auto}
+
+/* Classes the app.js builder injects: calendar/chart tools,
+   filter chips, next-up strip, data table, resume banner,
+   section failure note, density toggle. */
+.cal-tools,.chart-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}
+.cal-tools .btn-secondary,.chart-tools .btn-secondary{margin-top:0}
+.cal-filter-chip,.chart-tools button,.cal-tools button{
+  min-height:36px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:600;
+  color:var(--foreground);background:transparent;border:1px solid var(--input);border-radius:999px;cursor:pointer}
+.cal-filter-chip:hover,.chart-tools button:hover,.cal-tools button:hover{background:var(--muted)}
+.cal-filter-chip[aria-pressed="true"],.chart-tools button[aria-pressed="true"],.cal-tools button[aria-pressed="true"]{
+  background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+.cal-next-strip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0;padding:12px 14px;
+  background:var(--muted);border:1px solid var(--border);border-radius:12px;font-size:13px;color:var(--muted-foreground)}
+.cal-next-strip strong{color:var(--foreground);font-variant-numeric:tabular-nums}
+.cal-next-strip .chip,.cal-next-strip button{min-height:36px}
+.chart-data-table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.chart-data-table th{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--border-strong,var(--border))}
+.chart-data-table td{padding:8px 12px 8px 0;border-bottom:1px solid var(--border);color:var(--foreground)}
+.chart-data-table td.num,.chart-data-table th.num{text-align:right}
+.chart-data-table tbody tr:hover td{background:var(--muted)}
+.resume-banner{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 16px;padding:14px 16px;
+  background:var(--muted);border:1px solid var(--border);border-radius:12px;font-size:13.5px;color:var(--foreground)}
+.resume-banner .btn-secondary,.resume-banner .btn-primary{margin-top:0}
+.section-fail-note{margin:10px 0 0;padding:2px 0 2px 12px;border-left:2px solid var(--border-strong,var(--border));
+  font-size:13px;color:var(--muted-foreground)}
+.density-toggle{display:inline-flex;align-items:center;gap:2px;padding:2px;border:1px solid var(--border);border-radius:999px;background:var(--muted)}
+.density-toggle button{min-height:32px;padding:0 12px;font:inherit;font-size:12.5px;font-weight:600;color:var(--muted-foreground);background:transparent;border:0;border-radius:999px;cursor:pointer}
+.density-toggle button[aria-pressed="true"]{background:var(--card);color:var(--foreground)}
+button.density-toggle{min-height:36px;padding:0 14px;font:inherit;font-size:12.5px;font-weight:600;color:var(--foreground);cursor:pointer}
+button.density-toggle[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-foreground)}
+
+/* Footer + glossary measure. */
+footer p{max-width:72ch}
+@media (min-width:900px){
+  .glossary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}
+}
+
+/* Coarse pointers: discover rows and quick tickers to 44px. */
+@media (pointer:coarse){
+  .discover-card .chip,.vol-row,.quick-ticker-btn,.cal-filter-chip{min-height:44px;height:44px}
+}
+
+/* Single-column launcher + stacked discover at <=900px. */
+@media (max-width:900px){
+  #launcher-main{grid-template-columns:minmax(0,1fr)}
+  #search-card,#workspace-empty-state,#watchlist-card,#calendar-grid-card{grid-column:1;grid-row:auto}
+  .discover{grid-template-columns:minmax(0,1fr)}
+  .page-head{grid-template-columns:minmax(0,1fr);align-items:start}
+  .home-stats{min-width:0;max-width:520px}
+}
+
+/* 360px: one-row nav, nowrap search, tight shell. */
+@media (max-width:640px){
+  .top-nav{flex-direction:row;flex-wrap:wrap;align-items:center}
+  .top-nav-links{width:auto;flex-wrap:wrap}
+}
+@media (max-width:480px){
+  #nav-glossary-link{display:none}
+  .shell{padding-left:16px;padding-right:16px}
+  .search-row{flex-wrap:nowrap}
+  .search-row .btn-primary{padding:0 16px}
+  .search-row input{min-width:0}
+  .home-stats{gap:14px 18px}
+  .home-stats dd{font-size:20px}
+}
+
+/* Print: launcher chrome never prints. */
+@media print{
+  .top-nav,.focus-bar,#calendar-grid-card,.workspace-empty,#watchlist-card,.discover{display:none!important}
+}
+
+/* Round 20:19 integration: classes injected by app.js / directory */
+.cal-count{font-size:12px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.cal-empty{padding:20px 4px;color:var(--muted-foreground);font-size:14px}
+.cal-next-label{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground)}
+.cal-next-chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border:1px solid var(--input);border-radius:999px;background:transparent;color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
+.cal-next-chip:hover{background:var(--muted)}
+.find-saved-queries{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.find-query-chip{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 6px 0 10px;border:1px solid var(--input);border-radius:999px;background:transparent;color:var(--foreground);font-size:12.5px}
+.find-query-chip button{background:none;border:0;color:var(--muted-foreground);cursor:pointer;font:inherit;padding:2px 4px}
+.dir-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+@media (pointer:coarse){.cal-next-chip,.find-query-chip{min-height:44px}}

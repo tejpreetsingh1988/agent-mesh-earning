@@ -34,6 +34,16 @@ function esc(s) {
 }
 
 function show(el, on) { if (el) el.hidden = !on; }
+// Shared CSV cell quoting + download (chart/compare/claims exports).
+function csvCell(v) { return `"${String(v ?? "").replace(/"/g, '""')}"`; }
+function downloadCsv(filename, rows) {
+  const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
 // Upstream URLs (news publishers especially) are third-party data:
 // only http(s) may become a clickable href, never javascript:/data:.
 function safeHttpUrl(u) {
@@ -69,7 +79,10 @@ let retryCooldownTimer = null;
 function clearRetryCooldown() {
   if (retryCooldownTimer) { clearInterval(retryCooldownTimer); retryCooldownTimer = null; }
   const retry = $("error-retry");
-  if (retry) retry.disabled = false;
+  if (retry) {
+    retry.disabled = false;
+    if (/^Try again in \d+s$/.test(retry.textContent || "")) { try { setRetryLabel(); } catch {} }
+  }
 }
 // Hide + clear the per-briefing chrome that render()'s async
 // section renderers own, so a new run / failure / sample never
@@ -83,6 +96,79 @@ function clearBriefingChrome() {
    "b-dividend-yield", "b-dividend-next", "b-yield-value", "b-yield-inputs",
    "b-yield-note", "b-cashreturn-footer",
   ].forEach((id) => setHTML($(id), ""));
+}
+// Async section failure notes: distinguish "failed to load"
+// from "loaded, nothing to show" for the fire-and-forget
+// section renderers. A note above Sources lists only genuine
+// failures once every section has settled; Retry re-calls
+// just the failed renderers for the current ticker.
+const SECTION_LABELS = { filings: "Recent filings", news: "News", trend: "Quarter trend",
+  dividends: "Dividends", yield: "Shareholder yield", "past-reactions": "Past reactions",
+  cashreturn: "Cash returned", ownership: "Ownership", history: "Long history" };
+let sectionTicker = "";
+let sectionPending = new Set();
+let sectionFailed = new Set();
+function sectionNoteEl() {
+  let note = $("section-fail-note");
+  if (!note) {
+    const anchor = $("sec-sources");
+    if (!anchor || !anchor.parentNode) return null;
+    note = document.createElement("div");
+    note.id = "section-fail-note";
+    note.className = "section-fail-note";
+    note.setAttribute("role", "status");
+    note.hidden = true;
+    anchor.parentNode.insertBefore(note, anchor);
+  }
+  return note;
+}
+function refreshSectionNote() {
+  const note = sectionNoteEl();
+  if (!note) return;
+  if (sectionPending.size || !sectionFailed.size || sampleActive) { note.hidden = true; return; }
+  const names = [...sectionFailed].map((k) => SECTION_LABELS[k] || k).join(", ");
+  note.innerHTML = `<span>Couldn't load: ${esc(names)}. Verified briefing unaffected.</span>`
+    + `<button type="button" class="btn-secondary" id="section-fail-retry">Retry</button>`;
+  note.hidden = false;
+  const btn = $("section-fail-retry");
+  if (btn) btn.addEventListener("click", () => {
+    const t = sectionTicker;
+    if (!t || sampleActive || !lastBriefing || lastBriefing.ticker !== t) return;
+    const keys = [...sectionFailed];
+    sectionFailed.clear();
+    keys.forEach((k) => sectionPending.add(k));
+    refreshSectionNote();
+    const fns = { filings: renderFilings, news: renderNews, trend: renderTrendTable,
+      dividends: renderDividends, yield: renderShareholderYield,
+      "past-reactions": renderPastReactions, cashreturn: renderCashReturn,
+      ownership: renderOwnership, history: renderHistory };
+    keys.forEach((k) => { try { fns[k](t); } catch { markSectionFailed(k, t); } });
+  });
+}
+function beginSectionTracking(ticker) {
+  sectionTicker = String(ticker || "").toUpperCase();
+  sectionPending = new Set(Object.keys(SECTION_LABELS));
+  sectionFailed = new Set();
+  refreshSectionNote();
+}
+function clearSectionTracking() {
+  sectionTicker = "";
+  sectionPending = new Set();
+  sectionFailed = new Set();
+  const note = $("section-fail-note");
+  if (note) note.hidden = true;
+}
+function markSectionOk(key, ticker) {
+  if (sampleActive || String(ticker || "").toUpperCase() !== sectionTicker) return;
+  sectionPending.delete(key);
+  sectionFailed.delete(key);
+  refreshSectionNote();
+}
+function markSectionFailed(key, ticker) {
+  if (sampleActive || String(ticker || "").toUpperCase() !== sectionTicker) return;
+  sectionPending.delete(key);
+  sectionFailed.add(key);
+  refreshSectionNote();
 }
 let focusHistoryPushed = false;
 let suppressFocusPush = false;
@@ -343,7 +429,7 @@ function analystTableHtml(key, claims) {
       + `<td class="copy-cell"><button type="button" class="claim-copy" data-copy-idx="${p._i}" aria-label="${esc(copyLabel)}">Copy</button></td></tr>`;
   }).join("");
   return `<div class="analyst-controls" data-controls="${key}">`
-    + filters.map(([f, label]) => `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}" aria-pressed="${st.filter === f}">${label}</button>`).join("")
+    + filters.map(([f, label]) => `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}" aria-pressed="${st.filter === f}">${label} (${f === "all" ? parsed.length : parsed.filter((p) => p.kind === f).length})</button>`).join("")
     + `<select class="analyst-sort" aria-label="Sort claims">`
     + `<option value="original"${st.sort === "original" ? " selected" : ""}>Original order</option>`
     + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
@@ -886,9 +972,80 @@ let lastScoutFacts = [];
 let lastAnalystClaims = [];
 let renderFacts = [];
 const chartInstances = {};
-
+// Chart data registry: exact labels/datasets handed to makeChart,
+// so Table/CSV show the plotted values, never a recomputation.
+const chartDataRegistry = {};
+function chartHasData(id) {
+  const d = chartDataRegistry[id];
+  return !!(d && d.labels.length && d.datasets.some((ds) => (ds.data || []).some((v) => v != null && Number.isFinite(Number(v)))));
+}
+function refreshChartTools(id) {
+  const tools = document.querySelector(`.chart-tools[data-chart-tools="${id}"]`);
+  const table = document.querySelector(`.chart-data-table[data-chart-table="${id}"]`);
+  const on = chartHasData(id) && !sampleActive;
+  if (tools) tools.hidden = !on;
+  if (table && !on) table.hidden = true;
+}
+function ensureChartTools(id) {
+  try {
+    const canvas = $(`chart-${id}`);
+    if (!canvas) return;
+    const card = canvas.closest(".chart-card, .card, section");
+    if (!card) return;
+    if (!card.querySelector(`.chart-tools[data-chart-tools="${id}"]`)) {
+      const tools = document.createElement("div");
+      tools.className = "chart-tools";
+      tools.dataset.chartTools = id;
+      tools.innerHTML = `<button type="button" class="btn-secondary chart-table-btn" aria-expanded="false">Table</button>`
+        + `<button type="button" class="btn-secondary chart-csv-btn">CSV</button>`;
+      const head = card.querySelector("h3, h4");
+      if (head && head.parentNode) head.parentNode.insertBefore(tools, head.nextSibling);
+      else card.prepend(tools);
+      const tableWrap = document.createElement("div");
+      tableWrap.className = "chart-data-table table-wrap";
+      tableWrap.dataset.chartTable = id;
+      tableWrap.hidden = true;
+      const wrap = canvas.closest(".chart-wrap") || canvas;
+      wrap.parentNode.insertBefore(tableWrap, wrap.nextSibling);
+      const fmtV = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : String(Math.round(Number(v) * 1000) / 1000));
+      tools.querySelector(".chart-table-btn").addEventListener("click", (e) => {
+        if (sampleActive || !chartHasData(id)) return;
+        const d = chartDataRegistry[id];
+        if (tableWrap.hidden) {
+          tableWrap.innerHTML = `<table class="analyst-table"><thead><tr><th scope="col">Label</th>`
+            + d.datasets.map((ds) => `<th scope="col">${esc(ds.label || "Series")}</th>`).join("")
+            + `</tr></thead><tbody>`
+            + d.labels.map((l, i) => `<tr><td>${esc(l)}</td>`
+              + d.datasets.map((ds) => `<td>${esc(fmtV(ds.data ? ds.data[i] : null))}</td>`).join("") + `</tr>`).join("")
+            + `</tbody></table>`;
+          tableWrap.hidden = false;
+          e.currentTarget.setAttribute("aria-expanded", "true");
+        } else {
+          tableWrap.hidden = true;
+          e.currentTarget.setAttribute("aria-expanded", "false");
+        }
+      });
+      tools.querySelector(".chart-csv-btn").addEventListener("click", () => {
+        if (sampleActive || !chartHasData(id)) return;
+        const d = chartDataRegistry[id];
+        const rows = [["Label", ...d.datasets.map((ds) => ds.label || "Series")],
+          ...d.labels.map((l, i) => [l, ...d.datasets.map((ds) => {
+            const v = ds.data ? ds.data[i] : null;
+            return v == null || !Number.isFinite(Number(v)) ? "" : Math.round(Number(v) * 1000) / 1000;
+          })])];
+        const who = id === "growth-race" && typeof lastComparison !== "undefined" && lastComparison
+          ? lastComparison.briefings.map((b) => b.ticker).join("-vs-")
+          : ((typeof lastBriefing !== "undefined" && lastBriefing && lastBriefing.ticker) || currentTicker || "chart");
+        downloadCsv(`${who}-${id}.csv`, rows);
+      });
+    }
+    refreshChartTools(id);
+  } catch { /* chart tools never break the chart */ }
+}
 function destroyChart(id) {
   if (chartInstances[id]) { try { chartInstances[id].destroy(); } catch (e) {} delete chartInstances[id]; }
+  delete chartDataRegistry[id];
+  try { refreshChartTools(id); } catch {}
 }
 function setChartEmpty(id, showEmpty) {
   const el = $(`chart-${id}-empty`);
@@ -966,6 +1123,11 @@ function makeChart(id, type, labels, datasets, opts) {
   }));
   const chart = new Chart(canvas, { type, data: { labels, datasets: themed }, options });
   chartInstances[id] = chart;
+  chartDataRegistry[id] = {
+    labels: [...(labels || [])],
+    datasets: (datasets || []).map((ds) => ({ label: ds.label || "Series", data: [...(ds.data || [])] })),
+  };
+  ensureChartTools(id);
   return chart;
 }
 // Trend chart metric (Batch 15): the switcher choice persists across
@@ -1523,6 +1685,12 @@ function onStreamEvent(ev, ticker) {
   // restarting it; a fresh run's run_started overwrites it.
   if (name === "run_started") {
     lastRunId = ev.run_id || "";
+    try {
+      sessionStorage.setItem("el:run", JSON.stringify({
+        ticker: ticker || currentTicker, quarter: currentQuarter,
+        runId: lastRunId, startedAt: Date.now(),
+      }));
+    } catch {}
     // Batch 72: the server accepted the run — the dot starts
     // pulsing now. The text set on click stays (it already says
     // Starting / Resuming).
@@ -1732,6 +1900,7 @@ function startRetryCooldown(seconds = 20) {
 }
 
 function showCriticFail(ticker, issues) {
+  clearStoredRun();
   setBody("critic",
     `<p class="agent-fail">Final attempt — FAIL. No briefing published.</p>`
     + (issues.length
@@ -1763,7 +1932,7 @@ function showCriticFail(ticker, issues) {
   // chrome so no unlabelled partial/refused numbers stay up.
   let restored = false;
   try {
-    const cached = readBriefingCache(ticker, currentQuarter);
+    const cached = readBriefingCache(ticker, currentQuarter, { expire: false });
     if (cached && cached.briefing) {
       hideCriticLogOnRender = true;
       lastScoutFacts = cached.facts || [];
@@ -1785,6 +1954,7 @@ function revealError() {
   err.focus({ preventScroll: true });
 }
 function showBriefingError(ticker, message, opts = {}) {
+  clearStoredRun();
   const human = humanizeError(ticker, message, opts.status);
   const isUpstream = human.kind === "upstream";
   clearRetryCooldown();
@@ -1808,7 +1978,7 @@ function showBriefingError(ticker, message, opts = {}) {
   // had already been deleted; the cache now survives a failure).
   let restored = false;
   try {
-    const cached = readBriefingCache(ticker, currentQuarter);
+    const cached = readBriefingCache(ticker, currentQuarter, { expire: false });
     if (cached && cached.briefing) {
       hideCriticLogOnRender = true;
       lastScoutFacts = cached.facts || [];
@@ -1893,6 +2063,7 @@ function isRunAborted(e) {
 // Distinct end state for cancel/timeout: never the connection-
 // lost copy, never a resume offer for a run the user stopped.
 function showRunAborted(ticker, onError) {
+  clearStoredRun();
   stopElapsed();
   const timeout = runAbortReason === "timeout";
   const text = timeout
@@ -2114,7 +2285,13 @@ function setRetryLabel() {
 // deletes the entry and re-runs the live pipeline.
 function cacheKey(ticker, quarter) { return `ame_briefing_${ticker}_${quarter || "LATEST"}`; }
 function legacyCacheKey(ticker) { return `ame_briefing_${ticker}`; }
-function readBriefingCache(ticker, quarter) {
+let lastCacheExpiredTicker = "";
+const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+function cacheEntryExpired(savedAt) {
+  const t = Number(savedAt);
+  return !Number.isFinite(t) || t > Date.now() + 5 * 60 * 1000 || Date.now() - t > CACHE_MAX_AGE_MS;
+}
+function readBriefingCache(ticker, quarter, opts = {}) {
   try {
     // One-time migration: entries saved before quarters existed
     // live under the legacy key; a latest-quarter read falls back
@@ -2125,6 +2302,14 @@ function readBriefingCache(ticker, quarter) {
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry || !entry.briefing || !entry.savedAt) return null;
+    // >30d (or future-dated = corrupt) entries expire on read —
+    // except on the failed-refresh restore path (opts.expire
+    // === false), where the saved copy is the only good one.
+    if (opts.expire !== false && cacheEntryExpired(entry.savedAt)) {
+      try { localStorage.removeItem(key); } catch { /* best-effort */ }
+      lastCacheExpiredTicker = String(ticker || "").toUpperCase();
+      return null;
+    }
     // A mismatched entry under this key (corrupt write, ticker
     // rename) must never render as this company: drop it.
     if (String(entry.briefing.ticker || "").toUpperCase() !== String(ticker || "").toUpperCase()) {
@@ -2236,7 +2421,14 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   sampleActive = false;
   closePopover(false);
   clearRetryCooldown();
+  const _ae = document.activeElement;
+  const _fromChip = !_ae || _ae === document.body
+    || (_ae.closest && _ae.closest(".chip, .quick-ticker-btn, .cal-entry, .wk-tile, .vol-row"));
   enterFocusMode(`${ticker} briefing`, "Starting — Scout is first");
+  if (_fromChip) {
+    const ft = $("focus-title");
+    if (ft) { if (!ft.hasAttribute("tabindex")) ft.setAttribute("tabindex", "-1"); ft.focus({ preventScroll: true }); }
+  }
   document.title = `${ticker} briefing running\u2026 | Earnings Ledger`;
   collapseRunDetails(true);
   // A fresh run clears any broken run's id (a resume keeps it,
@@ -2311,6 +2503,9 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   // plan line says resuming, not starting.
   if (resumeRunId) {
     setConductor("Resuming run — replaying completed steps", "Finished stages replay instantly · Only the remaining stages run live", "running");
+  } else if (lastCacheExpiredTicker === ticker) {
+    lastCacheExpiredTicker = "";
+    setConductor("Starting — Scout is first", "Saved copy was over 30 days old and expired — running live · Step 1 of 4 · Whole run usually 1–5 min", "running");
   } else {
     setConductor("Starting — Scout is first", "Step 1 of 4 · Next: Analyst · Whole run usually 1–5 min", "running");
   }
@@ -2829,6 +3024,30 @@ function wireComparisonSwap() {
   const canSwap = !!(lastComparison && lastComparison.briefings.length === 2 && !lastComparison.sameTicker);
   show(btn, canSwap);
   btn.onclick = canSwap ? swapComparison : null;
+  // Compare CSV beside Swap: aligned claims, Delta only for a
+  // 2-way same-unit row (compareDelta guards units/kind).
+  let csv = $("comparison-csv");
+  if (!csv) {
+    csv = document.createElement("button");
+    csv.type = "button";
+    csv.id = "comparison-csv";
+    csv.className = "btn-secondary";
+    csv.textContent = "Download comparison (.csv)";
+    btn.parentNode.insertBefore(csv, btn.nextSibling);
+    csv.addEventListener("click", () => {
+      if (sampleActive || !lastComparison || lastComparison.briefings.length < 2) return;
+      const bs = lastComparison.briefings;
+      const rows = alignClaims(...bs.map((b) => b.table));
+      const two = bs.length === 2;
+      const out = [["Metric", "Period", ...bs.map((b) => b.ticker), ...(two ? ["Delta"] : [])],
+        ...rows.map((r) => {
+          const per = (r.parsed.find((x) => x && x.period && x.period !== "—") || {}).period || "";
+          return [r.metric, per, ...r.values, ...(two ? [compareDelta(r.parsed)] : [])];
+        })];
+      downloadCsv(`${bs.map((b) => b.ticker).join("-vs-")}-comparison.csv`, out);
+    });
+  }
+  show(csv, !!(lastComparison && lastComparison.briefings.length >= 2) && !sampleActive);
 }
 
 // Feature 18: dropping the third company returns to the 2-way
@@ -3491,7 +3710,7 @@ async function renderOwnership(ticker) {
       polCount ? `${polCount} disclosure${polCount === 1 ? "" : "s"}` : "");
     show(sec, !!(ins || fun || pol));
   };
-  if (ownershipCache[ticker]) { apply(ownershipCache[ticker]); return; }
+  if (ownershipCache[ticker]) { apply(ownershipCache[ticker]); markSectionOk("ownership", ticker); return; }
   try {
     const [nas, ver] = await Promise.allSettled([
       fetch(`${ORCHESTRATOR_URL}/ownership?ticker=${encodeURIComponent(ticker)}`).then((r) => (r.ok ? r.json() : null)),
@@ -3506,9 +3725,14 @@ async function renderOwnership(ticker) {
     // hide ownership for this ticker all session.
     if (data.insiders || data.funds || (data.politicians && data.politicians.length)) {
       ownershipCache[ticker] = data;
+      markSectionOk("ownership", ticker);
+    } else if ((nas.status === "fulfilled" && nas.value) || (ver.status === "fulfilled" && ver.value)) {
+      markSectionOk("ownership", ticker); // loaded, genuinely empty
+    } else {
+      markSectionFailed("ownership", ticker);
     }
     apply(data);
-  } catch { show(sec, false); }
+  } catch { show(sec, false); markSectionFailed("ownership", ticker); }
 }
 
 // Fiscal.ai-style visuals (Batch 26): long-history charts from
@@ -3628,14 +3852,16 @@ async function renderHistory(ticker) {
     }
     setChartsVisible();
   };
-  if (historyCache[key]) { apply(historyCache[key]); return; }
+  if (historyCache[key]) { apply(historyCache[key]); markSectionOk("history", ticker); return; }
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(metric)}`);
     if (!resp.ok) throw new Error(`history ${resp.status}`);
     const payload = await resp.json();
     historyCache[key] = payload;
     apply(payload);
+    markSectionOk("history", ticker);
   } catch {
+    markSectionFailed("history", ticker);
     // Only clear if this ticker+metric is still what's on
     // screen; a newer render may already have drawn its charts.
     if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker || trendMetric !== metric) return;
@@ -3702,13 +3928,13 @@ async function renderFilings(ticker) {
   show(sec, false);
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/filings?ticker=${encodeURIComponent(ticker)}`);
-    if (!resp.ok) return;
+    if (!resp.ok) { markSectionFailed("filings", ticker); return; }
     const data = await resp.json();
-    if (!data || data.error || !data.filings) return;
+    if (!data || data.error || !data.filings) { markSectionFailed("filings", ticker); return; }
     if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const all = [...(data.filings["10-K"] || []), ...(data.filings["10-Q"] || []), ...(data.filings["8-K"] || [])]
       .sort((a, b) => String(b.filingDate || "").localeCompare(String(a.filingDate || "")));
-    if (!all.length) return;
+    if (!all.length) { markSectionOk("filings", ticker); return; }
     setHTML($("b-filings"), all.map((f) =>
       `<li data-form="${esc(f.form)}"><strong>${esc(f.form)}</strong> · report ${esc(f.reportDate || "—")} · filed ${esc(f.filingDate || "—")} · ${safeHttpUrl(f.url) ? `<a href="${esc(safeHttpUrl(f.url))}" target="_blank" rel="noopener">Open filing</a>` : "Open filing"}</li>`).join(""));
     const ff = $("filing-filters");
@@ -3722,7 +3948,8 @@ async function renderFilings(ticker) {
       }));
     }
     show(sec, true);
-  } catch { /* hide on failure */ }
+    markSectionOk("filings", ticker);
+  } catch { markSectionFailed("filings", ticker); }
 }
 
 // Feature 24: news around earnings — headlines ±7 days around
@@ -3737,15 +3964,17 @@ async function renderNews(ticker) {
   show(sec, false);
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/news?ticker=${encodeURIComponent(ticker)}`);
-    if (!resp.ok) return;
+    if (!resp.ok) { markSectionFailed("news", ticker); return; }
     const data = await resp.json();
-    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error) { markSectionFailed("news", ticker); return; }
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.news || [];
-    if (!rows.length) return;
+    if (!rows.length) { markSectionOk("news", ticker); return; }
     setHTML($("b-news"), rows.map((n) =>
       `<li>${safeHttpUrl(n.url) ? `<a href="${esc(safeHttpUrl(n.url))}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)} — ${esc(n.publisher || "—")} · ${esc(n.published || "—")}</li>`).join(""));
     show(sec, true);
-  } catch { /* hide on failure */ }
+    markSectionOk("news", ticker);
+  } catch { markSectionFailed("news", ticker); }
 }
 
 // Feature 13: quarter trend table — three history series in
@@ -3765,9 +3994,9 @@ async function renderTrendTable(ticker) {
     fetchHist("total_revenue"), fetchHist("gaap_eps"), fetchHist("operating_income"),
   ]);
   if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
-  if (!rev || !eps || !op) return;
+  if (!rev || !eps || !op || rev.error || eps.error || op.error) { markSectionFailed("trend", ticker); return; }
   const rows = trendTableRows(rev.series, eps.series, op.series);
-  if (!rows.length) return;
+  if (!rows.length) { markSectionOk("trend", ticker); return; }
   const fmtEps = (v) => (v == null ? "—" : `$${v.toFixed(2)}`);
   const fmtMargin = (v) => (v == null ? "—" : `${v.toFixed(1)}%`);
   setHTML($("b-trend-table"),
@@ -3776,6 +4005,7 @@ async function renderTrendTable(ticker) {
       `<tr><td>Q ended ${esc(quarterShortLabel(r.period_end))}</td><td>${esc(fmtMoney(r.revenue))}</td><td>${esc(fmtEps(r.eps))}</td><td>${esc(fmtMargin(r.margin))}</td><td>${esc(fmtPct(r.qoq))}</td></tr>`).join("") +
     `</tbody>`);
   show(sec, true);
+  markSectionOk("trend", ticker);
 }
 
 // Feature 14: dividend card — last 4 Cash dividends + trailing
@@ -3789,11 +4019,12 @@ async function renderDividends(ticker) {
   show(sec, false);
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
-    if (!resp.ok) return;
+    if (!resp.ok) { markSectionFailed("dividends", ticker); return; }
     const data = await resp.json();
-    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error) { markSectionFailed("dividends", ticker); return; }
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.rows || [];
-    if (!rows.length) return;
+    if (!rows.length) { markSectionOk("dividends", ticker); return; }
     const fmtAmt = (v) => (Number.isFinite(Number(v)) ? `$${Number(v).toFixed(2)}` : "—");
     setHTML($("b-dividends"),
       `<thead><tr><th scope="col">Ex-date</th><th scope="col">Amount</th><th scope="col">Pay date</th></tr></thead><tbody>` +
@@ -3812,7 +4043,8 @@ async function renderDividends(ticker) {
       n.hidden = false;
     } else { n.hidden = true; }
     show(sec, true);
-  } catch { /* hide on failure */ }
+    markSectionOk("dividends", ticker);
+  } catch { markSectionFailed("dividends", ticker); }
 }
 
 // Feature 15: shareholder yield card — (trailing buybacks +
@@ -3826,9 +4058,11 @@ async function renderShareholderYield(ticker) {
   show(sec, false);
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/shareholder-yield?ticker=${encodeURIComponent(ticker)}`);
-    if (!resp.ok) return;
+    if (!resp.ok) { markSectionFailed("yield", ticker); return; }
     const data = await resp.json();
-    if (!data || data.error || data.shareholder_yield == null || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error) { markSectionFailed("yield", ticker); return; }
+    if (data.shareholder_yield == null) { markSectionOk("yield", ticker); return; } // loaded, input missing = empty
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     setText($("b-yield-value"), `Shareholder yield: ${Number(data.shareholder_yield).toFixed(1)}%`);
     setText($("b-yield-inputs"),
       `Buybacks (trailing 4 quarters): ${fmtMoney(data.buybacks_trailing_usd)} · Dividends (trailing 4 quarters): ${fmtMoney(data.dividends_trailing_usd)} · Market cap: ${fmtMoney(data.market_cap_usd)}`);
@@ -3836,7 +4070,8 @@ async function renderShareholderYield(ticker) {
     if (data.approximation_note) { setText(n, data.approximation_note); n.hidden = false; }
     else { n.hidden = true; }
     show(sec, true);
-  } catch { /* hide on failure */ }
+    markSectionOk("yield", ticker);
+  } catch { markSectionFailed("yield", ticker); }
 }
 
 // Feature 20: past earnings reactions table — the close around
@@ -3850,11 +4085,12 @@ async function renderPastReactions(ticker) {
   show(sec, false);
   try {
     const resp = await fetch(`${ORCHESTRATOR_URL}/past-reactions?ticker=${encodeURIComponent(ticker)}`);
-    if (!resp.ok) return;
+    if (!resp.ok) { markSectionFailed("past-reactions", ticker); return; }
     const data = await resp.json();
-    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error) { markSectionFailed("past-reactions", ticker); return; }
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.rows || [];
-    if (rows.length < 2) return;
+    if (rows.length < 2) { markSectionOk("past-reactions", ticker); return; }
     const fmtClose = (v) => (v == null ? "—" : `$${Number(v).toFixed(2)}`);
     const fmtChg = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(1)}%`);
     setHTML($("b-past-reactions"),
@@ -3877,7 +4113,8 @@ async function renderPastReactions(ticker) {
     setText(f, `Regular-session closes from Nasdaq (free, unadjusted — a split or large dividend between the two days can distort the move). Daily closes cannot show the after-hours move.${omitted}`);
     f.hidden = false;
     show(sec, true);
-  } catch { /* hide on failure */ }
+    markSectionOk("past-reactions", ticker);
+  } catch { markSectionFailed("past-reactions", ticker); }
 }
 
 // Feature 16: cash-return chart data — buybacks + dividends per
@@ -3938,9 +4175,9 @@ async function renderCashReturn(ticker) {
   };
   const [bb, sh, dv] = await Promise.all([fetchHist("buybacks"), fetchHist("shares_outstanding"), fetchDivs()]);
   if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
-  if (!bb || !sh || !dv) return;
+  if (!bb || !sh || !dv || bb.error || sh.error || dv.error) { markSectionFailed("cashreturn", ticker); return; }
   const built = cashReturnQuarters(bb.series, sh.series, dv.rows);
-  if (!built) return;
+  if (!built) { markSectionOk("cashreturn", ticker); return; }
   const labels = built.quarters.map((q) => quarterLabel(q.period_end));
   const bbData = built.quarters.map((q) => q.buybacks_usd / 1e9);
   const dvData = built.quarters.map((q) => q.dividends_usd == null ? null : q.dividends_usd / 1e9);
@@ -3967,6 +4204,7 @@ async function renderCashReturn(ticker) {
   setText(foot, parts.join(" "));
   foot.hidden = false;
   show(sec, true);
+  markSectionOk("cashreturn", ticker);
 }
 
 // Feature 18: the units block is N-way — one line per company,
@@ -4029,7 +4267,7 @@ function render(b) {
   renderFacts = lastScoutFacts;
   renderQuarterPicker(b.quarter_label);
   // Feature 7: the tab names the company and quarter it shows.
-  document.title = `${b.ticker} — ${b.quarter_label} | Earnings Ledger`;
+  document.title = `${b.ticker} ${b.quarter_label} — Critic-approved briefing · Earnings Ledger`;
   setText($("b-ticker"), b.ticker);
   setHTML($("b-logo"), logoImg(b.ticker, "logo-img logo-header"));
   setText($("b-quarter"), b.quarter_label);
@@ -4041,6 +4279,7 @@ function render(b) {
   // resets its state (a stale query would count the old briefing).
   show($("briefing-find"), true);
   resetFind();
+  try { renderFindQueries(); } catch {}
   // Takeaways (Batch 29): derived only from this briefing's own
   // verified claims and drivers — no new model call, no new cost.
   // Unlike the checked line, these need no fresh run: a cache
@@ -4076,6 +4315,8 @@ function render(b) {
   renderFinePrint(b.fine_print);
   show($("sec-diagram"), !!b.diagram);
   setHTML($("b-diagram"), b.diagram ? diagramSvg(b.diagram) : "");
+  clearStoredRun();
+  beginSectionTracking(b.ticker);
   renderOwnership(b.ticker);
   renderHistory(b.ticker);
   renderFilings(b.ticker);
@@ -4428,6 +4669,8 @@ function calCaptureFocus(box) {
   if (el.classList.contains("cal-today-btn")) return ".cal-today-btn";
   if (el.classList.contains("wk-today-btn")) return ".wk-today-btn";
   if (el.classList.contains("cal-retry-btn")) return ".cal-retry-btn";
+  if (el.dataset && el.dataset.calFilter) return `[data-cal-filter="${el.dataset.calFilter}"]`;
+  if (el.classList.contains("cal-ics-btn")) return ".cal-ics-btn";
   return null;
 }
 function calRestoreFocus(box, selector) {
@@ -4495,6 +4738,184 @@ function calGridHtml(monthIso, days, tickers, names, todayIso) {
     `<div class="cal-grid">${blanks}${cells}</div>` +
     `<p class="cal-legend"><span><span class="cal-pill cal-pill-before">Before open</span> reports before the market opens</span><span><span class="cal-pill cal-pill-after">After close</span> reports after the market closes</span></p>`;
 }
+// Calendar tools (round 20:19): filter chips, live count, .ics
+// export, next-up strip. Filter re-renders from the cached fetch
+// (calCache) — navigation still refetches. Timing is never
+// invented: .ics events are all-day, TBA stays TBA.
+let calFilter = "all";
+try {
+  const savedCalFilter = localStorage.getItem("el:cal-filter");
+  if (["all", "watchlist", "before", "after", "tba"].includes(savedCalFilter)) calFilter = savedCalFilter;
+} catch {}
+let calCache = null; // {kind, anchor, days, tickers, names, banner}
+function calRowMatches(r) {
+  const t = String(r.ticker || "").toUpperCase();
+  if (calFilter === "watchlist") return isWatched(t);
+  if (calFilter === "before") return r.time === "before";
+  if (calFilter === "after") return r.time === "after";
+  if (calFilter === "tba") return r.time !== "before" && r.time !== "after";
+  return true;
+}
+function calDirectoryRows(day) {
+  return (day.rows || []).filter((r) => calCache.tickers.has(String(r.ticker || "").toUpperCase()));
+}
+function calFilteredDays() {
+  return (calCache.days || []).map((day) => ({ ...day, rows: calDirectoryRows(day).filter(calRowMatches) }));
+}
+function calTodayIso() {
+  const t = new Date();
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+}
+function calNextUp() {
+  const todayIso = calTodayIso();
+  const seen = new Set();
+  const rows = [];
+  for (const day of calCache.days || []) {
+    if (!day.date || day.date < todayIso || day.error) continue;
+    for (const r of calDirectoryRows(day)) {
+      const t = String(r.ticker || "").toUpperCase();
+      const k = `${t}|${day.date}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      rows.push({ ...r, ticker: t, date: day.date });
+    }
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date)
+    || (isWatched(b.ticker) ? 1 : 0) - (isWatched(a.ticker) ? 1 : 0)
+    || a.ticker.localeCompare(b.ticker));
+  return rows.slice(0, 5);
+}
+function calRelLabel(dateIso) {
+  const days = Math.round((new Date(`${dateIso}T00:00:00`) - new Date(`${calTodayIso()}T00:00:00`)) / 86400000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Tomorrow";
+  return `in ${days}d`;
+}
+function calToolsHtml(shown, total) {
+  const chips = [["all", "All"], ["watchlist", "Watchlist"], ["before", "Before open"], ["after", "After close"], ["tba", "Time TBA"]]
+    .map(([f, label]) => `<button type="button" class="cal-filter-chip${calFilter === f ? " is-on" : ""}" data-cal-filter="${f}" aria-pressed="${calFilter === f}">${label}</button>`).join("");
+  const next = calNextUp();
+  const strip = next.length
+    ? `<div class="cal-next-strip" aria-label="Next reporting"><span class="cal-next-label">Next up</span>`
+      + next.map((r) => `<button type="button" class="chip cal-next-chip" data-ticker="${esc(r.ticker)}" aria-label="Run briefing for ${esc(calCache.names[r.ticker] || r.ticker)} (${esc(r.ticker)}), reporting ${esc(calRelLabel(r.date))}">${isWatched(r.ticker) ? "★ " : ""}${esc(r.ticker)} <span class="tag tag-gray">${esc(calRelLabel(r.date))}</span>${r.time === "before" ? " Before open" : r.time === "after" ? " After close" : ""}</button>`).join("")
+      + `</div>`
+    : "";
+  return strip
+    + `<div class="cal-tools" role="group" aria-label="Calendar filters">${chips}`
+    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting</span>`
+    + `<button type="button" class="btn-secondary cal-ics-btn"${shown ? "" : " disabled"}>Add to calendar (.ics)</button></div>`;
+}
+function calIcsEscape(v) {
+  return String(v ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+function downloadCalendarIcs() {
+  if (!calCache) return;
+  const seen = new Set();
+  const events = [];
+  for (const day of calFilteredDays()) {
+    if (!day.date || day.error) continue;
+    for (const r of day.rows || []) {
+      const t = String(r.ticker || "").toUpperCase();
+      const k = `${t}|${day.date}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      events.push({ ...r, ticker: t, date: day.date });
+    }
+  }
+  if (!events.length) return;
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Earnings Ledger//Reporting calendar//EN", "CALSCALE:GREGORIAN"];
+  for (const r of events) {
+    const start = r.date.replace(/-/g, "");
+    const endD = new Date(`${r.date}T00:00:00Z`);
+    endD.setUTCDate(endD.getUTCDate() + 1);
+    const end = endD.toISOString().slice(0, 10).replace(/-/g, "");
+    const timing = r.time === "before" ? "before market open" : r.time === "after" ? "after market close" : "time TBA";
+    const expected = r.epsEstimate ?? r.eps_forecast ?? r.forecast ?? r.estimate;
+    const desc = `${calCache.names[r.ticker] || r.ticker} (${r.ticker}) earnings expected ${r.date}. Timing: ${timing}.`
+      + (expected != null && expected !== "" ? ` Expected EPS: ${expected}.` : "")
+      + ` Deep link: ${location.origin}${location.pathname}?ticker=${encodeURIComponent(r.ticker)}`;
+    lines.push("BEGIN:VEVENT",
+      `UID:${r.ticker}-${r.date}@earningsbrief`,
+      `DTSTAMP:${stamp}`,
+      `DTSTART;VALUE=DATE:${start}`,
+      `DTEND;VALUE=DATE:${end}`,
+      `SUMMARY:${calIcsEscape(`${r.ticker} earnings (expected)`)}`,
+      `DESCRIPTION:${calIcsEscape(desc)}`,
+      "END:VEVENT");
+  }
+  lines.push("END:VCALENDAR");
+  const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "earnings-calendar.ics";
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function paintCalendar(focusSel) {
+  const box = $("calendar-grid");
+  if (!box || !calCache) return;
+  const filtered = calFilteredDays();
+  const shown = filtered.reduce((n, d) => n + (d.error ? 0 : (d.rows || []).length), 0);
+  const total = (calCache.days || []).reduce((n, d) => n + (d.error ? 0 : calDirectoryRows(d).length), 0);
+  const todayIso = calTodayIso();
+  const grid = calCache.kind === "month"
+    ? calGridHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso)
+    : calWeekHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso);
+  const empty = calFilter !== "all" && shown === 0
+    ? `<div class="cal-empty" role="status"><p>No companies match this filter in this ${calCache.kind}.`
+      + (calFilter === "watchlist" ? " Star a briefing to add it to your watchlist." : "")
+      + `</p><button type="button" class="btn-secondary cal-clear-filter">Clear filter</button></div>`
+    : "";
+  box.innerHTML = (calCache.banner || "") + calToolsHtml(shown, total) + grid + empty;
+  const retryBtn = box.querySelector(".cal-retry-btn");
+  if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+  box.querySelectorAll("[data-cal-filter]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      calFilter = btn.dataset.calFilter;
+      try { localStorage.setItem("el:cal-filter", calFilter); } catch {}
+      paintCalendar(`[data-cal-filter="${calFilter}"]`);
+    });
+  });
+  const clearBtn = box.querySelector(".cal-clear-filter");
+  if (clearBtn) clearBtn.addEventListener("click", () => {
+    calFilter = "all";
+    try { localStorage.setItem("el:cal-filter", calFilter); } catch {}
+    paintCalendar('[data-cal-filter="all"]');
+  });
+  const icsBtn = box.querySelector(".cal-ics-btn");
+  if (icsBtn) icsBtn.addEventListener("click", downloadCalendarIcs);
+  box.querySelectorAll(".cal-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => { calMonth = calShift(calMonth, Number(btn.dataset.shift)); renderCalendarGrid(); });
+  });
+  const todayBtn = box.querySelector(".cal-today-btn");
+  if (todayBtn) todayBtn.addEventListener("click", () => { calMonth = null; renderCalendarGrid(); });
+  box.querySelectorAll(".wk-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => { calWeek = calWeekShift(calWeek || calWeekMonday(null), Number(btn.dataset.shift)); renderCalendarWeek(); });
+  });
+  const wkTodayBtn = box.querySelector(".wk-today-btn");
+  if (wkTodayBtn) wkTodayBtn.addEventListener("click", () => { calWeek = null; renderCalendarWeek(); });
+  wireCalViewToggle(box);
+  box.querySelectorAll(".cal-entry, .wk-tile, .cal-next-chip").forEach((btn) => {
+    btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
+  });
+  box.querySelectorAll(".cal-more").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const cell = btn.closest(".cal-cell");
+      const day = filtered.find((dd) => dd.date === btn.dataset.date);
+      if (!day || !cell) return;
+      cell.querySelectorAll(".cal-entry").forEach((e) => e.remove());
+      btn.insertAdjacentHTML("beforebegin", (day.rows || []).map((r) => calEntryHtml(r, calCache.names)).join(""));
+      cell.querySelectorAll(".cal-entry").forEach((b) => b.addEventListener("click", () => getBriefing(b.dataset.ticker)));
+      const firstNew = cell.querySelector(".cal-entry");
+      btn.remove();
+      if (firstNew) firstNew.focus({ preventScroll: true });
+    });
+  });
+  box.setAttribute("aria-busy", "false");
+  calRestoreFocus(box, focusSel);
+}
+
 async function renderCalendarGrid() {
   const box = $("calendar-grid");
   if (!box) return;
@@ -4525,33 +4946,8 @@ async function renderCalendarGrid() {
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this period. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
-    box.innerHTML = banner + calGridHtml(data.month || monthIso, days, tickers, names, todayIso);
-    const retryBtn = box.querySelector(".cal-retry-btn");
-    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendarGrid());
-    box.querySelectorAll(".cal-nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => { calMonth = calShift(calMonth, Number(btn.dataset.shift)); renderCalendarGrid(); });
-    });
-    box.querySelector(".cal-today-btn").addEventListener("click", () => { calMonth = null; renderCalendarGrid(); });
-    wireCalViewToggle(box);
-    box.querySelectorAll(".cal-entry").forEach((btn) => {
-      btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
-    });
-    box.querySelectorAll(".cal-more").forEach((btn) => {
-      btn.addEventListener("click", () => {
-        const cell = btn.closest(".cal-cell");
-        const day = (data.days || []).find((dd) => dd.date === btn.dataset.date);
-        if (!day || !cell) return;
-        const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
-        cell.querySelectorAll(".cal-entry").forEach((e) => e.remove());
-        btn.insertAdjacentHTML("beforebegin", mine.map((r) => calEntryHtml(r, names)).join(""));
-        cell.querySelectorAll(".cal-entry").forEach((b) => b.addEventListener("click", () => getBriefing(b.dataset.ticker)));
-        const firstNew = cell.querySelector(".cal-entry");
-        btn.remove();
-        if (firstNew) firstNew.focus({ preventScroll: true });
-      });
-    });
-    box.setAttribute("aria-busy", "false");
-    calRestoreFocus(box, focusSel);
+    calCache = { kind: "month", anchor: data.month || monthIso, days, tickers, names, banner };
+    paintCalendar(focusSel);
   } catch {
     if (seq !== calSeq) return;
     box.setAttribute("aria-busy", "false");
@@ -4678,19 +5074,8 @@ async function renderCalendarWeek() {
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
     const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this week. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
-    box.innerHTML = banner + calWeekHtml(data.week || mondayIso, days, tickers, names, todayIso);
-    const retryBtn = box.querySelector(".cal-retry-btn");
-    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendarWeek());
-    box.querySelectorAll(".wk-nav-btn").forEach((btn) => {
-      btn.addEventListener("click", () => { calWeek = calWeekShift(calWeek || calWeekMonday(null), Number(btn.dataset.shift)); renderCalendarWeek(); });
-    });
-    box.querySelector(".wk-today-btn").addEventListener("click", () => { calWeek = null; renderCalendarWeek(); });
-    wireCalViewToggle(box);
-    box.querySelectorAll(".wk-tile").forEach((btn) => {
-      btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
-    });
-    box.setAttribute("aria-busy", "false");
-    calRestoreFocus(box, focusSel);
+    calCache = { kind: "week", anchor: data.week || mondayIso, days, tickers, names, banner };
+    paintCalendar(focusSel);
   } catch {
     if (seq !== calSeq) return;
     box.setAttribute("aria-busy", "false");
@@ -4917,7 +5302,7 @@ async function renderRecentSearches() {
       chips.innerHTML = `<p class="disc-empty">No verified recent searches yet.</p>`;
       return;
     }
-    chips.innerHTML = items.map((s) =>
+    chips.innerHTML = items.slice(0, 6).map((s) =>
       `<button type="button" class="chip search-match" data-ticker="${esc(s.ticker)}">${logoImg(s.ticker, "logo-img logo-chip")}${esc(s.name)} <span class="tag tag-gray">${esc(s.ticker)}</span></button>`).join("");
     chips.querySelectorAll(".search-match").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -4968,6 +5353,7 @@ renderMostSearched();
 // Stored only on this device, in localStorage; Clear wipes the keys.
 function listCachedBriefings() {
   const items = [];
+  const expiredKeys = [];
   try {
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
@@ -4975,6 +5361,7 @@ function listCachedBriefings() {
       try {
         const entry = JSON.parse(localStorage.getItem(key));
         if (!entry || !entry.briefing || !entry.savedAt) continue;
+        if (cacheEntryExpired(entry.savedAt)) { expiredKeys.push(key); continue; }
         const rest = key.slice("ame_briefing_".length);
         const cut = rest.lastIndexOf("_");
         const ticker = entry.briefing.ticker || (cut > 0 ? rest.slice(0, cut) : rest);
@@ -4983,8 +5370,9 @@ function listCachedBriefings() {
       } catch { /* skip corrupt entries */ }
     }
   } catch { return []; }
+  expiredKeys.forEach((k) => { try { localStorage.removeItem(k); } catch {} });
   items.sort((a, b) => b.savedAt - a.savedAt);
-  return dedupeBriefingItems(items).slice(0, 8);
+  return dedupeBriefingItems(items);
 }
 // [PHASE1-PURE:dedupeBriefingItems]
 // One chip per (ticker, quarter label): the same briefing can sit under
@@ -5026,7 +5414,7 @@ function renderRecentBriefings() {
     show(wrap, true);
     return;
   }
-  chips.innerHTML = items.map((it) =>
+  chips.innerHTML = items.slice(0, 6).map((it) =>
     `<button type="button" class="chip" data-t="${esc(it.ticker)}" data-q="${esc(it.quarter)}">${logoImg(it.ticker, "logo-img logo-chip")}${esc(it.ticker)}${it.label ? ` <span class="tag tag-gray">${esc(shortQuarterLabel(it.label))}</span>` : ""}</button>`).join("");
   if (count) count.textContent = String(items.length);
   chips.querySelectorAll(".chip").forEach((btn) => {
@@ -5059,9 +5447,9 @@ function currentTheme() {
 }
 function applyTheme(theme, persist) {
   document.documentElement.dataset.theme = theme;
-  if (persist) { try { localStorage.setItem("ame_theme", theme); } catch {} }
+  if (persist) { try { localStorage.setItem("ame_theme_v2", theme); } catch {} }
   const toggle = $("theme-toggle");
-  if (toggle) { toggle.textContent = theme === "dark" ? "Light mode" : "Dark mode"; toggle.setAttribute("aria-pressed", String(theme === "dark")); }
+  if (toggle) { toggle.setAttribute("aria-pressed", String(theme === "dark")); } // label spans live in markup; never overwrite
   const tc = $("theme-color"); if (tc) tc.setAttribute("content", theme === "dark" ? "#0a0a0c" : "#f7f7f5");
   if (typeof Chart !== "undefined") {
     Chart.defaults.color = theme === "dark" ? "#a8a8b3" : "#595961";
@@ -5152,7 +5540,7 @@ try {
     // shared fiscal link reloads as the latest quarter instead
     // of restoring its saved briefing (Batch 20 fix).
     suppressFocusPush = true;
-    getBriefing(baseTicker, quarter);
+    if (!maybeOfferResume(baseTicker, quarter)) getBriefing(baseTicker, quarter);
     suppressFocusPush = false;
   }
 } catch { /* a bad share link never breaks the page */ }
@@ -5298,6 +5686,7 @@ const SAMPLE_AAPL_BRIEFING = {
 function openSampleBriefing(requestedTicker) {
   const requested = String(requestedTicker || "").trim().toUpperCase();
   sampleActive = true;
+  clearSectionTracking();
   pendingThirdCompare = null;
   closePopover(false);
   hideCacheBanner();
@@ -5326,7 +5715,7 @@ function openSampleBriefing(requestedTicker) {
    "sec-notes", "sec-filings", "sec-news", "sec-trend-table",
    "ownership", "chart-dividend-card", "chart-yield-card",
    "chart-cashreturn-card", "quarter-picker", "fiscal-note",
-   "briefing-find", "compare-box", "b-beatmiss", "b-checked", "glance-card",
+   "briefing-find", "find-saved-queries", "compare-box", "b-beatmiss", "b-checked", "glance-card",
    "briefing-actions",
   ].forEach((id) => show($(id), false));
   // Jump chips still help in the sample; Compare has no target there.
@@ -5335,6 +5724,7 @@ function openSampleBriefing(requestedTicker) {
     chip.hidden = chip.dataset.jumpTarget === "compare-box";
   });
   clearCharts();
+  document.querySelectorAll(".chart-tools, .chart-data-table").forEach((el) => { el.hidden = true; });
   document.title = "AAPL — Sample preview | Earnings Ledger";
   const badge = $("b-critic-badge");
   if (badge) badge.textContent = "Sample — not Critic-verified";
@@ -5444,9 +5834,12 @@ document.querySelectorAll(".quick-ticker-btn").forEach((btn) => {
 // Top nav glossary link auto-expands glossary
 const navGlossary = $("nav-glossary-link");
 if (navGlossary) navGlossary.addEventListener("click", () => {
+  const wasFocus = document.body.classList.contains("focus-mode");
+  if (wasFocus) exitFocusMode();
   if (glossaryList) show(glossaryList, true);
   if (glossaryLink) glossaryLink.setAttribute("aria-expanded", "true");
-  const h = $("glossary-heading"); if (h) setTimeout(() => h.focus({ preventScroll: true }), 0);
+  const h = $("glossary-heading");
+  if (h) setTimeout(() => { h.scrollIntoView({ block: "nearest" }); h.focus({ preventScroll: true }); }, wasFocus ? 400 : 0);
 });
 if (location.hash === "#glossary-list" && glossaryList) {
   show(glossaryList, true);
@@ -5473,9 +5866,11 @@ function isWatched(t) { return readWatchlist().includes(String(t || "").toUpperC
 function renderWatchlist() {
   const card = $("watchlist-card"), chips = $("watchlist-chips"), count = $("watchlist-count");
   const list = readWatchlist();
-  if (card) card.hidden = !list.length;
-  if (count) count.textContent = list.length ? String(list.length) : "";
-  if (chips) {
+  if (card) card.hidden = false;
+  if (count) count.textContent = String(list.length);
+  if (chips && !list.length) {
+    chips.innerHTML = `<p class="disc-empty">Star a briefing to pin it here — watchlist stays in this browser.</p>`;
+  } else if (chips) {
     chips.innerHTML = list.map((t) =>
       `<button type="button" class="chip" data-watch-ticker="${esc(t)}" aria-label="Run briefing for ${esc(t)}">${logoImg(t, "logo-img logo-chip")}<span>${esc(t)}</span></button>`).join("");
     chips.querySelectorAll("[data-watch-ticker]").forEach((b) =>
@@ -5557,3 +5952,188 @@ if (glossSearch) glossSearch.addEventListener("input", () => {
   const c = $("glossary-count");
   if (c) c.textContent = q ? `${shown} term${shown === 1 ? "" : "s"} match “${glossSearch.value.trim()}”.` : "";
 });
+
+// ---- Round 20:19: resume-after-refresh, combobox keys, saved find queries ----
+// Resume: run_started stamps sessionStorage; a reload within
+// 30 min offers Resume/Discard — never auto-resumes. Cleared on
+// render, error, and cancel (see clearStoredRun call sites).
+function clearStoredRun() {
+  try { sessionStorage.removeItem("el:run"); } catch {}
+  const b = $("resume-banner");
+  if (b) b.remove();
+}
+function readStoredRun() {
+  try {
+    const v = JSON.parse(sessionStorage.getItem("el:run") || "null");
+    if (!v || !v.ticker || !v.runId || !v.startedAt) return null;
+    if (Date.now() - v.startedAt > 30 * 60 * 1000 || v.startedAt > Date.now() + 5 * 60 * 1000) {
+      clearStoredRun();
+      return null;
+    }
+    return v;
+  } catch { return null; }
+}
+// Returns true when a banner was shown for a matching deep link
+// (caller then skips the duplicate auto-run; Discard runs fresh).
+function maybeOfferResume(deepTicker, deepQuarter) {
+  if (running || sampleActive) return false;
+  const stored = readStoredRun();
+  if (!stored) return false;
+  const matchesDeep = deepTicker
+    && String(stored.ticker).toUpperCase() === String(deepTicker).toUpperCase()
+    && String(stored.quarter || "") === String(deepQuarter || "");
+  if (deepTicker && !matchesDeep) return false; // deep link wins; banner stays for launcher
+  const card = $("search-card");
+  if (!card || $("resume-banner")) return matchesDeep;
+  const banner = document.createElement("div");
+  banner.id = "resume-banner";
+  banner.className = "resume-banner";
+  banner.setAttribute("role", "status");
+  banner.innerHTML = `<span>Your ${esc(stored.ticker)} run was interrupted — resume it from its last checkpoint?</span>`
+    + `<button type="button" class="btn-primary" id="resume-run-btn">Resume</button>`
+    + `<button type="button" class="btn-secondary" id="resume-discard-btn">Discard</button>`;
+  card.prepend(banner);
+  $("resume-run-btn").addEventListener("click", () => {
+    banner.remove();
+    getBriefing(stored.ticker, stored.quarter || "", null, stored.runId, null, true);
+  });
+  $("resume-discard-btn").addEventListener("click", () => {
+    clearStoredRun();
+    if (matchesDeep) getBriefing(deepTicker, deepQuarter || "");
+  });
+  return true;
+}
+try {
+  const _sp = new URLSearchParams(location.search);
+  if (!_sp.get("ticker") && !_sp.get("sample")) maybeOfferResume(null, "");
+} catch {}
+
+// Combobox arrow keys for the four search inputs. Capture-phase
+// on document so Enter-on-highlight wins over the inputs' own
+// Enter handlers; otherwise existing behavior is untouched.
+// Containers keep role=status/aria-live (no listbox role, so
+// live announcements keep working); highlight is .is-active +
+// aria-current, input carries aria-expanded/activedescendant.
+function wireComboboxKeys(inputId, boxId) {
+  const input = $(inputId);
+  const box = $(boxId);
+  if (!input || !box) return;
+  let idx = -1;
+  const items = () => [...box.querySelectorAll(".search-match")].filter((el) => !el.hidden);
+  const paint = () => {
+    const list = items();
+    list.forEach((el, i) => {
+      const on = i === idx;
+      el.classList.toggle("is-active", on);
+      if (on) {
+        el.setAttribute("aria-current", "true");
+        if (!el.id) el.id = `${boxId}-opt-${i}`;
+        input.setAttribute("aria-activedescendant", el.id);
+        el.scrollIntoView({ block: "nearest" });
+      } else {
+        el.removeAttribute("aria-current");
+      }
+    });
+    if (idx < 0) input.removeAttribute("aria-activedescendant");
+    input.setAttribute("aria-expanded", String(!box.hidden && list.length > 0));
+  };
+  const reset = () => { idx = -1; paint(); };
+  new MutationObserver(() => { idx = -1; paint(); }).observe(box, { childList: true, attributes: true, attributeFilter: ["hidden"] });
+  box.addEventListener("mouseover", (e) => {
+    const btn = e.target.closest && e.target.closest(".search-match");
+    if (!btn) return;
+    const i = items().indexOf(btn);
+    if (i >= 0 && i !== idx) { idx = i; paint(); }
+  });
+  input.setAttribute("aria-expanded", "false");
+  input.setAttribute("aria-autocomplete", "list");
+  document.addEventListener("keydown", (e) => {
+    if (e.target !== input) return;
+    const list = items();
+    const open = !box.hidden && list.length > 0;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      if (!open) return;
+      e.preventDefault();
+      idx = e.key === "ArrowDown"
+        ? (idx + 1) % list.length
+        : (idx <= 0 ? list.length - 1 : idx - 1);
+      paint();
+    } else if ((e.key === "Home" || e.key === "End") && open && idx >= 0) {
+      e.preventDefault();
+      idx = e.key === "Home" ? 0 : list.length - 1;
+      paint();
+    } else if (e.key === "Enter" && open && idx >= 0 && list[idx]) {
+      e.preventDefault();
+      e.stopPropagation();
+      const btn = list[idx];
+      reset();
+      btn.click();
+    } else if (e.key === "Escape" && open) {
+      e.preventDefault();
+      e.stopPropagation();
+      show(box, false);
+      reset();
+    }
+  }, true);
+  input.addEventListener("input", () => { idx = -1; });
+}
+wireComboboxKeys("company-search", "company-results");
+wireComboboxKeys("focus-search", "focus-search-results");
+wireComboboxKeys("compare-search", "compare-results");
+wireComboboxKeys("compare-search-3", "compare-results-3");
+
+// Saved find queries: Enter in the find box saves the query
+// (existing Enter step behavior is preserved — this listener
+// runs after it). Chips set + run; × deletes. Max 8, deduped.
+function readFindQueries() {
+  try {
+    const v = JSON.parse(localStorage.getItem("el:find-queries") || "[]");
+    return Array.isArray(v) ? v.filter((q) => typeof q === "string" && q.trim()).slice(0, 8) : [];
+  } catch { return []; }
+}
+function renderFindQueries() {
+  const host = $("briefing-find");
+  if (!host) return;
+  let wrap = $("find-saved-queries");
+  if (!wrap) {
+    wrap = document.createElement("div");
+    wrap.id = "find-saved-queries";
+    wrap.className = "find-saved-queries";
+    host.parentNode.insertBefore(wrap, host.nextSibling);
+  }
+  const list = readFindQueries();
+  wrap.hidden = sampleActive || !list.length || host.hidden;
+  if (!list.length) { wrap.innerHTML = ""; return; }
+  wrap.innerHTML = `<span class="meta">${list.length} saved</span>` + list.map((q, i) =>
+    `<span class="chip find-query-chip"><button type="button" class="find-query-run" data-find-q="${esc(q)}" aria-label="Find ${esc(q)}">${esc(q)}</button>`
+    + `<button type="button" class="find-query-del" data-find-del="${i}" aria-label="Delete saved find query ${esc(q)}">×</button></span>`).join("");
+  wrap.querySelectorAll("[data-find-q]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = $("briefing-find-input");
+      if (!input) return;
+      input.value = btn.dataset.findQ;
+      runFind();
+    });
+  });
+  wrap.querySelectorAll("[data-find-del]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const next = readFindQueries();
+      next.splice(Number(btn.dataset.findDel), 1);
+      try { localStorage.setItem("el:find-queries", JSON.stringify(next)); } catch {}
+      renderFindQueries();
+    });
+  });
+}
+(function wireFindQuerySave() {
+  const input = $("briefing-find-input");
+  if (!input) return;
+  input.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    const q = input.value.trim();
+    if (!q || sampleActive) return;
+    const list = readFindQueries().filter((x) => x.toLowerCase() !== q.toLowerCase());
+    list.unshift(q);
+    try { localStorage.setItem("el:find-queries", JSON.stringify(list.slice(0, 8))); } catch {}
+    renderFindQueries();
+  });
+})();
