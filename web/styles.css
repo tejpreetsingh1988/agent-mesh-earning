@@ -1135,3 +1135,25 @@ body.focus-mode .shell { padding-top: 12px; }
 @media (max-width: 720px) {
   .briefing-jump .chip { min-height: 44px; }
 }
+
+/* Round 19:18 batch: skip link, noscript, touch targets, input
+   contrast, print completeness. */
+.skip-link { position:absolute; left:-9999px; top:0; z-index:100; background:var(--card); color:var(--foreground); padding:10px 14px; border:1px solid var(--input); border-radius:0 0 10px 0; }
+.skip-link:focus { left:0; }
+.noscript-note { margin:12px; padding:12px 16px; border:1px solid var(--warning-border); background:var(--warning-bg); color:var(--foreground); border-radius:10px; }
+.search-row input, #focus-search, #briefing-find input, .compare-box input, .dir-search, .analyst-sort, .chip, .cal-nav-btn, .wk-nav-btn, .chart-switch-btn, .cal-view-btn { border-color: var(--input); }
+#glossary-list { scroll-margin-top: 24px; }
+@media (pointer: coarse) {
+  .chip, .chart-switch-btn, .cal-view-btn, .cal-today-btn, .wk-today-btn, .theme-toggle,
+  #recent-briefings-clear, .analyst-filter-btn, .claim-copy-btn { min-height:44px; }
+  .cal-nav-btn, .wk-nav-btn, .claim-popover-close { min-width:44px; min-height:44px; }
+  .cal-entry, .cal-more { min-height:44px; }
+}
+@media print {
+  .top-nav, .focus-bar, #calendar-grid-card, .workspace-empty, footer .btn-secondary,
+  .skip-link, .noscript-note, #briefing-share { display:none !important; }
+  .card { break-inside: avoid; }
+  #sec-claims, #sec-trend-table, #comparison { break-inside: auto; }
+  thead { display: table-header-group; }
+  #sec-sources a::after { content: " (" attr(href) ")"; font-size: 11px; word-break: break-all; }
+}

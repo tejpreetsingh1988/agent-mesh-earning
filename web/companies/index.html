@@ -8,14 +8,15 @@
 <meta property="og:title" content="Company directory — Earnings Ledger">
 <meta property="og:description" content="Search and filter 169 US large-cap companies for verified SEC filing earnings briefings.">
 <meta property="og:url" content="https://earningsbrief.pages.dev/companies/">
+<link rel="canonical" href="https://earningsbrief.pages.dev/companies/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218a">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg">
+<link rel="stylesheet" href="../styles.css?v=20261218g">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
 </head>
 <body>
 <div class="shell">
@@ -28,14 +29,14 @@
       <a href="../" class="top-nav-link">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
       <a href="../#glossary-list" class="top-nav-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle">Dark mode</button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="false">Dark mode</button>
     </div>
   </nav>
 
   <main class="card">
     <div class="card-head">
       <h1 style="margin:0;font-size:1.75rem;">Company directory</h1>
-      <span class="tag tag-blue" id="dir-count">169 companies</span>
+      <span class="tag tag-blue" id="dir-count" role="status" aria-live="polite">169 companies</span>
     </div>
     <p class="body-text">US large-cap companies available for verified earnings briefings. Filter by name or ticker, or switch between alphabetical and market-cap order.</p>
 
@@ -43,8 +44,8 @@
       <label for="dir-filter" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter companies by name or ticker</label>
       <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off">
       <div class="dir-sort-group" role="group" aria-label="Sort companies">
-        <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="alpha">A–Z</button>
-        <button type="button" class="btn-secondary dir-sort-btn" data-sort="mcap">Market-cap order</button>
+        <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="alpha" aria-pressed="true">A–Z</button>
+        <button type="button" class="btn-secondary dir-sort-btn" data-sort="mcap" aria-pressed="false">Market-cap order</button>
       </div>
     </div>
 
@@ -219,6 +220,7 @@
     <li><a href="CRWV.html">CoreWeave, Inc. (CRWV)</a></li>
     <li><a href="NBIS.html">Nebius Group N.V. (NBIS)</a></li>
     </ul>
+    <button type="button" class="btn-secondary" id="dir-clear" hidden>Clear filter</button>
     <p class="meta" id="dir-empty" hidden>No matching companies found. Try another name or ticker symbol.</p>
   </main>
 
@@ -249,6 +251,7 @@ function render() {
   if (sortMode === "alpha") rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   countEl.textContent = rows.length + (rows.length === 1 ? " company" : " companies");
   emptyEl.hidden = rows.length > 0;
+  document.getElementById("dir-clear").hidden = !q;
   listEl.innerHTML = rows.map((c) =>
     `<li><a class="dir-card" href="${encodeURIComponent(c.ticker)}.html">` +
     `<span class="logo-initials logo-dir" style="background:${colorFor(c.ticker)}" aria-hidden="true">${esc(c.ticker.slice(0, 2))}</span>` +
@@ -257,10 +260,11 @@ function render() {
   ).join("");
 }
 filterEl.addEventListener("input", render);
+document.getElementById("dir-clear").addEventListener("click", () => { filterEl.value = ""; render(); filterEl.focus(); });
 document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
   btn.addEventListener("click", () => {
     sortMode = btn.dataset.sort;
-    document.querySelectorAll(".dir-sort-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+    document.querySelectorAll(".dir-sort-btn").forEach((b) => { b.classList.toggle("is-active", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
     render();
   });
 });
@@ -268,7 +272,7 @@ document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
 function syncThemeBtn() {
   const btn = document.getElementById("theme-toggle");
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (btn) btn.textContent = cur === "dark" ? "Light mode" : "Dark mode";
+  if (btn) { btn.textContent = cur === "dark" ? "Light mode" : "Dark mode"; btn.setAttribute("aria-pressed", String(cur === "dark")); }
 }
 document.getElementById("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";

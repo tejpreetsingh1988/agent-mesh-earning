@@ -10,14 +10,19 @@
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
+<meta name="theme-color" id="theme-color" content="#ffffff">
+<link rel="canonical" href="https://earningsbrief.pages.dev/">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing."}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218f">
+<link rel="stylesheet" href="styles.css?v=20261218g">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
+<a class="skip-link" href="#company-search">Skip to company search</a>
+<noscript><p class="noscript-note">Search and live briefings need JavaScript. You can still <a href="companies/">browse the company directory</a>.</p></noscript>
 <div id="bg-particles" aria-hidden="true"></div>
 
 <div class="shell">
@@ -30,7 +35,7 @@
       <a href="./" class="top-nav-link is-active" aria-current="page">Home</a>
       <a href="companies/" class="top-nav-link">Companies</a>
       <a href="#glossary-list" class="top-nav-link" id="nav-glossary-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle">Dark mode</button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="false">Dark mode</button>
     </div>
   </nav>
 
@@ -59,10 +64,10 @@
   <section class="card search-card launcher-block" id="search-card">
     <label class="label" for="company-search">Search by company name or ticker</label>
     <div class="search-row">
-      <input id="company-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
+      <input id="company-search" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
       <button id="company-go" type="button" class="btn-primary">Search</button>
     </div>
-    <div id="company-results" class="search-results" hidden></div>
+    <div id="company-results" class="search-results" role="status" aria-live="polite" aria-label="Company search results" hidden></div>
     <!-- Batch 59: the three flat rows become a Discover zone — three
          real mini-cards (Your briefings / Recent searches / Most
          searched volume). IDs unchanged; the wrappers lost the
@@ -74,11 +79,11 @@
       </section>
       <section class="discover-card" id="recent-searches">
         <header class="discover-head"><span class="discover-icon disc-blue" aria-hidden="true"></span><h3>Recent searches</h3><span class="tag tag-blue" id="recent-searches-badge">Live</span></header>
-        <div id="recent-chips" class="disc-chips"><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span></div>
+        <div id="recent-chips" class="disc-chips" aria-hidden="true"><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span></div>
       </section>
       <section class="discover-card" id="most-searched">
         <header class="discover-head"><span class="discover-icon disc-amber" aria-hidden="true"></span><h3>Most searched</h3><span class="tag tag-amber">Volume</span></header>
-        <div id="most-chips" class="vol-list"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
+        <div id="most-chips" class="vol-list" aria-hidden="true"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
       </section>
     </div>
     <p class="hint">Search <a href="companies/">169 large-cap companies</a> by name or ticker — pick a match and its briefing runs. Every number traces to a filing.</p>
@@ -110,7 +115,7 @@
 
   <section class="card launcher-block" id="calendar-grid-card">
     <div class="card-head"><h3>Reporting calendar</h3><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
-    <div id="calendar-grid"><div class="cal-skeleton" aria-busy="true" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
+    <div id="calendar-grid"><div class="cal-skeleton" role="status" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
     <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
 
@@ -128,8 +133,8 @@
     </ol>
     <span class="focus-time" id="focus-time" aria-hidden="true"></span>
     <div class="focus-search-wrap">
-      <input id="focus-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
-      <div id="focus-search-results" class="search-results focus-results" hidden></div>
+      <input id="focus-search" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
+      <div id="focus-search-results" class="search-results focus-results" role="status" aria-live="polite" aria-label="Company search results" hidden></div>
     </div>
   </div>
 
@@ -163,7 +168,7 @@
     </aside>
 
     <!-- CENTER: agents + briefing (IDs unchanged for app.js) -->
-    <main class="main-col">
+    <main class="main-col" id="main-content">
       <details class="run-details" id="run-details">
         <summary class="run-details-summary">Agent run — Scout, Analyst, Critic, Writer</summary>
       <section id="agents" hidden>
@@ -246,7 +251,7 @@
 
       </details>
 
-      <section id="error" class="alert-error" tabindex="-1" hidden>
+      <section id="error" class="alert-error" role="alert" tabindex="-1" hidden>
         <p class="alert-title">Could not build a briefing</p>
         <p id="error-msg" class="alert-msg"></p>
         <button id="error-retry" type="button" class="btn-secondary" hidden>Run again</button>
@@ -266,8 +271,8 @@
              story only — never KPIs, diagram, fine print,
              ownership or comparison. -->
         <div id="briefing-find" hidden>
-          <input id="briefing-find-input" type="text" autocomplete="off" spellcheck="false" placeholder="Find in this briefing…">
-          <span id="briefing-find-count" class="meta"></span>
+          <input id="briefing-find-input" type="search" aria-label="Find in this briefing" autocomplete="off" spellcheck="false" placeholder="Find in this briefing…">
+          <span id="briefing-find-count" class="meta" role="status" aria-live="polite"></span>
           <button type="button" class="btn-secondary" id="briefing-find-prev">Prev</button>
           <button type="button" class="btn-secondary" id="briefing-find-next">Next</button>
         </div>
@@ -303,6 +308,7 @@
         <div class="briefing-actions" id="briefing-actions">
           <button id="briefing-download" type="button" class="btn-secondary">Download briefing (.md)</button>
           <button id="briefing-copy-link" type="button" class="btn-secondary">Copy briefing link</button>
+          <button id="briefing-share" type="button" class="btn-secondary" hidden>Share briefing</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
         <div id="quarter-picker" class="quarter-picker" hidden>
@@ -321,16 +327,16 @@
           <div id="b-table"></div>
         </section>
         <div id="compare-box" class="compare-box" tabindex="-1">
-          <span class="label">Compare with</span>
-          <input id="compare-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
-          <div id="compare-results" class="search-results" hidden></div>
+          <label class="label" for="compare-search">Compare with</label>
+          <input id="compare-search" type="search" aria-controls="compare-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
+          <div id="compare-results" class="search-results" role="status" aria-live="polite" aria-label="Compare company results" hidden></div>
           <p id="compare-note" class="hint" hidden></p>
           <div id="compare-third-box" hidden>
-            <button type="button" class="btn-secondary" id="compare-add-third">Add a third company</button>
+            <button type="button" class="btn-secondary" id="compare-add-third" aria-expanded="false" aria-controls="compare-third-picker">Add a third company</button>
             <div id="compare-third-picker" hidden>
-              <span class="label">Third company</span>
-              <input id="compare-search-3" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
-              <div id="compare-results-3" class="search-results" hidden></div>
+              <label class="label" for="compare-search-3">Third company</label>
+              <input id="compare-search-3" type="search" aria-controls="compare-results-3" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
+              <div id="compare-results-3" class="search-results" role="status" aria-live="polite" aria-label="Third company results" hidden></div>
             </div>
           </div>
           <p class="hint">Picks from the company directory. The second briefing runs for its latest quarter; the comparison names both quarters.</p>
@@ -544,19 +550,19 @@
     <a href="companies/">Browse the company directory</a> · Updated Dec 2026 · Built for educational verification demos.</p>
     <p class="meta">Shortcuts: `/` or `Ctrl/⌘ K` focuses search · `Esc` closes overlays, then exits the briefing.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
-    <button type="button" class="btn-secondary" id="glossary-link">Glossary</button></p>
+    <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
   </footer>
 
   <!-- Phase 1, Feature 2: the full glossary list, rendered from
        the same GLOSSARY text as the tooltips. One page section,
        no new page. -->
   <section class="card" id="glossary-list" hidden>
-    <h3>Glossary</h3>
+    <h3 id="glossary-heading" tabindex="-1">Glossary</h3>
     <dl class="glossary" id="glossary-items"></dl>
   </section>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=20261218f"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+<script defer src="app.js?v=20261218g"></script>
 </body>
 </html>

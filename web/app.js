@@ -824,6 +824,8 @@ function ensureChartCanvas(id) {
   if (!slot) return null;
   const c = document.createElement("canvas");
   c.id = `chart-${id}`;
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", ({trend:"Quarter trend chart",growth:"Year-over-year growth chart",eps:"EPS versus consensus chart",margin:"Operating margin chart",vs:"Total return versus fundamentals chart",long:"Long series chart","growth-race":"Revenue growth race chart",cashreturn:"Cash returned to shareholders chart"})[id] || "Earnings chart");
   c.height = Number(slot.dataset.height || 190);
   slot.innerHTML = "";
   slot.appendChild(c);
@@ -1029,6 +1031,7 @@ function initBackground() {
   // mesh blobs behind it still give the page its colour — the
   // briefing never depends on the background library.
   if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if ((navigator.connection && navigator.connection.saveData) || window.innerWidth < 720) return;
   try {
     const tp = window.tsParticles;
     if (!tp || typeof tp.load !== "function") return;
@@ -1403,7 +1406,7 @@ function showBriefingError(ticker, message, opts = {}) {
   // connection or an upstream rate limit, not a server verdict (FAIL / NOT_REPORTED_YET
   // would just reproduce itself).
   const retry = $("error-retry");
-  if (retry) retry.hidden = !(opts.retry || isUpstream);
+  if (retry) { retry.hidden = !(opts.retry || isUpstream); retry.setAttribute("aria-label", `Run ${ticker} briefing again`); }
   show($("error"), true);
   // Batch 61: a failed run must not leave a blank page when a
   // saved briefing exists — restore it under the error, with its
@@ -3675,7 +3678,7 @@ function calTimePill(time) {
 function calEntryHtml(r, names) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
+  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
 }
 function setCalendarBadge(state, label) {
   const badge = $("calendar-status-badge");
@@ -3705,7 +3708,7 @@ function calDayCell(day, tickers, names, todayIso) {
   const extra = mine.length - visible.length;
   return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span>` +
     visible.map((r) => calEntryHtml(r, names)).join("") +
-    (extra > 0 ? `<button type="button" class="cal-more" data-date="${esc(day.date)}">+${extra} more</button>` : "") +
+    (extra > 0 ? `<button type="button" class="cal-more" data-date="${esc(day.date)}" aria-expanded="false" aria-label="Show ${extra} more companies reporting on ${esc(day.date)}">+${extra} more</button>` : "") +
     `</div>`;
 }
 function calGridHtml(monthIso, days, tickers, names, todayIso) {
@@ -3789,7 +3792,7 @@ async function renderCalendarGrid() {
 let calView = "week"; // "week" | "month"
 let calWeek = null; // Monday "YYYY-MM-DD"; null = current week
 function calViewToggleHtml() {
-  return `<span class="cal-toggle"><button type="button" class="cal-view-btn${calView === "week" ? " is-on" : ""}" data-view="week">Week</button><button type="button" class="cal-view-btn${calView === "month" ? " is-on" : ""}" data-view="month">Month</button></span>`;
+  return `<span class="cal-toggle" role="group" aria-label="Calendar view"><button type="button" class="cal-view-btn${calView === "week" ? " is-on" : ""}" data-view="week" aria-pressed="${calView === "week"}">Week</button><button type="button" class="cal-view-btn${calView === "month" ? " is-on" : ""}" data-view="month" aria-pressed="${calView === "month"}">Month</button></span>`;
 }
 function wireCalViewToggle(box) {
   box.querySelectorAll(".cal-view-btn").forEach((btn) => {
@@ -3815,7 +3818,7 @@ function calWeekTitle(mondayIso) {
 function calWeekTileHtml(r, names) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
+  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
 }
 function calWeekDayHtml(day, tickers, names, todayIso) {
   const d = new Date(`${day.date}T00:00:00`);
@@ -3918,7 +3921,10 @@ $("company-search").addEventListener("input", (e) => {
     // Guard against out-of-order resolves while the user keeps typing.
     if ($("company-search").value.trim().toLowerCase() !== q) return;
     const matches = localMatches(q, dir);
-    if (!matches.length) { show(box, false); return; }
+    if (!matches.length) {
+      box.innerHTML = `<p class="search-empty">No directory match for "${esc(e.target.value.trim())}" yet — press Search to check the full index, or try a ticker like GOOGL.</p>`;
+      show(box, true); return;
+    }
     renderSearchResults(matches, e.target.value.trim());
   }, 120);
 });
@@ -3935,7 +3941,6 @@ $("compare-search").addEventListener("input", async (e) => {
   const matches = dir.filter((c) =>
     c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
   ).slice(0, 5);
-  if (!matches.length) { show(box, false); return; }
   renderCompareResults(matches);
 });
 
@@ -3945,6 +3950,7 @@ const addThirdBtn = $("compare-add-third");
 if (addThirdBtn) addThirdBtn.addEventListener("click", () => {
   const picker = $("compare-third-picker");
   if (picker) show(picker, true);
+  addThirdBtn.setAttribute("aria-expanded", "true");
   const search3 = $("compare-search-3");
   if (search3) search3.focus();
 });
@@ -3958,7 +3964,6 @@ if (search3El) search3El.addEventListener("input", async (e) => {
   const matches = dir.filter((c) =>
     c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
   ).slice(0, 5);
-  if (!matches.length) { show(box, false); return; }
   renderCompareResults3(matches);
 });
 
@@ -4018,6 +4023,19 @@ if (copyLinkBtn) copyLinkBtn.addEventListener("click", async () => {
   copyLinkBtn.textContent = msg;
   setTimeout(() => { copyLinkBtn.textContent = orig; }, 2000);
 });
+
+// Native share (19:18 batch): only where the platform offers it;
+// falls back to the copy-link button, which stays visible.
+const shareBriefingBtn = $("briefing-share");
+if (shareBriefingBtn && navigator.share) {
+  shareBriefingBtn.hidden = false;
+  shareBriefingBtn.addEventListener("click", async () => {
+    if (!lastBriefing || $("sample-preview-banner")) return;
+    const url = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
+      + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+    try { await navigator.share({ title: `${lastBriefing.ticker} — Earnings Ledger`, url }); } catch {}
+  });
+}
 
 // Briefing jump chips (Round 19:06): buttons, not anchors — an
 // anchor pushes a null-state history entry and the popstate
@@ -4239,7 +4257,8 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   try { localStorage.setItem("ame_theme", theme); } catch {}
   const toggle = $("theme-toggle");
-  if (toggle) toggle.textContent = theme === "dark" ? "Light mode" : "Dark mode";
+  if (toggle) { toggle.textContent = theme === "dark" ? "Light mode" : "Dark mode"; toggle.setAttribute("aria-pressed", String(theme === "dark")); }
+  const tc = $("theme-color"); if (tc) tc.setAttribute("content", theme === "dark" ? "#09090b" : "#ffffff");
   if (typeof Chart !== "undefined") {
     Chart.defaults.color = theme === "dark" ? "#a1a1aa" : "#71717a";
     Chart.defaults.borderColor = theme === "dark" ? "#27272a" : "#e4e4e7";
@@ -4403,7 +4422,8 @@ const glossaryLink = $("glossary-link");
 if (glossaryLink) glossaryLink.addEventListener("click", () => {
   const hidden = !glossaryList || glossaryList.hidden;
   show(glossaryList, hidden);
-  if (hidden && glossaryList) glossaryList.scrollIntoView({ block: "nearest" });
+  glossaryLink.setAttribute("aria-expanded", String(hidden));
+  if (hidden && glossaryList) { glossaryList.scrollIntoView({ block: "nearest" }); const h = $("glossary-heading"); if (h) h.focus({ preventScroll: true }); }
 });
 
 initBackground();
@@ -4431,7 +4451,8 @@ const SAMPLE_AAPL_BRIEFING = {
   story: "This static read-only preview shows the layout of an Earnings Ledger briefing without querying the live pipeline or modifying shared search history. The figures are illustrative placeholders — they do not link to any source filing and were not checked by the Critic. Run a live briefing to see real claims, each traced to its filing period and arithmetic check."
 };
 
-function openSampleBriefing() {
+function openSampleBriefing(requestedTicker) {
+  const requested = String(requestedTicker || "").trim().toUpperCase();
   enterFocusMode("AAPL — sample briefing", "Sample preview — illustrative figures only");
   collapseRunDetails(false);
   show($("workspace-empty-state"), false);
@@ -4469,7 +4490,7 @@ function openSampleBriefing() {
   const banner = document.createElement("div");
   banner.id = "sample-preview-banner";
   banner.className = "sample-preview-banner";
-  banner.innerHTML = `<span><strong>Sample preview (read-only):</strong> Illustrative structure — no live API call or shared search log entry was created.</span><button type="button" class="btn-secondary" id="sample-run-live-btn">Run live AAPL briefing</button>`;
+  banner.innerHTML = `<span><strong>Sample preview (read-only):</strong> Illustrative AAPL layout${requested && requested !== "AAPL" ? ` — not ${esc(requested)} data` : ""}. No live API call or shared search log entry was created.</span><button type="button" class="btn-secondary" id="sample-run-live-btn">Run live AAPL briefing</button>`;
   article.prepend(banner);
   const liveBtn = $("sample-run-live-btn");
   if (liveBtn) liveBtn.addEventListener("click", () => getBriefing("AAPL"));
@@ -4524,7 +4545,10 @@ if (focusSearch) {
       const dir = await loadDirectory();
       if (focusSearch.value.trim() !== q) return;
       const matches = localMatches(q, dir);
-      if (!matches.length) { show(box, false); return; }
+      if (!matches.length) {
+        box.innerHTML = `<p class="search-empty">No company matched "${esc(q)}" — try a different spelling, or a ticker like GOOGL.</p>`;
+        show(box, true); return;
+      }
       box.innerHTML = matches.map((m) =>
         `<button type="button" class="chip search-match" data-ticker="${esc(m.ticker)}">`
         + `${logoImg(m.ticker, "logo-img logo-chip")}${esc(m.name)} (${esc(m.ticker)})</button>`).join("");
@@ -4562,6 +4586,8 @@ document.querySelectorAll(".quick-ticker-btn").forEach((btn) => {
 const navGlossary = $("nav-glossary-link");
 if (navGlossary) navGlossary.addEventListener("click", () => {
   if (glossaryList) show(glossaryList, true);
+  if (glossaryLink) glossaryLink.setAttribute("aria-expanded", "true");
+  const h = $("glossary-heading"); if (h) setTimeout(() => h.focus({ preventScroll: true }), 0);
 });
 if (location.hash === "#glossary-list" && glossaryList) {
   show(glossaryList, true);
@@ -4571,7 +4597,7 @@ try {
   const sp = new URLSearchParams(location.search);
   if (sp.get("sample") && !sp.get("ticker")) {
     suppressFocusPush = true;
-    openSampleBriefing();
+    openSampleBriefing(sp.get("sample"));
     suppressFocusPush = false;
   }
 } catch {}
