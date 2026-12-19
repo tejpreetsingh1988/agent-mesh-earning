@@ -212,7 +212,7 @@ function calToolsHtml(shown, total) {
     : "";
   return strip
     + `<div class="cal-tools" role="group" aria-label="Calendar filters">${chips}`
-    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting in the 169-company directory</span>`
+    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting in the 168-company directory</span>`
     + `<button type="button" class="btn-secondary cal-ics-btn"${shown ? "" : " disabled"}>Add to calendar (.ics)</button>`
     + `<button type="button" class="btn-secondary cal-ics-watchlist-btn">Watchlist only (.ics)</button>`
     + `<button type="button" class="btn-secondary cal-density-btn" aria-pressed="${calDensity === "compact"}">${calDensity === "compact" ? "Comfortable" : "Compact"} calendar</button></div>`

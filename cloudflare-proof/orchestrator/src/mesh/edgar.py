@@ -1,9 +1,8 @@
 """SEC EDGAR client — read-only, free, no key.
 SEC requires a descriptive User-Agent. Set EDGAR_USER_AGENT in .env
 to something with a real contact, e.g.
-agent-mesh-earnings/0.1 (you@example.com)
-Default is a placeholder for demo use; do not ship it to production
-without replacing the contact.
+agent-mesh-earnings/0.1 (tejpreetsingh1988@gmail.com)
+Default contact set 2026-12-19 per Tej (SEC fair-access).
 Rate: EDGAR asks for max 10 req/sec — we make a handful per query,
 with no loops, so we stay well under it.
 """
@@ -14,11 +13,9 @@ import re
 import urllib.request
 from functools import lru_cache
 
-# TODO(Tej, P1 ops): the fallback contact below is a PLACEHOLDER.
-# SEC fair-access requires a real contact in the User-Agent; set
-# EDGAR_USER_AGENT (Worker secret / .env) to a real monitored
-# address. Do not invent one in code. Flagged 2026-12-19.
-UA = os.environ.get("EDGAR_USER_AGENT", "agent-mesh-earnings/0.1 (contact@example.com)")
+# SEC fair-access contact provided by Tej 2026-12-19.
+# EDGAR_USER_AGENT (Worker secret / .env) still overrides.
+UA = os.environ.get("EDGAR_USER_AGENT", "agent-mesh-earnings/0.1 (tejpreetsingh1988@gmail.com)")
 
 EDGAR_HEADERS = {"User-Agent": UA}
 

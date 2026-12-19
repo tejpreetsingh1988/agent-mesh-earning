@@ -127,12 +127,11 @@ def split_taxonomy(tag: str) -> tuple[str, str]:
         return taxonomy, bare
     return "us-gaap", tag
 
-# TODO(Tej, P1 ops): PLACEHOLDER contact — SEC fair-access needs
-# a real one. Set EDGAR_USER_AGENT; do not invent one in code.
-# Flagged 2026-12-19 (same placeholder as mesh/edgar.py UA).
+# SEC fair-access contact provided by Tej 2026-12-19
+# (same contact as mesh/edgar.py UA; EDGAR_USER_AGENT overrides).
 import os as _os
 USER_AGENT = _os.environ.get(
-    "EDGAR_USER_AGENT", "Agent Mesh Research Lab research@example.com")
+    "EDGAR_USER_AGENT", "agent-mesh-earnings/0.1 (tejpreetsingh1988@gmail.com)")
 
 
 def _duration_days(row: dict) -> int | None:

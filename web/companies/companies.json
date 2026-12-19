@@ -1,679 +1,675 @@
 [
-  {
-    "name": "Apple Inc.",
-    "ticker": "AAPL"
-  },
-  {
-    "name": "Microsoft Corporation",
-    "ticker": "MSFT"
-  },
-  {
-    "name": "NVIDIA Corporation",
-    "ticker": "NVDA"
-  },
-  {
-    "name": "Alphabet Inc.",
-    "ticker": "GOOGL"
-  },
-  {
-    "name": "Amazon.com, Inc.",
-    "ticker": "AMZN"
-  },
-  {
-    "name": "Meta Platforms, Inc.",
-    "ticker": "META"
-  },
-  {
-    "name": "Broadcom Inc.",
-    "ticker": "AVGO"
-  },
-  {
-    "name": "Tesla, Inc.",
-    "ticker": "TSLA"
-  },
-  {
-    "name": "JPMorgan Chase & Co.",
-    "ticker": "JPM"
-  },
-  {
-    "name": "Visa Inc.",
-    "ticker": "V"
-  },
-  {
-    "name": "Mastercard Incorporated",
-    "ticker": "MA"
-  },
-  {
-    "name": "Netflix, Inc.",
-    "ticker": "NFLX"
-  },
-  {
-    "name": "Advanced Micro Devices, Inc.",
-    "ticker": "AMD"
-  },
-  {
-    "name": "Intel Corporation",
-    "ticker": "INTC"
-  },
-  {
-    "name": "Salesforce, Inc.",
-    "ticker": "CRM"
-  },
-  {
-    "name": "Costco Wholesale Corporation",
-    "ticker": "COST"
-  },
-  {
-    "name": "Eli Lilly and Company",
-    "ticker": "LLY"
-  },
-  {
-    "name": "Walmart Inc.",
-    "ticker": "WMT"
-  },
-  {
-    "name": "Johnson & Johnson",
-    "ticker": "JNJ"
-  },
-  {
-    "name": "UnitedHealth Group Incorporated",
-    "ticker": "UNH"
-  },
-  {
-    "name": "The Home Depot, Inc.",
-    "ticker": "HD"
-  },
-  {
-    "name": "The Procter & Gamble Company",
-    "ticker": "PG"
-  },
-  {
-    "name": "Bank of America Corporation",
-    "ticker": "BAC"
-  },
-  {
-    "name": "Exxon Mobil Corporation",
-    "ticker": "XOM"
-  },
-  {
-    "name": "Chevron Corporation",
-    "ticker": "CVX"
-  },
-  {
-    "name": "AbbVie Inc.",
-    "ticker": "ABBV"
-  },
-  {
-    "name": "The Coca-Cola Company",
-    "ticker": "KO"
-  },
-  {
-    "name": "PepsiCo, Inc.",
-    "ticker": "PEP"
-  },
-  {
-    "name": "Merck & Co., Inc.",
-    "ticker": "MRK"
-  },
-  {
-    "name": "Thermo Fisher Scientific Inc.",
-    "ticker": "TMO"
-  },
-  {
-    "name": "Cisco Systems, Inc.",
-    "ticker": "CSCO"
-  },
-  {
-    "name": "Accenture plc",
-    "ticker": "ACN"
-  },
-  {
-    "name": "Adobe Inc.",
-    "ticker": "ADBE"
-  },
-  {
-    "name": "QUALCOMM Incorporated",
-    "ticker": "QCOM"
-  },
-  {
-    "name": "Texas Instruments Incorporated",
-    "ticker": "TXN"
-  },
-  {
-    "name": "Honeywell International Inc.",
-    "ticker": "HON"
-  },
-  {
-    "name": "Amgen Inc.",
-    "ticker": "AMGN"
-  },
-  {
-    "name": "Intuitive Surgical, Inc.",
-    "ticker": "ISRG"
-  },
-  {
-    "name": "Mondelez International, Inc.",
-    "ticker": "MDLZ"
-  },
-  {
-    "name": "Applied Materials, Inc.",
-    "ticker": "AMAT"
-  },
-  {
-    "name": "Palo Alto Networks, Inc.",
-    "ticker": "PANW"
-  },
-  {
-    "name": "Lam Research Corporation",
-    "ticker": "LRCX"
-  },
-  {
-    "name": "Micron Technology, Inc.",
-    "ticker": "MU"
-  },
-  {
-    "name": "KLA Corporation",
-    "ticker": "KLAC"
-  },
-  {
-    "name": "Synopsys, Inc.",
-    "ticker": "SNPS"
-  },
-  {
-    "name": "Cadence Design Systems, Inc.",
-    "ticker": "CDNS"
-  },
-  {
-    "name": "MercadoLibre, Inc.",
-    "ticker": "MELI"
-  },
-  {
-    "name": "Robinhood Markets, Inc.",
-    "ticker": "HOOD"
-  },
-  {
-    "name": "Palantir Technologies Inc.",
-    "ticker": "PLTR"
-  },
-  {
-    "name": "Coinbase Global, Inc.",
-    "ticker": "COIN"
-  },
-  {
-    "name": "Uber Technologies, Inc.",
-    "ticker": "UBER"
-  },
-  {
-    "name": "Airbnb, Inc.",
-    "ticker": "ABNB"
-  },
-  {
-    "name": "Spotify Technology S.A.",
-    "ticker": "SPOT"
-  },
-  {
-    "name": "The Goldman Sachs Group, Inc.",
-    "ticker": "GS"
-  },
-  {
-    "name": "Morgan Stanley",
-    "ticker": "MS"
-  },
-  {
-    "name": "Wells Fargo & Company",
-    "ticker": "WFC"
-  },
-  {
-    "name": "The Walt Disney Company",
-    "ticker": "DIS"
-  },
-  {
-    "name": "NIKE, Inc.",
-    "ticker": "NKE"
-  },
-  {
-    "name": "McDonald's Corporation",
-    "ticker": "MCD"
-  },
-  {
-    "name": "Starbucks Corporation",
-    "ticker": "SBUX"
-  },
-  {
-    "name": "Caterpillar Inc.",
-    "ticker": "CAT"
-  },
-  {
-    "name": "Oracle Corporation",
-    "ticker": "ORCL"
-  },
-  {
-    "name": "ServiceNow, Inc.",
-    "ticker": "NOW"
-  },
-  {
-    "name": "Intuit Inc.",
-    "ticker": "INTU"
-  },
-  {
-    "name": "GE Aerospace",
-    "ticker": "GE"
-  },
-  {
-    "name": "The Boeing Company",
-    "ticker": "BA"
-  },
-  {
-    "name": "RTX Corporation",
-    "ticker": "RTX"
-  },
-  {
-    "name": "Lockheed Martin Corporation",
-    "ticker": "LMT"
-  },
-  {
-    "name": "General Dynamics Corporation",
-    "ticker": "GD"
-  },
-  {
-    "name": "Northrop Grumman Corporation",
-    "ticker": "NOC"
-  },
-  {
-    "name": "Deere & Company",
-    "ticker": "DE"
-  },
-  {
-    "name": "Lowe's Companies, Inc.",
-    "ticker": "LOW"
-  },
-  {
-    "name": "Target Corporation",
-    "ticker": "TGT"
-  },
-  {
-    "name": "Ford Motor Company",
-    "ticker": "F"
-  },
-  {
-    "name": "General Motors Company",
-    "ticker": "GM"
-  },
-  {
-    "name": "American Express Company",
-    "ticker": "AXP"
-  },
-  {
-    "name": "The Charles Schwab Corporation",
-    "ticker": "SCHW"
-  },
-  {
-    "name": "BlackRock, Inc.",
-    "ticker": "BLK"
-  },
-  {
-    "name": "S&P Global Inc.",
-    "ticker": "SPGI"
-  },
-  {
-    "name": "Moody's Corporation",
-    "ticker": "MCO"
-  },
-  {
-    "name": "CME Group Inc.",
-    "ticker": "CME"
-  },
-  {
-    "name": "Intercontinental Exchange, Inc.",
-    "ticker": "ICE"
-  },
-  {
-    "name": "Capital One Financial Corporation",
-    "ticker": "COF"
-  },
-  {
-    "name": "U.S. Bancorp",
-    "ticker": "USB"
-  },
-  {
-    "name": "The PNC Financial Services Group, Inc.",
-    "ticker": "PNC"
-  },
-  {
-    "name": "The Bank of New York Mellon Corporation",
-    "ticker": "BK"
-  },
-  {
-    "name": "Stryker Corporation",
-    "ticker": "SYK"
-  },
-  {
-    "name": "Zoetis Inc.",
-    "ticker": "ZTS"
-  },
-  {
-    "name": "Gilead Sciences, Inc.",
-    "ticker": "GILD"
-  },
-  {
-    "name": "Regeneron Pharmaceuticals, Inc.",
-    "ticker": "REGN"
-  },
-  {
-    "name": "Vertex Pharmaceuticals Incorporated",
-    "ticker": "VRTX"
-  },
-  {
-    "name": "Pfizer Inc.",
-    "ticker": "PFE"
-  },
-  {
-    "name": "Bristol Myers Squibb Company",
-    "ticker": "BMY"
-  },
-  {
-    "name": "Abbott Laboratories",
-    "ticker": "ABT"
-  },
-  {
-    "name": "Danaher Corporation",
-    "ticker": "DHR"
-  },
-  {
-    "name": "Union Pacific Corporation",
-    "ticker": "UNP"
-  },
-  {
-    "name": "DoorDash, Inc.",
-    "ticker": "DASH"
-  },
-  {
-    "name": "CrowdStrike Holdings, Inc.",
-    "ticker": "CRWD"
-  },
-  {
-    "name": "Snowflake Inc.",
-    "ticker": "SNOW"
-  },
-  {
-    "name": "Cloudflare, Inc.",
-    "ticker": "NET"
-  },
-  {
-    "name": "Datadog, Inc.",
-    "ticker": "DDOG"
-  },
-  {
-    "name": "Roblox Corporation",
-    "ticker": "RBLX"
-  },
-  {
-    "name": "Marriott International, Inc.",
-    "ticker": "MAR"
-  },
-  {
-    "name": "Hilton Worldwide Holdings Inc.",
-    "ticker": "HLT"
-  },
-  {
-    "name": "Chipotle Mexican Grill, Inc.",
-    "ticker": "CMG"
-  },
-  {
-    "name": "The Kroger Co.",
-    "ticker": "KR"
-  },
-  {
-    "name": "NextEra Energy, Inc.",
-    "ticker": "NEE"
-  },
-  {
-    "name": "The Southern Company",
-    "ticker": "SO"
-  },
-  {
-    "name": "Duke Energy Corporation",
-    "ticker": "DUK"
-  },
-  {
-    "name": "AppLovin Corporation",
-    "ticker": "APP"
-  },
-  {
-    "name": "Dutch Bros Inc.",
-    "ticker": "BROS"
-  },
-  {
-    "name": "Reddit, Inc.",
-    "ticker": "RDDT"
-  },
-  {
-    "name": "SoFi Technologies, Inc.",
-    "ticker": "SOFI"
-  },
-  {
-    "name": "DraftKings Inc.",
-    "ticker": "DKNG"
-  },
-  {
-    "name": "Affirm Holdings, Inc.",
-    "ticker": "AFRM"
-  },
-  {
-    "name": "Carvana Co.",
-    "ticker": "CVNA"
-  },
-  {
-    "name": "Duolingo, Inc.",
-    "ticker": "DUOL"
-  },
-  {
-    "name": "Toast, Inc.",
-    "ticker": "TOST"
-  },
-  {
-    "name": "Block, Inc.",
-    "ticker": "XYZ",
-    "note": "Formerly traded as SQ."
-  },
-  {
-    "name": "PayPal Holdings, Inc.",
-    "ticker": "PYPL"
-  },
-  {
-    "name": "Wingstop Inc.",
-    "ticker": "WING"
-  },
-  {
-    "name": "Shake Shack Inc.",
-    "ticker": "SHAK"
-  },
-  {
-    "name": "CAVA Group, Inc.",
-    "ticker": "CAVA"
-  },
-  {
-    "name": "Sweetgreen, Inc.",
-    "ticker": "SG"
-  },
-  {
-    "name": "e.l.f. Beauty, Inc.",
-    "ticker": "ELF"
-  },
-  {
-    "name": "Crocs, Inc.",
-    "ticker": "CROX"
-  },
-  {
-    "name": "Deckers Outdoor Corporation",
-    "ticker": "DECK"
-  },
-  {
-    "name": "Axon Enterprise, Inc.",
-    "ticker": "AXON"
-  },
-  {
-    "name": "Amphenol Corporation",
-    "ticker": "APH"
-  },
-  {
-    "name": "Hims & Hers Health, Inc.",
-    "ticker": "HIMS"
-  },
-  {
-    "name": "Upstart Holdings, Inc.",
-    "ticker": "UPST"
-  },
-  {
-    "name": "Unity Software Inc.",
-    "ticker": "U"
-  },
-  {
-    "name": "Fair Isaac Corporation",
-    "ticker": "FICO"
-  },
-  {
-    "name": "MSCI Inc.",
-    "ticker": "MSCI"
-  },
-  {
-    "name": "Fortinet, Inc.",
-    "ticker": "FTNT"
-  },
-  {
-    "name": "Roku, Inc.",
-    "ticker": "ROKU"
-  },
-  {
-    "name": "Lyft, Inc.",
-    "ticker": "LYFT"
-  },
-  {
-    "name": "Rivian Automotive, Inc.",
-    "ticker": "RIVN"
-  },
-  {
-    "name": "DocuSign, Inc.",
-    "ticker": "DOCU"
-  },
-  {
-    "name": "Zoom Communications, Inc.",
-    "ticker": "ZM"
-  },
-  {
-    "name": "Delta Air Lines, Inc.",
-    "ticker": "DAL"
-  },
-  {
-    "name": "United Airlines Holdings, Inc.",
-    "ticker": "UAL"
-  },
-  {
-    "name": "Southwest Airlines Co.",
-    "ticker": "LUV"
-  },
-  {
-    "name": "Hyatt Hotels Corporation",
-    "ticker": "H"
-  },
-  {
-    "name": "Keurig Dr Pepper Inc.",
-    "ticker": "KDP"
-  },
-  {
-    "name": "The Hershey Company",
-    "ticker": "HSY"
-  },
-  {
-    "name": "Colgate-Palmolive Company",
-    "ticker": "CL"
-  },
-  {
-    "name": "Kimberly-Clark Corporation",
-    "ticker": "KMB"
-  },
-  {
-    "name": "Sysco Corporation",
-    "ticker": "SYY"
-  },
-  {
-    "name": "Veeva Systems Inc.",
-    "ticker": "VEEV"
-  },
-  {
-    "name": "HubSpot, Inc.",
-    "ticker": "HUBS"
-  },
-  {
-    "name": "Tyler Technologies, Inc.",
-    "ticker": "TYL"
-  },
-  {
-    "name": "Constellation Energy Corporation",
-    "ticker": "CEG"
-  },
-  {
-    "name": "Vistra Corporation",
-    "ticker": "VST"
-  },
-  {
-    "name": "American Airlines Group Inc.",
-    "ticker": "AAL"
-  },
-  {
-    "name": "General Mills, Inc.",
-    "ticker": "GIS"
-  },
-  {
-    "name": "Apollo Global Management, Inc.",
-    "ticker": "APO"
-  },
-  {
-    "name": "Blackstone Inc.",
-    "ticker": "BX"
-  },
-  {
-    "name": "KKR & Co. Inc.",
-    "ticker": "KKR"
-  },
-  {
-    "name": "Ares Management Corporation",
-    "ticker": "ARES"
-  },
-  {
-    "name": "Sirius XM Holdings Inc.",
-    "ticker": "SIRI"
-  },
-  {
-    "name": "Lucid Group, Inc.",
-    "ticker": "LCID"
-  },
-  {
-    "name": "Snap Inc.",
-    "ticker": "SNAP"
-  },
-  {
-    "name": "Sezzle Inc.",
-    "ticker": "SEZL"
-  },
-  {
-    "name": "Credo Technology Group Holding Ltd",
-    "ticker": "CRDO"
-  },
-  {
-    "name": "IREN Ltd",
-    "ticker": "IREN"
-  },
-  {
-    "name": "Altria Group, Inc.",
-    "ticker": "MO"
-  },
-  {
-    "name": "CoreWeave, Inc.",
-    "ticker": "CRWV"
-  },
-  {
-    "name": "Nebius Group N.V.",
-    "ticker": "NBIS"
-  }
+ {
+  "name": "Apple Inc.",
+  "ticker": "AAPL"
+ },
+ {
+  "name": "Microsoft Corporation",
+  "ticker": "MSFT"
+ },
+ {
+  "name": "NVIDIA Corporation",
+  "ticker": "NVDA"
+ },
+ {
+  "name": "Alphabet Inc.",
+  "ticker": "GOOGL"
+ },
+ {
+  "name": "Amazon.com, Inc.",
+  "ticker": "AMZN"
+ },
+ {
+  "name": "Meta Platforms, Inc.",
+  "ticker": "META"
+ },
+ {
+  "name": "Broadcom Inc.",
+  "ticker": "AVGO"
+ },
+ {
+  "name": "Tesla, Inc.",
+  "ticker": "TSLA"
+ },
+ {
+  "name": "JPMorgan Chase & Co.",
+  "ticker": "JPM"
+ },
+ {
+  "name": "Visa Inc.",
+  "ticker": "V"
+ },
+ {
+  "name": "Mastercard Incorporated",
+  "ticker": "MA"
+ },
+ {
+  "name": "Netflix, Inc.",
+  "ticker": "NFLX"
+ },
+ {
+  "name": "Advanced Micro Devices, Inc.",
+  "ticker": "AMD"
+ },
+ {
+  "name": "Intel Corporation",
+  "ticker": "INTC"
+ },
+ {
+  "name": "Salesforce, Inc.",
+  "ticker": "CRM"
+ },
+ {
+  "name": "Costco Wholesale Corporation",
+  "ticker": "COST"
+ },
+ {
+  "name": "Eli Lilly and Company",
+  "ticker": "LLY"
+ },
+ {
+  "name": "Walmart Inc.",
+  "ticker": "WMT"
+ },
+ {
+  "name": "Johnson & Johnson",
+  "ticker": "JNJ"
+ },
+ {
+  "name": "UnitedHealth Group Incorporated",
+  "ticker": "UNH"
+ },
+ {
+  "name": "The Home Depot, Inc.",
+  "ticker": "HD"
+ },
+ {
+  "name": "The Procter & Gamble Company",
+  "ticker": "PG"
+ },
+ {
+  "name": "Bank of America Corporation",
+  "ticker": "BAC"
+ },
+ {
+  "name": "Exxon Mobil Corporation",
+  "ticker": "XOM"
+ },
+ {
+  "name": "Chevron Corporation",
+  "ticker": "CVX"
+ },
+ {
+  "name": "AbbVie Inc.",
+  "ticker": "ABBV"
+ },
+ {
+  "name": "The Coca-Cola Company",
+  "ticker": "KO"
+ },
+ {
+  "name": "PepsiCo, Inc.",
+  "ticker": "PEP"
+ },
+ {
+  "name": "Merck & Co., Inc.",
+  "ticker": "MRK"
+ },
+ {
+  "name": "Thermo Fisher Scientific Inc.",
+  "ticker": "TMO"
+ },
+ {
+  "name": "Cisco Systems, Inc.",
+  "ticker": "CSCO"
+ },
+ {
+  "name": "Accenture plc",
+  "ticker": "ACN"
+ },
+ {
+  "name": "Adobe Inc.",
+  "ticker": "ADBE"
+ },
+ {
+  "name": "QUALCOMM Incorporated",
+  "ticker": "QCOM"
+ },
+ {
+  "name": "Texas Instruments Incorporated",
+  "ticker": "TXN"
+ },
+ {
+  "name": "Honeywell International Inc.",
+  "ticker": "HON"
+ },
+ {
+  "name": "Amgen Inc.",
+  "ticker": "AMGN"
+ },
+ {
+  "name": "Intuitive Surgical, Inc.",
+  "ticker": "ISRG"
+ },
+ {
+  "name": "Mondelez International, Inc.",
+  "ticker": "MDLZ"
+ },
+ {
+  "name": "Applied Materials, Inc.",
+  "ticker": "AMAT"
+ },
+ {
+  "name": "Palo Alto Networks, Inc.",
+  "ticker": "PANW"
+ },
+ {
+  "name": "Lam Research Corporation",
+  "ticker": "LRCX"
+ },
+ {
+  "name": "Micron Technology, Inc.",
+  "ticker": "MU"
+ },
+ {
+  "name": "KLA Corporation",
+  "ticker": "KLAC"
+ },
+ {
+  "name": "Synopsys, Inc.",
+  "ticker": "SNPS"
+ },
+ {
+  "name": "Cadence Design Systems, Inc.",
+  "ticker": "CDNS"
+ },
+ {
+  "name": "MercadoLibre, Inc.",
+  "ticker": "MELI"
+ },
+ {
+  "name": "Robinhood Markets, Inc.",
+  "ticker": "HOOD"
+ },
+ {
+  "name": "Palantir Technologies Inc.",
+  "ticker": "PLTR"
+ },
+ {
+  "name": "Coinbase Global, Inc.",
+  "ticker": "COIN"
+ },
+ {
+  "name": "Uber Technologies, Inc.",
+  "ticker": "UBER"
+ },
+ {
+  "name": "Airbnb, Inc.",
+  "ticker": "ABNB"
+ },
+ {
+  "name": "Spotify Technology S.A.",
+  "ticker": "SPOT"
+ },
+ {
+  "name": "The Goldman Sachs Group, Inc.",
+  "ticker": "GS"
+ },
+ {
+  "name": "Morgan Stanley",
+  "ticker": "MS"
+ },
+ {
+  "name": "Wells Fargo & Company",
+  "ticker": "WFC"
+ },
+ {
+  "name": "The Walt Disney Company",
+  "ticker": "DIS"
+ },
+ {
+  "name": "NIKE, Inc.",
+  "ticker": "NKE"
+ },
+ {
+  "name": "McDonald's Corporation",
+  "ticker": "MCD"
+ },
+ {
+  "name": "Starbucks Corporation",
+  "ticker": "SBUX"
+ },
+ {
+  "name": "Caterpillar Inc.",
+  "ticker": "CAT"
+ },
+ {
+  "name": "Oracle Corporation",
+  "ticker": "ORCL"
+ },
+ {
+  "name": "ServiceNow, Inc.",
+  "ticker": "NOW"
+ },
+ {
+  "name": "Intuit Inc.",
+  "ticker": "INTU"
+ },
+ {
+  "name": "GE Aerospace",
+  "ticker": "GE"
+ },
+ {
+  "name": "The Boeing Company",
+  "ticker": "BA"
+ },
+ {
+  "name": "RTX Corporation",
+  "ticker": "RTX"
+ },
+ {
+  "name": "Lockheed Martin Corporation",
+  "ticker": "LMT"
+ },
+ {
+  "name": "General Dynamics Corporation",
+  "ticker": "GD"
+ },
+ {
+  "name": "Northrop Grumman Corporation",
+  "ticker": "NOC"
+ },
+ {
+  "name": "Deere & Company",
+  "ticker": "DE"
+ },
+ {
+  "name": "Lowe's Companies, Inc.",
+  "ticker": "LOW"
+ },
+ {
+  "name": "Target Corporation",
+  "ticker": "TGT"
+ },
+ {
+  "name": "Ford Motor Company",
+  "ticker": "F"
+ },
+ {
+  "name": "General Motors Company",
+  "ticker": "GM"
+ },
+ {
+  "name": "American Express Company",
+  "ticker": "AXP"
+ },
+ {
+  "name": "The Charles Schwab Corporation",
+  "ticker": "SCHW"
+ },
+ {
+  "name": "BlackRock, Inc.",
+  "ticker": "BLK"
+ },
+ {
+  "name": "S&P Global Inc.",
+  "ticker": "SPGI"
+ },
+ {
+  "name": "Moody's Corporation",
+  "ticker": "MCO"
+ },
+ {
+  "name": "CME Group Inc.",
+  "ticker": "CME"
+ },
+ {
+  "name": "Intercontinental Exchange, Inc.",
+  "ticker": "ICE"
+ },
+ {
+  "name": "Capital One Financial Corporation",
+  "ticker": "COF"
+ },
+ {
+  "name": "U.S. Bancorp",
+  "ticker": "USB"
+ },
+ {
+  "name": "The PNC Financial Services Group, Inc.",
+  "ticker": "PNC"
+ },
+ {
+  "name": "The Bank of New York Mellon Corporation",
+  "ticker": "BNY"
+ },
+ {
+  "name": "Stryker Corporation",
+  "ticker": "SYK"
+ },
+ {
+  "name": "Zoetis Inc.",
+  "ticker": "ZTS"
+ },
+ {
+  "name": "Gilead Sciences, Inc.",
+  "ticker": "GILD"
+ },
+ {
+  "name": "Regeneron Pharmaceuticals, Inc.",
+  "ticker": "REGN"
+ },
+ {
+  "name": "Vertex Pharmaceuticals Incorporated",
+  "ticker": "VRTX"
+ },
+ {
+  "name": "Pfizer Inc.",
+  "ticker": "PFE"
+ },
+ {
+  "name": "Bristol Myers Squibb Company",
+  "ticker": "BMY"
+ },
+ {
+  "name": "Abbott Laboratories",
+  "ticker": "ABT"
+ },
+ {
+  "name": "Danaher Corporation",
+  "ticker": "DHR"
+ },
+ {
+  "name": "Union Pacific Corporation",
+  "ticker": "UNP"
+ },
+ {
+  "name": "DoorDash, Inc.",
+  "ticker": "DASH"
+ },
+ {
+  "name": "CrowdStrike Holdings, Inc.",
+  "ticker": "CRWD"
+ },
+ {
+  "name": "Snowflake Inc.",
+  "ticker": "SNOW"
+ },
+ {
+  "name": "Cloudflare, Inc.",
+  "ticker": "NET"
+ },
+ {
+  "name": "Datadog, Inc.",
+  "ticker": "DDOG"
+ },
+ {
+  "name": "Roblox Corporation",
+  "ticker": "RBLX"
+ },
+ {
+  "name": "Marriott International, Inc.",
+  "ticker": "MAR"
+ },
+ {
+  "name": "Hilton Worldwide Holdings Inc.",
+  "ticker": "HLT"
+ },
+ {
+  "name": "Chipotle Mexican Grill, Inc.",
+  "ticker": "CMG"
+ },
+ {
+  "name": "The Kroger Co.",
+  "ticker": "KR"
+ },
+ {
+  "name": "NextEra Energy, Inc.",
+  "ticker": "NEE"
+ },
+ {
+  "name": "The Southern Company",
+  "ticker": "SO"
+ },
+ {
+  "name": "Duke Energy Corporation",
+  "ticker": "DUK"
+ },
+ {
+  "name": "AppLovin Corporation",
+  "ticker": "APP"
+ },
+ {
+  "name": "Dutch Bros Inc.",
+  "ticker": "BROS"
+ },
+ {
+  "name": "Reddit, Inc.",
+  "ticker": "RDDT"
+ },
+ {
+  "name": "SoFi Technologies, Inc.",
+  "ticker": "SOFI"
+ },
+ {
+  "name": "DraftKings Inc.",
+  "ticker": "DKNG"
+ },
+ {
+  "name": "Affirm Holdings, Inc.",
+  "ticker": "AFRM"
+ },
+ {
+  "name": "Carvana Co.",
+  "ticker": "CVNA"
+ },
+ {
+  "name": "Duolingo, Inc.",
+  "ticker": "DUOL"
+ },
+ {
+  "name": "Toast, Inc.",
+  "ticker": "TOST"
+ },
+ {
+  "name": "Block, Inc.",
+  "ticker": "XYZ",
+  "note": "Formerly traded as SQ."
+ },
+ {
+  "name": "PayPal Holdings, Inc.",
+  "ticker": "PYPL"
+ },
+ {
+  "name": "Wingstop Inc.",
+  "ticker": "WING"
+ },
+ {
+  "name": "Shake Shack Inc.",
+  "ticker": "SHAK"
+ },
+ {
+  "name": "CAVA Group, Inc.",
+  "ticker": "CAVA"
+ },
+ {
+  "name": "Sweetgreen, Inc.",
+  "ticker": "SG"
+ },
+ {
+  "name": "e.l.f. Beauty, Inc.",
+  "ticker": "ELF"
+ },
+ {
+  "name": "Crocs, Inc.",
+  "ticker": "CROX"
+ },
+ {
+  "name": "Deckers Outdoor Corporation",
+  "ticker": "DECK"
+ },
+ {
+  "name": "Axon Enterprise, Inc.",
+  "ticker": "AXON"
+ },
+ {
+  "name": "Amphenol Corporation",
+  "ticker": "APH"
+ },
+ {
+  "name": "Hims & Hers Health, Inc.",
+  "ticker": "HIMS"
+ },
+ {
+  "name": "Upstart Holdings, Inc.",
+  "ticker": "UPST"
+ },
+ {
+  "name": "Unity Software Inc.",
+  "ticker": "U"
+ },
+ {
+  "name": "Fair Isaac Corporation",
+  "ticker": "FICO"
+ },
+ {
+  "name": "MSCI Inc.",
+  "ticker": "MSCI"
+ },
+ {
+  "name": "Fortinet, Inc.",
+  "ticker": "FTNT"
+ },
+ {
+  "name": "Lyft, Inc.",
+  "ticker": "LYFT"
+ },
+ {
+  "name": "Rivian Automotive, Inc.",
+  "ticker": "RIVN"
+ },
+ {
+  "name": "DocuSign, Inc.",
+  "ticker": "DOCU"
+ },
+ {
+  "name": "Zoom Communications, Inc.",
+  "ticker": "ZM"
+ },
+ {
+  "name": "Delta Air Lines, Inc.",
+  "ticker": "DAL"
+ },
+ {
+  "name": "United Airlines Holdings, Inc.",
+  "ticker": "UAL"
+ },
+ {
+  "name": "Southwest Airlines Co.",
+  "ticker": "LUV"
+ },
+ {
+  "name": "Hyatt Hotels Corporation",
+  "ticker": "H"
+ },
+ {
+  "name": "Keurig Dr Pepper Inc.",
+  "ticker": "KDP"
+ },
+ {
+  "name": "The Hershey Company",
+  "ticker": "HSY"
+ },
+ {
+  "name": "Colgate-Palmolive Company",
+  "ticker": "CL"
+ },
+ {
+  "name": "Kimberly-Clark Corporation",
+  "ticker": "KMB"
+ },
+ {
+  "name": "Sysco Corporation",
+  "ticker": "SYY"
+ },
+ {
+  "name": "Veeva Systems Inc.",
+  "ticker": "VEEV"
+ },
+ {
+  "name": "HubSpot, Inc.",
+  "ticker": "HUBS"
+ },
+ {
+  "name": "Tyler Technologies, Inc.",
+  "ticker": "TYL"
+ },
+ {
+  "name": "Constellation Energy Corporation",
+  "ticker": "CEG"
+ },
+ {
+  "name": "Vistra Corporation",
+  "ticker": "VST"
+ },
+ {
+  "name": "American Airlines Group Inc.",
+  "ticker": "AAL"
+ },
+ {
+  "name": "General Mills, Inc.",
+  "ticker": "GIS"
+ },
+ {
+  "name": "Apollo Global Management, Inc.",
+  "ticker": "APO"
+ },
+ {
+  "name": "Blackstone Inc.",
+  "ticker": "BX"
+ },
+ {
+  "name": "KKR & Co. Inc.",
+  "ticker": "KKR"
+ },
+ {
+  "name": "Ares Management Corporation",
+  "ticker": "ARES"
+ },
+ {
+  "name": "Sirius XM Holdings Inc.",
+  "ticker": "SIRI"
+ },
+ {
+  "name": "Lucid Group, Inc.",
+  "ticker": "LCID"
+ },
+ {
+  "name": "Snap Inc.",
+  "ticker": "SNAP"
+ },
+ {
+  "name": "Sezzle Inc.",
+  "ticker": "SEZL"
+ },
+ {
+  "name": "Credo Technology Group Holding Ltd",
+  "ticker": "CRDO"
+ },
+ {
+  "name": "IREN Ltd",
+  "ticker": "IREN"
+ },
+ {
+  "name": "Altria Group, Inc.",
+  "ticker": "MO"
+ },
+ {
+  "name": "CoreWeave, Inc.",
+  "ticker": "CRWV"
+ },
+ {
+  "name": "Nebius Group N.V.",
+  "ticker": "NBIS"
+ }
 ]

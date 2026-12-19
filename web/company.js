@@ -1,4 +1,4 @@
-// Shared company-page script, externalized from the 169 identical
+// Shared company-page script, externalized from the 168 identical
 // inline copies (only the baked ticker differed; now read from the
 // URL path, same derivation as the 404 helper). The inline
 // onsubmit="return false" is replaced by a submit listener below.
@@ -28,13 +28,13 @@
   var cmpBtn = document.getElementById("company-compare-btn");
   var cmpInput = document.getElementById("company-compare-input");
   var cmpStatus = document.getElementById("company-compare-status");
-  var EL_TICKERS = ["AAL", "AAPL", "ABBV", "ABNB", "ABT", "ACN", "ADBE", "AFRM", "AMAT", "AMD", "AMGN", "AMZN", "APH", "APO", "APP", "ARES", "AVGO", "AXON", "AXP", "BA", "BAC", "BK", "BLK", "BMY", "BROS", "BX", "CAT", "CAVA", "CDNS", "CEG", "CL", "CME", "CMG", "COF", "COIN", "COST", "CRDO", "CRM", "CROX", "CRWD", "CRWV", "CSCO", "CVNA", "CVX", "DAL", "DASH", "DDOG", "DE", "DECK", "DHR", "DIS", "DKNG", "DOCU", "DUK", "DUOL", "ELF", "F", "FICO", "FTNT", "GD", "GE", "GILD", "GIS", "GM", "GOOGL", "GS", "H", "HD", "HIMS", "HLT", "HON", "HOOD", "HSY", "HUBS", "ICE", "INTC", "INTU", "IREN", "ISRG", "JNJ", "JPM", "KDP", "KKR", "KLAC", "KMB", "KO", "KR", "LCID", "LLY", "LMT", "LOW", "LRCX", "LUV", "LYFT", "MA", "MAR", "MCD", "MCO", "MDLZ", "MELI", "META", "MO", "MRK", "MS", "MSCI", "MSFT", "MU", "NBIS", "NEE", "NET", "NFLX", "NKE", "NOC", "NOW", "NVDA", "ORCL", "PANW", "PEP", "PFE", "PG", "PLTR", "PNC", "PYPL", "QCOM", "RBLX", "RDDT", "REGN", "RIVN", "ROKU", "RTX", "SBUX", "SCHW", "SEZL", "SG", "SHAK", "SIRI", "SNAP", "SNOW", "SNPS", "SO", "SOFI", "SPGI", "SPOT", "SYK", "SYY", "TGT", "TMO", "TOST", "TSLA", "TXN", "TYL", "U", "UAL", "UBER", "UNH", "UNP", "UPST", "USB", "V", "VEEV", "VRTX", "VST", "WFC", "WING", "WMT", "XOM", "XYZ", "ZM", "ZTS"];
+  var EL_TICKERS = ["AAL", "AAPL", "ABBV", "ABNB", "ABT", "ACN", "ADBE", "AFRM", "AMAT", "AMD", "AMGN", "AMZN", "APH", "APO", "APP", "ARES", "AVGO", "AXON", "AXP", "BA", "BAC", "BLK", "BMY", "BNY", "BROS", "BX", "CAT", "CAVA", "CDNS", "CEG", "CL", "CME", "CMG", "COF", "COIN", "COST", "CRDO", "CRM", "CROX", "CRWD", "CRWV", "CSCO", "CVNA", "CVX", "DAL", "DASH", "DDOG", "DE", "DECK", "DHR", "DIS", "DKNG", "DOCU", "DUK", "DUOL", "ELF", "F", "FICO", "FTNT", "GD", "GE", "GILD", "GIS", "GM", "GOOGL", "GS", "H", "HD", "HIMS", "HLT", "HON", "HOOD", "HSY", "HUBS", "ICE", "INTC", "INTU", "IREN", "ISRG", "JNJ", "JPM", "KDP", "KKR", "KLAC", "KMB", "KO", "KR", "LCID", "LLY", "LMT", "LOW", "LRCX", "LUV", "LYFT", "MA", "MAR", "MCD", "MCO", "MDLZ", "MELI", "META", "MO", "MRK", "MS", "MSCI", "MSFT", "MU", "NBIS", "NEE", "NET", "NFLX", "NKE", "NOC", "NOW", "NVDA", "ORCL", "PANW", "PEP", "PFE", "PG", "PLTR", "PNC", "PYPL", "QCOM", "RBLX", "RDDT", "REGN", "RIVN", "RTX", "SBUX", "SCHW", "SEZL", "SG", "SHAK", "SIRI", "SNAP", "SNOW", "SNPS", "SO", "SOFI", "SPGI", "SPOT", "SYK", "SYY", "TGT", "TMO", "TOST", "TSLA", "TXN", "TYL", "U", "UAL", "UBER", "UNH", "UNP", "UPST", "USB", "V", "VEEV", "VRTX", "VST", "WFC", "WING", "WMT", "XOM", "XYZ", "ZM", "ZTS"];
   try { var dl = document.createElement('datalist'); dl.id = 'el-ticker-list'; dl.innerHTML = EL_TICKERS.map(function(x){return '<option value="'+x+'">';}).join(''); document.body.appendChild(dl); cmpInput.setAttribute('list','el-ticker-list'); } catch(e) {}
   function goCompare() {
     var v = (cmpInput.value || "").trim().toUpperCase();
     if (!/^[A-Z.\-]{1,12}$/.test(v)) { cmpStatus.textContent = "Enter a valid ticker (letters, dot or hyphen, up to 12 characters)."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
     if (v === T) { cmpStatus.textContent = "That is " + T + " itself — pick a different ticker to compare."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
-    if (EL_TICKERS.indexOf(v) < 0) { cmpStatus.textContent = v + " isn't in the 169-company directory — try MSFT, AAPL or NVDA."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
+    if (EL_TICKERS.indexOf(v) < 0) { cmpStatus.textContent = v + " isn't in the 168-company directory — try MSFT, AAPL or NVDA."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
     cmpInput.removeAttribute("aria-invalid");
     location.href = "../?ticker=" + encodeURIComponent(T) + "&compare=" + encodeURIComponent(v);
   }

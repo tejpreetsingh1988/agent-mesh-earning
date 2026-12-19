@@ -16,7 +16,7 @@ function resolve(v){v=String(v||"").trim().toUpperCase();if(!v)return null;
 document.getElementById("cmp-form").addEventListener("submit",function(e){e.preventDefault();
  var a=resolve(document.getElementById("cmp-a").value),b=resolve(document.getElementById("cmp-b").value),c=resolve(document.getElementById("cmp-c").value);
  var s=document.getElementById("cmp-status");
- if(!a||!b){s.textContent="Pick companies from the 169-company directory list — free-typed names that do not match exactly are not guessed.";return;}
+ if(!a||!b){s.textContent="Pick companies from the 168-company directory list — free-typed names that do not match exactly are not guessed.";return;}
  if(a===b){s.textContent="Pick two different companies.";return;}
  location.href="./?ticker="+encodeURIComponent(a)+"&compare="+encodeURIComponent(b)+(c&&c!==a&&c!==b?"&compare2="+encodeURIComponent(c):"");});
 })();
