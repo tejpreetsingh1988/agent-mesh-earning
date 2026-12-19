@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Sysco Corporation (SYY) — Earnings Ledger</title>
 <meta name="description" content="Verified earnings briefing for Sysco Corporation (SYY): SEC filing revenue, margins, and EPS independently re-checked by the Critic agent.">
 <meta property="og:title" content="SYY — Sysco Corporation | Earnings Ledger">
@@ -15,10 +15,11 @@
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218o">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
+<link rel="stylesheet" href="../styles.css?v=20261218p">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218p">
+<link rel="manifest" href="../manifest.webmanifest">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"SYY","item":"https://earningsbrief.pages.dev/companies/SYY"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/SYK">
 <link rel="next" href="https://earningsbrief.pages.dev/companies/TGT">
@@ -57,7 +58,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
   <meta name="twitter:title" content="SYY — Sysco Corporation | Earnings Ledger">
   <meta name="twitter:description" content="Verified earnings briefings for Sysco Corporation (SYY) — every number traces to an SEC filing.">
 </head>
-<body>
+<body class="page-company">
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="shell">
   <nav class="top-nav" aria-label="Primary navigation">
@@ -70,7 +71,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
       <a href="../#glossary-list" class="top-nav-link">Glossary</a>
       <button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true" aria-label="Toggle dark mode"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
 
@@ -87,7 +88,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <span class="logo-initials logo-dir" aria-hidden="true">SY</span>
       <div>
         <h1>Sysco Corporation (SYY)</h1>
-        <p class="meta" style="margin:2px 0 0">#149 of 169 in directory order</p>
+        <p class="meta" style="margin:2px 0 0">Listed in static directory order (not live market capitalization); briefings trace figures to SEC filings — see <a href="../#methodology">methodology</a></p>
       </div>
     </div>
 
@@ -113,10 +114,9 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <button type="button" class="btn-secondary" id="company-watch" aria-pressed="false" style="min-height:44px">☆ Watch</button>
       <div>
         <label for="company-compare-input" class="meta" style="display:block;margin:0 0 4px">Compare SYY with another ticker</label>
-        <span style="display:inline-flex;gap:8px;flex-wrap:wrap">
-          <input id="company-compare-input" type="text" placeholder="e.g. AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="go" aria-describedby="company-compare-status" style="min-height:44px;padding:0 12px;font-size:16px;border:1px solid var(--input,var(--border));border-radius:8px;background:var(--card);color:var(--foreground);text-transform:uppercase">
-          <button type="button" class="btn-secondary" id="company-compare-btn" style="min-height:44px">Compare</button>
-        </span>
+        <form method="get" action="../" onsubmit="return false" style="display:inline-flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="ticker" value="SYY">
+          <input id="company-compare-input" name="compare" type="text" placeholder="e.g. AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="go" aria-describedby="company-compare-status" style="min-height:44px;padding:0 12px;font-size:16px;border:1px solid var(--input,var(--border));border-radius:8px;background:var(--card);color:var(--foreground);text-transform:uppercase">
+          <button type="submit" class="btn-secondary" id="company-compare-btn" style="min-height:44px">Compare</button></form>
       </div>
     </div>
     <p class="meta" id="company-compare-status" role="status" aria-live="polite" style="margin-top:8px"></p>

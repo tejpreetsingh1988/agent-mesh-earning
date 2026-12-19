@@ -40,6 +40,16 @@ class Claim(BaseModel):
     value: float | None = None
     derivation: str
     evidence_ids: list[str]
+    # Additive structured identity (staging-2210 A15): all
+    # optional, default None, so existing producers/consumers
+    # are unaffected. basis e.g. "GAAP"/"adjusted"; direction
+    # e.g. "up"/"down"/"flat".
+    metric_id: str | None = None
+    kind: str | None = None
+    unit: str | None = None
+    period: str | None = None
+    basis: str | None = None
+    direction: str | None = None
 
 class Analysis(BaseModel):
     ticker: str
@@ -81,5 +91,9 @@ class Briefing(BaseModel):
     # so a full run's KPI outcome is diagnosable from the stream
     # event alone — no dashboard log read needed. Not rendered.
     kpi_debug: dict = {}
+    # Additive (staging-2210 A15): claims withheld by Critic
+    # prune-repair; 0 when nothing was withheld. Previously
+    # only injected as an extra key by _emit_withheld.
+    withheld_count: int = 0
     disclaimer: str = "Informational only. Not investment advice."
     trace_id: str

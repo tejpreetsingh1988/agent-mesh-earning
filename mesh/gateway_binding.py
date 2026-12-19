@@ -45,10 +45,10 @@ the story.
 
 import time
 
-from .worker_ai import _extract_text, _extract_usage
+from .worker_ai import MODEL_LEG_TIMEOUT_S, STORY_MAX_TOKENS, _extract_text, _extract_usage
 
 GATEWAY_ID = "agent-mesh"
-GATEWAY_TIMEOUT_S = 60
+GATEWAY_TIMEOUT_S = MODEL_LEG_TIMEOUT_S
 
 # OpenRouter model -> dynamic route on the agent-mesh gateway.
 # The route names are dashboard configuration, not secrets.
@@ -76,7 +76,8 @@ def _extract_binding_text(raw) -> str:
     return ""
 
 
-async def call_gateway_binding(ai, model: str, system: str, user: str) -> dict:
+async def call_gateway_binding(ai, model: str, system: str, user: str,
+                               max_tokens: int = STORY_MAX_TOKENS) -> dict:
     """One story call through the AI Gateway binding, in the
     same result shape as worker_ai.call_workers_ai so
     build_story_async can chain it unchanged.
@@ -95,7 +96,7 @@ async def call_gateway_binding(ai, model: str, system: str, user: str) -> dict:
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 1800,
+        "max_tokens": max_tokens,
     }
     raw = await ai.run(f"dynamic/{route}", payload, {"gateway": {"id": GATEWAY_ID}})
     tokens_in, tokens_out = _extract_usage(raw)

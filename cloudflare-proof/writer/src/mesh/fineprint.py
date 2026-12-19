@@ -25,11 +25,14 @@ from .kpi import (EDGAR_HEADERS, _call_openrouter_async,
                   strip_html)
 from .llm import MODELS, _call_openrouter
 from .gateway_binding import GATEWAY_TIMEOUT_S, call_gateway_binding
-from .worker_ai import WORKERS_AI_MODEL, WORKERS_AI_TIMEOUT_S, call_workers_ai
+from .worker_ai import (FINEPRINT_MAX_TOKENS, MODEL_LEG_TIMEOUT_S, WORKERS_AI_MODEL,
+                        WORKERS_AI_TIMEOUT_S, call_workers_ai)
 from .worker_http import fetch_json as _afetch_json
 from .worker_http import fetch_text as _afetch_text
 
 MAX_PASSAGES = 12
+PASSAGE_CHAR_CAP = 1200       # A11 per-passage prompt cap
+PASSAGES_TOTAL_CAP = 14000    # A11 total passages prompt cap
 MAX_ITEMS = 5
 SECTION_CAP = 60000
 MIN_PARA_CHARS = 60
@@ -293,9 +296,16 @@ def fineprint_prompt(passages: list[dict], release_head: str, quarter_label: str
               "that does not appear in the passages given.")
     body = [f"Quarter: {quarter_label}",
             "NEW OR CHANGED passages from this quarter's 10-Q vs last quarter's (MD&A and footnotes):"]
+    used = 0
     for i, p in enumerate(passages, 1):
+        text = (p.get("text") or "")[:PASSAGE_CHAR_CAP]
+        if used + len(text) > PASSAGES_TOTAL_CAP:
+            text = text[:max(0, PASSAGES_TOTAL_CAP - used)]
+            if not text:
+                break
+        used += len(text)
         tag = p.get("section", "") or "10-Q"
-        body.append(f"[{i} {p['kind'].upper()} {tag}] {p['text']}")
+        body.append(f"[{i} {p['kind'].upper()} {tag}] {text}")
     if release_head:
         body.append("This quarter's earnings release (exhibit 99.1) opening, for context only:")
         body.append(release_head[:4000])
@@ -387,30 +397,26 @@ async def extract_fineprint_async(passages, release_head, quarter_label, full_te
     if not passages and not release_head:
         return []
     system, user = fineprint_prompt(passages, release_head, quarter_label)
+    # A3: cap 4 legs total (Workers AI + 2 gateway + 1 direct;
+    # direct-only keeps the 3-model chain), 25s/leg, A6 tokens.
+    legs = []
     if ai is not None:
+        legs.append(lambda: call_workers_ai(ai, WORKERS_AI_MODEL, system, user,
+                                            max_tokens=FINEPRINT_MAX_TOKENS))
+        for model in MODELS[:2]:
+            legs.append(lambda model=model: call_gateway_binding(
+                ai, model, system, user, max_tokens=FINEPRINT_MAX_TOKENS))
+    if llm_call is not None or api_key:
+        direct = MODELS[:1] if ai is not None else MODELS
+        for model in direct:
+            if llm_call is not None:
+                legs.append(lambda model=model: llm_call(model, system, user))
+            else:
+                legs.append(lambda model=model: _call_openrouter_async(
+                    model, system, user, api_key, max_tokens=FINEPRINT_MAX_TOKENS))
+    for fn in legs[:4]:
         try:
-            result = await asyncio.wait_for(call_workers_ai(ai, WORKERS_AI_MODEL, system, user),
-                                            timeout=WORKERS_AI_TIMEOUT_S)
-            settled, out = _settle_fineprint((result or {}).get("text", ""), full_text)
-            if settled:
-                return out
-        except Exception:
-            pass
-        for model in MODELS:
-            try:
-                result = await asyncio.wait_for(call_gateway_binding(ai, model, system, user),
-                                                timeout=GATEWAY_TIMEOUT_S)
-                settled, out = _settle_fineprint((result or {}).get("text", ""), full_text)
-                if settled:
-                    return out
-            except Exception:
-                continue
-    if llm_call is None and not api_key:
-        return []
-    caller = llm_call or (lambda model, s, u: _call_openrouter_async(model, s, u, api_key))
-    for model in MODELS:
-        try:
-            result = await asyncio.wait_for(caller(model, system, user), timeout=60)
+            result = await asyncio.wait_for(fn(), timeout=MODEL_LEG_TIMEOUT_S)
             settled, out = _settle_fineprint((result or {}).get("text", ""), full_text)
             if settled:
                 return out
@@ -427,8 +433,9 @@ def extract_fineprint_sync(passages, release_head, quarter_label, full_text,
     if llm_call is None and not api_key:
         return []
     system, user = fineprint_prompt(passages, release_head, quarter_label)
-    caller = llm_call or (lambda model, s, u: _call_openrouter(model, s, u, api_key))
-    for model in MODELS:
+    caller = llm_call or (lambda model, s, u: _call_openrouter(
+        model, s, u, api_key, max_tokens=FINEPRINT_MAX_TOKENS))
+    for model in MODELS[:4]:
         try:
             result = caller(model, system, user)
             settled, out = _settle_fineprint((result or {}).get("text", ""), full_text)

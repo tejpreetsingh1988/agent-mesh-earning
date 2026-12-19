@@ -25,6 +25,7 @@ error event, so a failed run still ends the stream cleanly
 instead of hanging it.
 """
 import asyncio
+import inspect
 import re
 import time
 import uuid
@@ -235,7 +236,21 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         # mode call (a timed-out story chain returns the
         # deterministic story), so write_briefing never falls
         # back to its sync build_story path on a Worker.
-        story_result, kpi_result, fine_print_result = await writer_steps_fn(pack_data, analysis_data, trace_id)
+        # A4: pass on_event through when the steps fn accepts it
+        # (the orchestrator worker emits writer_step events);
+        # plain 3-arg stubs keep working unchanged.
+        try:
+            params = inspect.signature(writer_steps_fn).parameters
+            accepts_event = ("on_event" in params or any(
+                p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()))
+        except (TypeError, ValueError):
+            accepts_event = False
+        if accepts_event:
+            story_result, kpi_result, fine_print_result = await writer_steps_fn(
+                pack_data, analysis_data, trace_id, on_event=on_event)
+        else:
+            story_result, kpi_result, fine_print_result = await writer_steps_fn(
+                pack_data, analysis_data, trace_id)
         briefing = write_briefing(pack, analysis, trace_id,
                                   story_result=story_result,
                                   kpi_result=kpi_result,

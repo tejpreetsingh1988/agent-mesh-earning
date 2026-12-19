@@ -47,6 +47,7 @@ from .fineprint import fineprint_for_pack_async
 from .kpi import kpis_for_pack_async
 from .llm import deterministic_story
 from .story_async import build_story_async
+from .worker_ai import WRITER_STEP_BUDGETS_S
 
 # Per-chain deadline. Worst-case Writer wall time is one
 # deadline (the chains run concurrently), keeping a full
@@ -54,14 +55,21 @@ from .story_async import build_story_async
 # limit that killed the GOOGL stream. A story that legitimately
 # needs longer falls back to the deterministic story rather
 # than hanging the briefing.
-WRITER_CHAIN_TIMEOUT_S = 180
+# staging-2210 A2: per-step budgets (story 45 / KPI 40 /
+# fineprint 30, central in worker_ai) replace the flat 180s
+# chain deadline. Sequential orchestrator calls then bound the
+# writer phase at ~115s + overhead under the 120s global
+# deadline enforced in the orchestrator worker.
+WRITER_CHAIN_TIMEOUT_S = max(WRITER_STEP_BUDGETS_S.values())
 
 
-async def _with_deadline(coro, default):
-    """Await coro, or return default on timeout or any error.
+async def _with_deadline(coro, default, timeout_s: float | None = None):
+    """Await coro under timeout_s (default: longest step
+    budget), or return default on timeout or any error.
     A chain failure must never break a verified briefing."""
     try:
-        return await asyncio.wait_for(coro, timeout=WRITER_CHAIN_TIMEOUT_S)
+        return await asyncio.wait_for(
+            coro, timeout=timeout_s or WRITER_CHAIN_TIMEOUT_S)
     except Exception:
         return default
 
@@ -75,7 +83,7 @@ async def run_story_step_async(pack, analysis, api_key: str = "", ai=None):
                      "tokens_in": None, "tokens_out": None, "latency_s": None}
     return await _with_deadline(
         build_story_async(pack, analysis, api_key=api_key, ai=ai),
-        story_default)
+        story_default, timeout_s=WRITER_STEP_BUDGETS_S["story"])
 
 
 async def run_kpi_step_async(pack, api_key: str = "", ai=None):
@@ -87,7 +95,7 @@ async def run_kpi_step_async(pack, api_key: str = "", ai=None):
     items, diagram, url = await _with_deadline(
         kpis_for_pack_async(pack.ticker, pack.quarter_end.isoformat(),
                             ai=ai, api_key=api_key, debug=debug),
-        ([], None, ""))
+        ([], None, ""), timeout_s=WRITER_STEP_BUDGETS_S["kpi"])
     debug.setdefault("settled_on", "incomplete")
     return {"items": items, "diagram": diagram, "source_url": url, "debug": debug}
 
@@ -98,7 +106,7 @@ async def run_fineprint_step_async(pack, api_key: str = "", ai=None):
     items, urls = await _with_deadline(
         fineprint_for_pack_async(pack.ticker, pack.quarter_end.isoformat(),
                                  pack.quarter_label, ai=ai, api_key=api_key),
-        ([], []))
+        ([], []), timeout_s=WRITER_STEP_BUDGETS_S["fineprint"])
     return {"items": items, "source_urls": urls}
 
 

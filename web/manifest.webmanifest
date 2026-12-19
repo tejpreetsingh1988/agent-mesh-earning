@@ -1,1 +1,41 @@
-{"name":"Earnings Ledger","short_name":"Earnings Ledger","start_url":"./","display":"standalone","background_color":"#0a0a0c","theme_color":"#0a0a0c","icons":[{"src":"favicon.svg","sizes":"any","type":"image/svg+xml"}]}
+{
+  "name": "Earnings Ledger",
+  "short_name": "Earnings Ledger",
+  "id": "/",
+  "scope": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "lang": "en",
+  "dir": "ltr",
+  "description": "Verified earnings briefings: four agents find the SEC filing, compute the numbers, re-check every figure, and only then write the story.",
+  "background_color": "#0a0a0c",
+  "theme_color": "#0a0a0c",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Company directory",
+      "short_name": "Directory",
+      "url": "/companies/",
+      "description": "Browse all 169 covered companies"
+    },
+    {
+      "name": "Reporting calendar",
+      "short_name": "Calendar",
+      "url": "/#calendar-grid-card",
+      "description": "Who reports next"
+    },
+    {
+      "name": "Sample briefing",
+      "short_name": "Sample",
+      "url": "/?sample=AAPL",
+      "description": "Illustrative sample briefing (placeholder figures)"
+    }
+  ]
+}

@@ -20,21 +20,29 @@ locally — where the `workers` module does not exist — this
 whole path is simply absent and the OpenRouter chain runs
 unchanged.
 
-Model choice (Nov 20, 2026 — Tej: switch from Llama 3.3,
-which proved slow live): `@cf/google/gemma-4-26b-a4b-it`, verified
-against the current catalog
-(developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/;
-context window 256,000 tokens). It is NOT one of the seven
+Model choice (Nov 20, 2026 — reverted to Llama 3.3 after
+gemma failed live): `@cf/meta/llama-3.3-70b-instruct-fp8-fast`,
+verified against the current catalog
+(developers.cloudflare.com/workers-ai/models/llama-3.3-70b-instruct-fp8-fast/;
+context window 24,000 tokens). It is NOT one of the seven
 frontier models that require a paid billing method (Kimi
 K2.6/K2.7, GLM 5.2/5.3/5.3-flash, DeepSeek V4 Flash/Pro). At
-$0.10/M input and $0.30/M output tokens it runs ~9,091 /
-27,273 neurons per 1M tokens — roughly ~200 neurons per full
-briefing (story + KPI + fine-print legs), so ~50 briefings/day
-on the free 10,000-neuron allowance. Llama 3.3 70B, the interim
-pick it replaces, measured ~1,080 neurons/briefing (~9/day) and
-took 201.7s for the story leg alone on a live BROS run (Nov 20)
-— past the 180s step deadline — which is why it was dropped.
-Same code, only the model name changes.
+$0.293/M input and $2.253/M output tokens it runs ~26,668 /
+204,805 neurons per 1M tokens — roughly ~1,080 neurons per full
+briefing (story + KPI + fine-print legs), so ~9 briefings/day
+on the free 10,000-neuron allowance. Slow but PROVEN: on Nov 20
+it returned a real Workers AI story (BROS, story leg 201.7s,
+briefing emitted). Gemma-4-26b-a4b-it, tried the same day,
+returned 0 chars on the story leg in two consecutive live GOOGL
+runs (and the gateway Nemotron leg returned 0 chars too), the
+Writer burned 278–288s on fallbacks, and no briefing was emitted
+either time — so gemma is out until its empty replies are
+explained. Open question for any future gemma retry: whether
+gemma returns a response shape _extract_text does not handle
+(e.g. {"result": "<string>"}); the extractor currently only
+handles string / dict-"response" / result.response /
+.response-attr shapes, which is what Llama returns. Same code,
+only the model name changes.
 
 Model-ID churn, learned Nov 2, 2026: the first choice,
 `@cf/meta/llama-3.1-8b-instruct` (no -fp8 suffix), returned
@@ -57,8 +65,20 @@ story happened when it did not.
 
 import time
 
-WORKERS_AI_MODEL = "@cf/google/gemma-4-26b-a4b-it"
-WORKERS_AI_TIMEOUT_S = 60
+WORKERS_AI_MODEL = "@cf/meta/llama-3.3-70b-instruct-fp8-fast"
+# Central writer latency constants (staging-2210 A2/A3): one
+# place for the per-leg model timeout and per-step budgets so
+# story/KPI/fine-print cannot drift apart. agent_app health
+# mirrors these as literals (this module is writer-only).
+MODEL_LEG_TIMEOUT_S = 25
+WORKERS_AI_TIMEOUT_S = MODEL_LEG_TIMEOUT_S
+WRITER_STEP_BUDGETS_S = {"story": 45, "kpi": 40, "fineprint": 30}
+WRITER_GLOBAL_DEADLINE_S = 120
+# Per-step output caps (A6).
+STORY_MAX_TOKENS = 400
+KPI_MAX_TOKENS = 700
+DIAGRAM_MAX_TOKENS = 500
+FINEPRINT_MAX_TOKENS = 600
 
 
 def _extract_text(raw) -> str:
@@ -92,14 +112,15 @@ def _extract_usage(raw):
     return None, None
 
 
-async def call_workers_ai(ai, model: str, system: str, user: str) -> dict:
+async def call_workers_ai(ai, model: str, system: str, user: str,
+                          max_tokens: int = STORY_MAX_TOKENS) -> dict:
     """One Workers AI chat call, in the same result shape as
     story_async._call_openrouter_async (text, model, tokens_in,
     tokens_out, latency_s) so build_story_async can try it first
     and fall through to OpenRouter unchanged on failure.
 
     `ai` is the Workers AI binding (env.AI): an object with an
-    async .run(model, payload). Chat models take a
+    async .run(model, payload). Llama instruct models take a
     messages payload. Any exception propagates to the caller,
     which records it and moves on.
     """
@@ -108,7 +129,7 @@ async def call_workers_ai(ai, model: str, system: str, user: str) -> dict:
         "messages": [{"role": "system", "content": system},
                      {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 1800,
+        "max_tokens": max_tokens,
     }
     raw = await ai.run(model, payload)
     tokens_in, tokens_out = _extract_usage(raw)

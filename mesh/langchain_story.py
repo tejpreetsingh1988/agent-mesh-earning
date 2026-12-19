@@ -77,7 +77,7 @@ def run_langchain_story(model: str, system: str, user: str, api_key: str, llm=No
             openai_api_key=api_key,
             openai_api_base="https://openrouter.ai/api/v1",
             temperature=0.2,
-            max_tokens=1800,
+            max_tokens=400,
             default_headers={
                 "HTTP-Referer": "https://example.com/agent-mesh-earnings",
                 "X-Title": "Agent Mesh Earnings",

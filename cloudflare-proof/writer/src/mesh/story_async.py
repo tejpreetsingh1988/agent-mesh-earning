@@ -55,13 +55,15 @@ from .llm import (
     deterministic_story,
     validate_story,
 )
-from .worker_ai import WORKERS_AI_MODEL, WORKERS_AI_TIMEOUT_S, call_workers_ai
+from .worker_ai import (MODEL_LEG_TIMEOUT_S, STORY_MAX_TOKENS, WORKERS_AI_MODEL,
+                        WORKERS_AI_TIMEOUT_S, call_workers_ai)
 from .worker_http import post_json
 
-MODEL_TIMEOUT_S = 60
+MODEL_TIMEOUT_S = MODEL_LEG_TIMEOUT_S  # A3: 60 -> 25s per leg
 
 
-async def _call_openrouter_async(model: str, system: str, user: str, api_key: str) -> dict:
+async def _call_openrouter_async(model: str, system: str, user: str, api_key: str,
+                                 max_tokens: int = STORY_MAX_TOKENS) -> dict:
     """Direct OpenRouter call with the key header (the last LLM
     resort: the binding routes above it need no key at all)."""
     started = time.monotonic()
@@ -69,7 +71,7 @@ async def _call_openrouter_async(model: str, system: str, user: str, api_key: st
         "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 1800,
+        "max_tokens": max_tokens,
     }
     headers = {
         "Authorization": f"Bearer {api_key}",
@@ -106,12 +108,30 @@ async def build_story_async(pack, analysis, llm_call=None, api_key: str | None =
     key = api_key if api_key is not None else os.environ.get("OPENROUTER_API_KEY", "")
     system, user = _prompt(pack, analysis)
     errors: list[str] = []
+    # A3 leg cap: Workers AI + at most 2 gateway models; direct
+    # OpenRouter only when a gateway leg failed on route/auth
+    # (401/403/no-route — distinguishable in the error string),
+    # and never more than 4 legs total. Validation/timeout
+    # failures do NOT unlock direct legs: they would likely
+    # fail the same way and burn the 45s story budget.
+    legs_used = 0
+    route_auth_error = False
+
+    def _note_error(prefix, e):
+        nonlocal route_auth_error
+        msg = f"{prefix}: {e}"
+        errors.append(msg)
+        low = msg.lower()
+        if any(t in low for t in ("401", "403", "unauthorized", "auth",
+                                  "no gateway route", "route")):
+            route_auth_error = True
     if ai is not None:
+        legs_used += 1
         try:
             result = await asyncio.wait_for(call_workers_ai(ai, ai_model, system, user),
                                             timeout=WORKERS_AI_TIMEOUT_S)
         except Exception as e:
-            errors.append(f"Workers AI {ai_model}: {e}")
+            _note_error(f"Workers AI {ai_model}", e)
         else:
             text = (result or {}).get("text", "") or ""
             ok, reason = validate_story(text, pack, analysis)
@@ -123,12 +143,13 @@ async def build_story_async(pack, analysis, llm_call=None, api_key: str | None =
                         "tokens_in": result.get("tokens_in"),
                         "tokens_out": result.get("tokens_out"),
                         "latency_s": result.get("latency_s")}
-        for model in MODELS:
+        for model in MODELS[:2]:
+            legs_used += 1
             try:
                 result = await asyncio.wait_for(call_gateway_binding(ai, model, system, user),
                                                 timeout=GATEWAY_TIMEOUT_S)
             except Exception as e:
-                errors.append(f"Gateway {model}: {e}")
+                _note_error(f"Gateway {model}", e)
                 continue
             text = (result or {}).get("text", "") or ""
             ok, reason = validate_story(text, pack, analysis)
@@ -147,8 +168,15 @@ async def build_story_async(pack, analysis, llm_call=None, api_key: str | None =
         return {"story": deterministic_story(pack, analysis),
                 "model": f"deterministic{suffix}",
                 "tokens_in": None, "tokens_out": None, "latency_s": None}
+    if ai is not None and llm_call is None and not route_auth_error:
+        return {"story": deterministic_story(pack, analysis),
+                "model": f"deterministic (LLM calls failed: {'; '.join(errors)[:300]})",
+                "tokens_in": None, "tokens_out": None, "latency_s": None}
     caller = llm_call or (lambda model, s, u: _call_openrouter_async(model, s, u, key))
     for model in MODELS:
+        if legs_used >= 4:
+            break
+        legs_used += 1
         try:
             result = await asyncio.wait_for(caller(model, system, user), timeout=MODEL_TIMEOUT_S)
         except Exception as e:

@@ -2430,3 +2430,92 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:-1;
 @media print{.chart-slot canvas{display:none!important}.cal-agenda,.data-manager-wrap{display:none!important}}
 @supports (padding:env(safe-area-inset-top)){.top-nav{padding-top:env(safe-area-inset-top)}
   body{padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}}
+
+/* ---- staging-2210 builder: trust/creative/a11y layer ---- */
+/* C12: metric-matched fallbacks so Inter/JetBrains swap-in does not reflow.
+   (JetBrains Mono 500 dropped from the font request: no rule specifies
+   mono at 500; Inter 800 is used, so it stays.) */
+@font-face{font-family:"Inter Fallback";src:local("Arial"),local("Helvetica Neue");size-adjust:107%;ascent-override:90%;descent-override:22%;line-gap-override:0%}
+@font-face{font-family:"JetBrains Mono Fallback";src:local("Menlo"),local("Consolas"),local("Courier New");size-adjust:96%;ascent-override:92%;descent-override:24%;line-gap-override:0%}
+:root{--font-sans:"Inter","Inter Fallback",ui-sans-system,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-mono:"JetBrains Mono","JetBrains Mono Fallback",ui-monospace,SFMono-Regular,Menlo,monospace}
+/* C17: creative tokens per theme (grid, section rails, washes) */
+:root,[data-theme="light"]{--grid-line:rgb(17 17 19/.045);--rail-story:#0b6e63;--rail-claims:#2563eb;
+  --rail-charts:#7c3aed;--rail-ownership:#b45309;--hero-wash:linear-gradient(135deg,rgb(11 110 99/.10),rgb(37 99 235/.07) 55%,rgb(124 58 237/.09));
+  --ticker-hue:174;--ticker-band-alpha:.10;--card-hover-shadow:0 10px 30px rgb(17 17 19/.10)}
+[data-theme="dark"]{--grid-line:rgb(255 255 255/.025);--rail-story:#2dd4bf;--rail-claims:#60a5fa;
+  --rail-charts:#a78bfa;--rail-ownership:#fbbf24;--hero-wash:linear-gradient(135deg,rgb(45 212 191/.10),rgb(96 165 250/.08) 55%,rgb(167 139 250/.10));
+  --ticker-band-alpha:.16;--card-hover-shadow:0 14px 36px rgb(0 0 0/.45)}
+body::after{background:radial-gradient(900px 500px at 85% 30%,rgb(96 165 250/.07),transparent 60%),
+  radial-gradient(800px 600px at 10% 75%,rgb(167 139 250/.06),transparent 60%),
+  linear-gradient(var(--grid-line) 1px,transparent 1px),
+  linear-gradient(90deg,var(--grid-line) 1px,transparent 1px);
+  background-size:auto,auto,72px 72px,72px 72px}
+#sec-story{border-left:3px solid var(--rail-story)}
+#sec-claims{border-left:3px solid var(--rail-claims)}
+#charts-rail .chart-card{border-top:2px solid var(--rail-charts)}
+#ownership .card{border-left:3px solid var(--rail-ownership)}
+#glance-card,#b-verdict{background:var(--hero-wash)}
+/* B19: per-ticker identity hook; app.js may set --ticker-hue per run,
+   default is the house teal. CSS-only gradient band. */
+.briefing-hero-band{position:relative;padding:14px 16px;border-radius:14px;
+  border:1px solid hsl(var(--ticker-hue,174) 65% 45%/.35);
+  background:linear-gradient(115deg,hsl(var(--ticker-hue,174) 75% 45%/var(--ticker-band-alpha)),transparent 62%),
+    radial-gradient(340px 120px at 92% -30%,hsl(calc(var(--ticker-hue,174) + 55) 80% 60%/.18),transparent 65%)}
+body.page-company .company-hero{background:radial-gradient(420px 200px at 8% -20%,hsl(var(--ticker-hue,174) 75% 50%/.24),transparent 65%),
+  radial-gradient(380px 200px at 88% -30%,hsl(calc(var(--ticker-hue,174) + 55) 85% 60%/.18),transparent 65%),
+  radial-gradient(300px 180px at 55% 130%,hsl(calc(var(--ticker-hue,174) - 40) 70% 45%/.14),transparent 65%),var(--card)}
+/* C11: empty headings stay out of the a11y tree until app.js fills them
+   (app.js sets textContent but never unhides, so :empty is the safe gate) */
+#comparison-title:empty,#b-verdict:empty{display:none}
+/* B9/B10 creative polish: rhythm, eyebrow rules, hover depth, focus rings */
+.main-col{gap:20px}
+.card>h3,.card-head h3{margin-bottom:14px}
+.eyebrow{display:flex;align-items:center;gap:12px}
+.eyebrow::after{content:"";height:1px;flex:0 1 72px;background:linear-gradient(90deg,var(--accent),transparent)}
+@media (hover:hover){
+  .discover-card,.dir-card,.chart-card,.methodology{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .discover-card:hover,.dir-card:hover,.chart-card:hover{transform:translateY(-2px);box-shadow:var(--card-hover-shadow);border-color:var(--border-strong)}
+}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px;
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 28%,transparent)}
+/* C22/C5 methodology + demoted credit */
+.methodology{margin-top:20px}
+.methodology h2{margin:0 0 10px;font-size:clamp(22px,3vw,30px);letter-spacing:-.02em}
+.methodology h3{margin:18px 0 8px}
+.methodology-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px 32px}
+@media (max-width:760px){.methodology-grid{grid-template-columns:1fr}}
+.footer-credit--demoted{font-size:12px;color:var(--muted-foreground);opacity:.85}
+/* C21: calendar timing is text, never a colour dot; min 10px on mobile */
+.cal-pill{font-size:10px}
+@media (max-width:640px){
+  .cal-entry{flex-wrap:wrap}
+  .cal-pill{font-size:10px;width:auto;height:auto;min-width:0;padding:1px 5px;border-radius:999px;margin-left:0;white-space:normal;line-height:1.25}
+}
+/* C21: analyst table sticky first column at every width + edge fade */
+table.analyst-table th:first-child,table.analyst-table td:first-child{position:sticky;left:0;z-index:2;
+  background:var(--card);box-shadow:10px 0 10px -8px rgb(0 0 0/.38)}
+table.analyst-table th:first-child{z-index:3}
+table.analyst-table tbody tr:hover td:first-child{background:var(--muted)}
+/* C7: company/directory nav unsticks on small screens; 44px theme toggle */
+@media (max-width:560px){
+  body.page-company .top-nav,body.page-directory .top-nav{position:static}
+  .theme-toggle.top-nav-theme{min-width:44px;min-height:44px}
+}
+/* C18: print footer with page counters (site URL; ticker is not
+   available to CSS content, so it is not faked here) */
+@page{margin:16mm 14mm 18mm;
+  @bottom-center{content:"Earnings Ledger \00B7 earningsbrief.pages.dev \00B7 Page " counter(page) " of " counter(pages);font-size:9pt;color:#555}
+  @top-right{content:"Educational demo \2014 not investment advice";font-size:8.5pt;color:#777}}
+@media print{
+  #action-print,.briefing-actions{display:none!important}
+  .briefing-hero-band{background:none;border-color:#999}
+  .methodology{break-inside:avoid}
+  body::after{display:none}
+}
+/* Reduced-motion guardrails for everything above */
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;
+    transition-duration:.01ms!important;scroll-behavior:auto!important}
+  .discover-card:hover,.dir-card:hover,.chart-card:hover{transform:none}
+}

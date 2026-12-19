@@ -27,6 +27,7 @@ sent — auth_headers() returns {} without a token.
 import asyncio
 import json
 import os
+import time
 import uuid
 
 from fastapi.responses import JSONResponse, StreamingResponse
@@ -52,6 +53,10 @@ URLS = {
 }
 
 AGENT_TIMEOUT_S = 300
+# staging-2210 A2: writer phase global deadline + per-step
+# budgets (mirror mesh/worker_ai.py; not vendored here).
+WRITER_GLOBAL_DEADLINE_S = 120
+WRITER_STEP_BUDGETS_S = {"story": 45, "kpi": 40, "fineprint": 30}
 
 TRANSCRIPT_LOG_URL = os.environ.get(
     "TRANSCRIPT_LOG_URL",
@@ -141,16 +146,16 @@ async def _log_transcript(briefing: dict) -> None:
         pass
 
 
-async def _agent_call(agent: str, payload: dict) -> dict:
+async def _agent_call(agent: str, payload: dict, timeout_s: float = AGENT_TIMEOUT_S) -> dict:
     body = await asyncio.wait_for(
         post_json(f"{URLS[agent].rstrip('/')}/tasks/send", payload, headers=auth_headers()),
-        timeout=AGENT_TIMEOUT_S)
+        timeout=timeout_s)
     if body.get("state") != "completed":
         raise RuntimeError(f"{agent} task failed: {body}")
     return body["result"]
 
 
-async def _writer_steps(pack, analysis, trace_id):
+async def _writer_steps(pack, analysis, trace_id, on_event=None):
     """Batch 42: the Writer's three steps as three SEQUENTIAL
     invocations of the Writer Worker, one per mode, one after
     the other — story, then KPI, then fine print. Batch 34 ran
@@ -178,12 +183,39 @@ async def _writer_steps(pack, analysis, trace_id):
     and a second attempt gets a fresh queue position. Returns
     (story_result, kpi_result, fine_print_result) for
     run_briefing_async to assemble into the Briefing."""
+    deadline = time.monotonic() + WRITER_GLOBAL_DEADLINE_S
+
+    async def _emit_step(mode, state, duration_ms=None):
+        # A4 writer_step events. The stream path passes a
+        # queue-only emitter (no D1 log), so these are live
+        # progress only and never enter resume replay.
+        if on_event is None:
+            return
+        ev = {"event": "writer_step", "step": mode, "state": state}
+        if duration_ms is not None:
+            ev["duration_ms"] = duration_ms
+        try:
+            r = on_event(ev)
+            if asyncio.iscoroutine(r):
+                await r
+        except Exception:
+            pass
+
     async def _step(mode, key, fallback=None):
+        # Per-step budget + 5s transport grace, hard-capped by
+        # the 120s global writer deadline (A2).
+        remaining = deadline - time.monotonic()
+        timeout_s = max(1.0, min(WRITER_STEP_BUDGETS_S[mode] + 5, remaining))
+        await _emit_step(mode, "started")
+        t0 = time.monotonic()
         try:
             res = await _agent_call("writer", {"mode": mode, "evidence_pack": pack,
-                                               "analysis": analysis, "trace_id": trace_id})
+                                               "analysis": analysis, "trace_id": trace_id},
+                                    timeout_s=timeout_s)
+            await _emit_step(mode, "done", int((time.monotonic() - t0) * 1000))
             return res[key]
         except Exception:
+            await _emit_step(mode, "done", int((time.monotonic() - t0) * 1000))
             if fallback is None:
                 raise
             return fallback
@@ -205,7 +237,9 @@ async def _writer_steps(pack, analysis, trace_id):
         # first attempt fails (phase ~230s, run ~245s, inside
         # the 300s stream gap limit).
         dbg = kpi.get("debug") or {}
-        if dbg.get("settled_on") in (None, "exhausted"):
+        # A2: retry only with >=40s of the global deadline left.
+        if (dbg.get("settled_on") in (None, "exhausted")
+                and deadline - time.monotonic() >= WRITER_STEP_BUDGETS_S["kpi"]):
             retry = await _step("kpi", "kpi_result", {"items": [], "diagram": None, "source_url": ""})
             if retry.get("items") or retry.get("debug"):
                 kpi = retry
@@ -461,12 +495,18 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                 # to fast-forward past yet).
                 await _save_checkpoint(run_id, ticker, quarter, "started")
                 await _on_event({"event": "run_started", "run_id": run_id})
+            async def _writer_steps_stream(pack, analysis, trace_id, on_event=None):
+                # writer_step bypasses _on_event/D1 log (A4):
+                # queue-only, live progress, not replayed.
+                return await _writer_steps(
+                    pack, analysis, trace_id,
+                    on_event=lambda ev: queue.put(ev))
             briefing = await run_briefing_async(
                 ticker,
                 scout_fn=_scout,
                 analyst_fn=_analyst,
                 critic_fn=_critic,
-                writer_steps_fn=_writer_steps,
+                writer_steps_fn=_writer_steps_stream,
                 on_event=_on_event,
                 resume_from=resume_from,
             )
@@ -488,7 +528,11 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
     async def _generate():
         try:
             while True:
-                item = await queue.get()
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": heartbeat\n\n"  # A4 keepalive comment
+                    continue
                 if item is None:
                     break
                 yield f"data: {json.dumps(item)}\n\n"

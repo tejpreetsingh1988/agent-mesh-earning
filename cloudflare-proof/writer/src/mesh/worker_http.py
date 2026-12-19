@@ -49,6 +49,11 @@ class WorkerHTTPError(Exception):
 FETCH_RETRY_ATTEMPTS = 3
 FETCH_RETRY_DELAYS_S = (2, 8)
 FETCH_ATTEMPT_TIMEOUT_S = 30
+# A19: post_json default cap. Generous because agent-to-agent
+# POSTs legitimately run minutes (callers wrap tighter
+# wait_for budgets: log posts 2-8s, model legs 25s); this only
+# stops a truly hung POST eating a whole stream.
+POST_TIMEOUT_S = 300
 _RETRYABLE_STATUS = (429, 500, 502, 503, 504)
 
 
@@ -61,7 +66,8 @@ def _pyfetch():
         return None
 
 
-async def fetch_bytes(url: str, headers: dict | None = None) -> bytes:
+async def fetch_bytes(url: str, headers: dict | None = None,
+                      timeout: float = FETCH_ATTEMPT_TIMEOUT_S) -> bytes:
     """One GET with retries on transient failures (Batch 35).
 
     EDGAR rate-limits the Workers' shared egress IPs (HTTP 429):
@@ -77,17 +83,21 @@ async def fetch_bytes(url: str, headers: dict | None = None) -> bytes:
     so a hung response could eat a whole step budget."""
     pyfetch = _pyfetch()
     last_exc: Exception | None = None
+
+    async def _attempt() -> bytes:
+        # Whole attempt under one wait_for (A19): headers AND
+        # body read, both transports — previously resp.bytes()
+        # and the sync thread were unbounded.
+        if pyfetch is not None:
+            resp = await pyfetch(url, headers=headers or {})
+            if resp.status != 200:
+                raise WorkerHTTPError(resp.status, url)
+            return bytes(await resp.bytes())
+        return await asyncio.to_thread(_sync_fetch_once, url, headers)
+
     for attempt in range(FETCH_RETRY_ATTEMPTS):
         try:
-            if pyfetch is not None:
-                resp = await asyncio.wait_for(
-                    pyfetch(url, headers=headers or {}),
-                    timeout=FETCH_ATTEMPT_TIMEOUT_S)
-                if resp.status != 200:
-                    raise WorkerHTTPError(resp.status, url)
-                data = await resp.bytes()
-                return bytes(data)
-            return await asyncio.to_thread(_sync_fetch_once, url, headers)
+            return await asyncio.wait_for(_attempt(), timeout=timeout)
         except Exception as e:  # noqa: BLE001 - retried below, re-raised at the end
             last_exc = e
             if not _retryable(e) or attempt == FETCH_RETRY_ATTEMPTS - 1:
@@ -133,7 +143,8 @@ async def fetch_text(url: str, headers: dict | None = None) -> str:
     return (await fetch_bytes(url, headers=headers)).decode("utf-8", errors="ignore")
 
 
-async def post_json(url: str, payload: dict, headers: dict | None = None):
+async def post_json(url: str, payload: dict, headers: dict | None = None,
+                    timeout: float = POST_TIMEOUT_S):
     """POST a JSON body, return the decoded JSON response. Same
     two transports as fetch_bytes: pyfetch in a Worker, urllib
     on a thread elsewhere. Non-200 raises WorkerHTTPError, so
@@ -144,18 +155,20 @@ async def post_json(url: str, payload: dict, headers: dict | None = None):
         hdrs.update(headers)
     pyfetch = _pyfetch()
     if pyfetch is not None:
-        resp = await pyfetch(url, method="POST", headers=hdrs, body=body)
-        if resp.status != 200:
-            raise WorkerHTTPError(resp.status, url)
-        return await resp.json()
+        async def _post():
+            resp = await pyfetch(url, method="POST", headers=hdrs, body=body)
+            if resp.status != 200:
+                raise WorkerHTTPError(resp.status, url)
+            return await resp.json()
+        return await asyncio.wait_for(_post(), timeout=timeout)
     def _sync():
         req = urllib.request.Request(url, data=body, headers=hdrs, method="POST")
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
                 raw = r.read()
                 if r.headers.get("Content-Encoding") == "gzip":
                     raw = gzip.decompress(raw)
                 return json.loads(raw)
         except urllib.error.HTTPError as e:
             raise WorkerHTTPError(e.code, url) from None
-    return await asyncio.to_thread(_sync)
+    return await asyncio.wait_for(asyncio.to_thread(_sync), timeout=timeout)

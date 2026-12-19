@@ -275,9 +275,9 @@ def _prompt(pack, analysis) -> tuple[str, str]:
     if isinstance(tr, dict) and tr.get("status") == "available":
         transcript_block = (
             f"Source: {tr.get('source', 'Motley Fool transcript')} — {tr.get('url', '')}\n"
-            f"Takeaways:\n" + "\n".join(f"- {t}" for t in (tr.get("takeaways") or [])[:12]) +
+            f"Takeaways:\n" + "\n".join(f"- {t}" for t in (tr.get("takeaways") or [])[:6]) +
             f"\nSummary: {tr.get('summary', '')}\n"
-            f"Prepared-remarks excerpt: {(tr.get('excerpt') or '')[:4000]}")
+            f"Prepared-remarks excerpt: {(tr.get('excerpt') or '')[:2500]}")
     system = (
         "You write the story section of an earnings briefing. You MUST use only the numbers "
         "in the verified claims below and in the transcript block. Do not invent, round into, "
@@ -307,7 +307,8 @@ def _prompt(pack, analysis) -> tuple[str, str]:
     return system, user
 
 
-def _call_openrouter(model: str, system: str, user: str, api_key: str) -> dict:
+def _call_openrouter(model: str, system: str, user: str, api_key: str,
+                     max_tokens: int = 400) -> dict:
     # urllib, not httpx: httpx fails in the assistant VM on its egress
     # proxy ("Invalid port") while urllib — already used by mesh/edgar.py
     # for live EDGAR/Nasdaq calls — works. urllib is stdlib, so this
@@ -317,7 +318,7 @@ def _call_openrouter(model: str, system: str, user: str, api_key: str) -> dict:
         "model": model,
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         "temperature": 0.2,
-        "max_tokens": 1800,
+        "max_tokens": max_tokens,
     }).encode("utf-8")
     req = urllib.request.Request(API_URL, data=payload, headers={
         "Authorization": f"Bearer {api_key}",

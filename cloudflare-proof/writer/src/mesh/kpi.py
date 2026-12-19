@@ -36,6 +36,7 @@ import html as _html
 import json
 import re
 import urllib.error
+import time
 import urllib.request
 from datetime import date as _date
 
@@ -43,7 +44,9 @@ from .edgar import EDGAR_HEADERS, exhibit_991_candidates
 from .edgar import UA as EDGAR_UA
 from .gateway_binding import GATEWAY_TIMEOUT_S, call_gateway_binding
 from .llm import MODELS, _call_openrouter
-from .worker_ai import WORKERS_AI_MODEL, WORKERS_AI_TIMEOUT_S, call_workers_ai
+from .worker_ai import (DIAGRAM_MAX_TOKENS, KPI_MAX_TOKENS, MODEL_LEG_TIMEOUT_S,
+                        WORKERS_AI_MODEL, WORKERS_AI_TIMEOUT_S,
+                        WRITER_STEP_BUDGETS_S, call_workers_ai)
 from .worker_http import fetch_json as _afetch_json
 from .worker_http import fetch_text as _afetch_text
 
@@ -208,7 +211,7 @@ def kpi_prompt(release_text: str) -> tuple:
     return system, user
 
 
-DIAGRAM_TEXT_CAP = 6000
+DIAGRAM_TEXT_CAP = 2500  # A11 (was 6000)
 
 
 def diagram_prompt(kpis: list, release_text: str) -> tuple:
@@ -239,33 +242,43 @@ def diagram_prompt(kpis: list, release_text: str) -> tuple:
     return system, user
 
 
-def _extract_json_obj(text: str):
+def _extract_json_obj_ex(text: str):
+    """(obj, ok, repaired): repaired=True when the trailing-
+    comma repair was needed — a repaired empty reply must not
+    settle the KPI chain (A8)."""
     """The JSON object in one model reply, or (None, False).
     Shared by the KPI and diagram parsers: fence-stripped, first
     { to last }, one retry with trailing commas stripped (Batch
     36 — the one unambiguous repair). Anything else garbled
     (unclosed strings, truncated output) fails cleanly."""
     if not text:
-        return None, False
+        return None, False, False
     cleaned = re.sub(r"```(?:json)?", "", text).strip()
     start = cleaned.find("{")
     end = cleaned.rfind("}")
     if start < 0 or end <= start:
-        return None, False
+        return None, False, False
     try:
         obj = json.loads(cleaned[start:end + 1])
+        repaired_flag = False
     except (ValueError, TypeError):
         repaired = re.sub(r",\s*([}\]])", r"\1", cleaned[start:end + 1])
         if repaired != cleaned[start:end + 1]:
             try:
                 obj = json.loads(repaired)
+                repaired_flag = True
             except (ValueError, TypeError):
-                return None, False
+                return None, False, False
         else:
-            return None, False
+            return None, False, False
     if not isinstance(obj, dict):
-        return None, False
-    return obj, True
+        return None, False, False
+    return obj, True, repaired_flag
+
+
+def _extract_json_obj(text: str):
+    obj, ok, _repaired = _extract_json_obj_ex(text)
+    return obj, ok
 
 
 def parse_kpi_response(text: str) -> tuple:
@@ -486,14 +499,22 @@ def _settle_kpis_reply(text: str, release_text: str, allow_empty: bool = True,
     when the reply is garbled or everything in it fails validation
     (try the next model). The diagram is a separate phase now, so
     this function never looks at it."""
-    items, _draw_raw, ok = parse_kpi_response(text)
+    obj, ok, repaired = _extract_json_obj_ex(text)
     if not ok:
         return False, None
+    items = obj.get("kpis", obj.get("metrics", []))
+    if not isinstance(items, list):
+        return False, None  # malformed, not a clean empty
     valid = validate_kpis(items, release_text, quarter_end_iso)
     if valid:
         return True, valid
     if items == []:
-        return (True, []) if allow_empty else (False, None)
+        # A8: accept the FIRST clean empty (saves a whole leg);
+        # a repaired or truncated-looking reply (does not end
+        # in the closing brace) is not clean — try next leg.
+        cleaned = re.sub(r"```(?:json)?", "", text or "").strip()
+        clean = not repaired and cleaned.endswith("}")
+        return (True, []) if (allow_empty and clean) else (False, None)
     return False, None
 
 
@@ -511,6 +532,7 @@ async def extract_kpis_async(release_text: str, llm_call=None, ai=None, api_key:
     debug (optional dict, filled in place, Batches 38-39):
     {replies, settled_on, last_parse_ok, last_reply_head, errors,
     diagram} — replies counts phase-1 returns only."""
+    started = time.monotonic()
     system, user = kpi_prompt(release_text)
     # Batch 36: allow_empty turns on only from the SECOND model
     # that returns successfully — a single empty verdict never
@@ -539,28 +561,44 @@ async def extract_kpis_async(release_text: str, llm_call=None, ai=None, api_key:
 
     # Ordered legs: (name, async call, timeout). Phase 2 resumes
     # from the phase-1 winner, so the legs list is built once.
+    # A3/A6: legs are (name, fn(s,u,max_tokens), timeout),
+    # capped at 4 total: Workers AI + 2 gateway + 1 direct
+    # (direct-only runs keep the full 3-model chain).
     legs = []
     if ai is not None:
-        legs.append(("workers_ai", lambda s, u: call_workers_ai(ai, WORKERS_AI_MODEL, s, u),
+        legs.append(("workers_ai",
+                     lambda s, u, mt: call_workers_ai(ai, WORKERS_AI_MODEL, s, u, max_tokens=mt),
                      WORKERS_AI_TIMEOUT_S))
-        for m in MODELS:
-            legs.append((f"gateway:{m}", lambda s, u, m=m: call_gateway_binding(ai, m, s, u),
+        for m in MODELS[:2]:
+            legs.append((f"gateway:{m}",
+                         lambda s, u, mt, m=m: call_gateway_binding(ai, m, s, u, max_tokens=mt),
                          GATEWAY_TIMEOUT_S))
     openrouter_caller = None
     if llm_call is not None or api_key:
-        openrouter_caller = llm_call or (lambda model, s, u: _call_openrouter_async(model, s, u, api_key))
-        for m in MODELS:
-            legs.append((f"openrouter:{m}", lambda s, u, m=m: openrouter_caller(m, s, u), 60))
+        openrouter_caller = llm_call or (
+            lambda model, s, u, mt=KPI_MAX_TOKENS:
+            _call_openrouter_async(model, s, u, api_key, max_tokens=mt))
+        direct = MODELS[:1] if ai is not None else MODELS
+        for m in direct:
+            if llm_call is not None:
+                legs.append((f"openrouter:{m}",
+                             lambda s, u, mt, m=m: openrouter_caller(m, s, u),
+                             MODEL_LEG_TIMEOUT_S))
+            else:
+                legs.append((f"openrouter:{m}",
+                             lambda s, u, mt, m=m: openrouter_caller(m, s, u, mt),
+                             MODEL_LEG_TIMEOUT_S))
+    legs = legs[:4]
 
     # Phase 1: KPIs alone.
     items = None
     winner = None
     for idx, (leg, fn, timeout) in enumerate(legs):
         try:
-            result = await asyncio.wait_for(fn(system, user), timeout=timeout)
+            result = await asyncio.wait_for(fn(system, user, KPI_MAX_TOKENS), timeout=timeout)
             replies += 1
             _note((result or {}).get("text", ""))
-            settled, valid = _settle_kpis_reply(last_text, release_text, allow_empty=replies > 1, quarter_end_iso=quarter_end_iso)
+            settled, valid = _settle_kpis_reply(last_text, release_text, allow_empty=True, quarter_end_iso=quarter_end_iso)
             if settled:
                 items = valid
                 winner = idx
@@ -582,30 +620,36 @@ async def extract_kpis_async(release_text: str, llm_call=None, ai=None, api_key:
     # failed diagram never loses the KPIs; it runs even on an
     # empty KPI settle (a release can have a clear business model
     # and no operating KPIs).
-    dsystem, duser = diagram_prompt(items, release_text)
+    # A7: diagram only when KPI items settled AND <50% of the
+    # 40s step budget elapsed; single winner leg, 20s cap
+    # (also bounded by remaining step budget).
     diagram = None
-    for leg, fn, timeout in legs[winner:]:
+    elapsed = time.monotonic() - started
+    if items and elapsed < 0.5 * WRITER_STEP_BUDGETS_S["kpi"]:
+        dsystem, duser = diagram_prompt(items, release_text)
+        leg, fn, _timeout = legs[winner]
+        cap = min(20, max(1.0, WRITER_STEP_BUDGETS_S["kpi"] - elapsed))
         try:
-            result = await asyncio.wait_for(fn(dsystem, duser), timeout=timeout)
+            result = await asyncio.wait_for(fn(dsystem, duser, DIAGRAM_MAX_TOKENS), timeout=cap)
             draw_raw, ok = parse_diagram_response((result or {}).get("text", ""))
             if ok:
                 diagram = validate_diagram(draw_raw)
-                if diagram is not None:
-                    break
         except Exception as exc:
             _fail(f"diagram:{leg}", exc)
-            continue
+    elif debug is not None:
+        debug["diagram_skipped"] = "no_items" if not items else "budget" 
     if debug is not None:
         debug["diagram"] = "ok" if diagram is not None else "none"
     return items, diagram
 
 
-async def _call_openrouter_async(model: str, system: str, user: str, api_key: str) -> dict:
+async def _call_openrouter_async(model: str, system: str, user: str, api_key: str,
+                                 max_tokens: int = KPI_MAX_TOKENS) -> dict:
     """Async twin of llm._call_openrouter (worker_http POST)."""
     from .worker_http import post_json
     payload = {"model": model,
                "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-               "temperature": 0.2, "max_tokens": 1800}
+               "temperature": 0.2, "max_tokens": max_tokens}
     headers = {"Authorization": f"Bearer {api_key}",
                "HTTP-Referer": "https://example.com/agent-mesh-earnings",
                "X-Title": "Agent Mesh Earnings"}
@@ -628,8 +672,10 @@ def extract_kpis_sync(release_text: str, llm_call=None, api_key: str = "",
             debug["settled_on"] = "no_key"
             debug["replies"] = 0
         return [], None
+    started = time.monotonic()
     system, user = kpi_prompt(release_text)
-    caller = llm_call or (lambda model, s, u: _call_openrouter(model, s, u, api_key))
+    caller = llm_call or (lambda model, s, u, mt=KPI_MAX_TOKENS:
+                          _call_openrouter(model, s, u, api_key, max_tokens=mt))
     # Batch 36: same rule as the async twin — a single empty
     # verdict never ends the chain; only the second successful
     # reply may settle on empty.
@@ -654,12 +700,12 @@ def extract_kpis_sync(release_text: str, llm_call=None, api_key: str = "",
     # Phase 1: KPIs alone.
     items = None
     winner = None
-    for idx, model in enumerate(MODELS):
+    for idx, model in enumerate(MODELS[:4]):
         try:
-            result = caller(model, system, user)
+            result = caller(model, system, user) if llm_call is not None else caller(model, system, user, KPI_MAX_TOKENS)
             replies += 1
             _note((result or {}).get("text", ""))
-            settled, valid = _settle_kpis_reply(last_text, release_text, allow_empty=replies > 1, quarter_end_iso=quarter_end_iso)
+            settled, valid = _settle_kpis_reply(last_text, release_text, allow_empty=True, quarter_end_iso=quarter_end_iso)
             if settled:
                 items = valid
                 winner = idx
@@ -676,19 +722,20 @@ def extract_kpis_sync(release_text: str, llm_call=None, api_key: str = "",
         debug["settled_on"] = "items" if items else "empty"
 
     # Phase 2: diagram from the extracted KPIs, best-effort.
-    dsystem, duser = diagram_prompt(items, release_text)
     diagram = None
-    for model in MODELS[winner:]:
+    elapsed = time.monotonic() - started
+    if items and elapsed < 0.5 * WRITER_STEP_BUDGETS_S["kpi"]:
+        dsystem, duser = diagram_prompt(items, release_text)
+        model = MODELS[winner]
         try:
-            result = caller(model, dsystem, duser)
+            result = caller(model, dsystem, duser) if llm_call is not None else caller(model, dsystem, duser, DIAGRAM_MAX_TOKENS)
             draw_raw, ok = parse_diagram_response((result or {}).get("text", ""))
             if ok:
                 diagram = validate_diagram(draw_raw)
-                if diagram is not None:
-                    break
         except Exception as exc:
             _fail(f"diagram:openrouter:{model}", exc)
-            continue
+    elif debug is not None:
+        debug["diagram_skipped"] = "no_items" if not items else "budget" 
     if debug is not None:
         debug["diagram"] = "ok" if diagram is not None else "none"
     return items, diagram

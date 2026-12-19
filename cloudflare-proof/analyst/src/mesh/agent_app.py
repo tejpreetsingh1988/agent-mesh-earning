@@ -66,7 +66,12 @@ def create_app(agent_name: str, handler=None, async_handler=None, cors=False) ->
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "agent": agent_name, "build": "20261218o", "version": "0.1.0-day3" if handler else "0.1.0-day1"}
+        # writer_timeouts_s mirrors mesh/worker_ai.py constants
+        # (not vendored to every proof, so literals here).
+        return {"status": "ok", "agent": agent_name, "build": "20261218p",
+                "version": "0.1.0-day3" if (handler or async_handler) else "0.1.0-day1",
+                "writer_timeouts_s": {"story": 45, "kpi": 40, "fineprint": 30,
+                                      "global": 120, "model_leg": 25}}
 
     @app.get("/.well-known/agent.json")
     def agent_card():
