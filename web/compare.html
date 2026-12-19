@@ -13,21 +13,27 @@
 <meta property="og:site_name" content="Earnings Ledger">
 <meta property="og:locale" content="en_CA">
 <meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
-<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:title" content="Compare — Earnings Ledger">
 <meta name="twitter:description" content="Compare two or three verified earnings briefings side by side, every figure traced to its SEC filing.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/compare">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261219b">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<script src="theme-init.js?v=20261219c"></script>
+<link rel="stylesheet" href="styles.css?v=20261219c">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219c">
 <link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Compare","item":"https://earningsbrief.pages.dev/compare"}]}</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -58,29 +64,7 @@
 <footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
 <p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
 </div>
-<script>
-(function(){var b=document.getElementById("theme-toggle");function sync(){var d=document.documentElement.dataset.theme==="dark";b.setAttribute("aria-pressed",String(d));b.setAttribute("aria-label",d?"Light mode":"Dark mode");}sync();b.addEventListener("click",function(){var n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("ame_theme_v2",n);}catch(e){}var m=document.getElementById("theme-color");if(m)m.content=n==="dark"?"#0a0a0c":"#f7f7f5";sync();});var c=document.getElementById("copy-link-btn");c.addEventListener("click",function(){var s=document.getElementById("copy-link-status");function done(ok){s.textContent=ok?"Link copied.":"Copy failed — copy the address bar URL.";}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(function(){done(true);},function(){done(false);});else done(false);});})();
-</script>
-<script>
-(function(){
-var params=new URLSearchParams(location.search),qa=(params.get("a")||"").toUpperCase(),qb=(params.get("b")||"").toUpperCase(),qc=(params.get("c")||"").toUpperCase();
-if(qa&&qb){location.replace("./?ticker="+encodeURIComponent(qa)+"&compare="+encodeURIComponent(qb)+(qc?"&compare2="+encodeURIComponent(qc):""));return;}
-var dir=[];
-fetch("companies/companies.json").then(function(r){return r.json();}).then(function(d){dir=d||[];
- document.getElementById("cmp-list").innerHTML=dir.map(function(c){return '<option value="'+c.ticker+'">'+c.name.replace(/</g,"&lt;")+"</option>";}).join("");
- if(qa)document.getElementById("cmp-a").value=qa;}).catch(function(){});
-try{var recent=JSON.parse(localStorage.getItem("el:recent-compares")||"[]");
- if(Array.isArray(recent)&&recent.length)document.getElementById("cmp-recent").innerHTML="<h2>Your recent compares</h2><p>"+recent.slice(0,6).map(function(x){return '<a class="chip" href="compare?a='+encodeURIComponent(x.a)+"&amp;b="+encodeURIComponent(x.b)+'">'+x.a+" vs "+x.b+"</a>";}).join(" ")+"</p>";}catch(e){}
-function resolve(v){v=String(v||"").trim().toUpperCase();if(!v)return null;
- var hit=dir.find(function(c){return String(c.ticker).toUpperCase()===v;})||dir.find(function(c){return String(c.name).toUpperCase()===v;});
- return hit?String(hit.ticker).toUpperCase():null;}
-document.getElementById("cmp-form").addEventListener("submit",function(e){e.preventDefault();
- var a=resolve(document.getElementById("cmp-a").value),b=resolve(document.getElementById("cmp-b").value),c=resolve(document.getElementById("cmp-c").value);
- var s=document.getElementById("cmp-status");
- if(!a||!b){s.textContent="Pick companies from the 169-company directory list — free-typed names that do not match exactly are not guessed.";return;}
- if(a===b){s.textContent="Pick two different companies.";return;}
- location.href="./?ticker="+encodeURIComponent(a)+"&compare="+encodeURIComponent(b)+(c&&c!==a&&c!==b?"&compare2="+encodeURIComponent(c):"");});
-})();
-</script>
+<script defer src="page-common.js?v=20261219c"></script>
+<script defer src="compare-page.js?v=20261219c"></script>
 </body>
 </html>

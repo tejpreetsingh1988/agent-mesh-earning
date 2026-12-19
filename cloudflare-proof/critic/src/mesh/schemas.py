@@ -9,7 +9,7 @@ from pydantic import BaseModel, Field
 # Single build stamp for every Python Worker (P2-15): agent_app
 # /health and the orchestrator deep-health read this, never a
 # literal. Bump here only.
-BUILD = "20261219a"
+BUILD = "20261219c"
 SCHEMA_VERSION = 1
 
 class SourceRef(BaseModel):

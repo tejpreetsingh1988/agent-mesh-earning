@@ -1,0 +1,4 @@
+// Externalized verbatim from methodology.html inline script (CSP: script-src
+// without 'unsafe-inline'). Loaded with defer; original ran at
+// end of body after the elements it wires.
+(function(){var rows=[["BLS CPI/unemployment + Treasury","el3:macro:v2"],["Frankfurter FX (ECB)","el3:fx:v2"]];var ul=document.getElementById("source-health-list");function age(ms){var m=Math.round(ms/60000);return m<60?m+" min ago":Math.round(m/60)+" h ago";}ul.innerHTML=rows.map(function(r){try{var e=JSON.parse(localStorage.getItem(r[1])||"null");if(e&&e.at&&e.data&&!e.data.error)return "<li><strong>"+r[0]+"</strong> — cached "+age(Date.now()-e.at)+"</li>";if(e&&e.data&&e.data.error)return "<li><strong>"+r[0]+"</strong> — last fetch failed; retry is rate-limited by design</li>";}catch(x){}return "<li><strong>"+r[0]+"</strong> — not fetched on this device yet (open a briefing)</li>";}).join("");})();

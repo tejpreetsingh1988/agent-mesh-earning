@@ -3135,3 +3135,84 @@ body[data-reader="2"] #sec-story,body[data-reader="2"] #sec-fineprint{font-size:
 }
 .el3-ledger{margin-top:.75rem}
 @media print{.top-nav,.breadcrumb,.copy-link-btn{display:none!important}}
+
+/* Identity card + external context panels (el5, identity.js) */
+.el5-dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 14px;margin:0 0 8px}
+.el5-dl dt{font-size:11px;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+.el5-dl dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere}
+.el5-kw{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}
+.el5-panel .flag-list{margin:0;padding-left:18px}
+@media print{#sec-identity .novel-card{break-inside:avoid}}
+
+/* ===== Completion evaluator round (staging-complete-eval, append-only) =====
+   A11y/mobile/print/forced-colors fixes; no ID or layout contracts changed. */
+
+/* Light-theme contrast: bright dark-theme accents fail on white
+   (#fbbf24 = 1.67:1, #2dd4bf = 1.86:1). Use theme tokens in light,
+   keep the bright values only on dark. */
+.heat-traced{color:var(--teal,#0f766e)}
+.heat-fact{color:var(--warning,#b45309)}
+.el3-period-badge{color:var(--warning,#b45309);border-color:var(--warning-border,#fde68a);background:var(--warning-bg,#fffbeb)}
+[data-theme="dark"] .heat-traced{color:#2dd4bf}
+[data-theme="dark"] .heat-fact{color:#fbbf24}
+[data-theme="dark"] .el3-period-badge{color:#fbbf24;border-color:rgba(251,191,36,.55);background:transparent}
+
+/* iOS focus zoom: .search-input (class, 14px) beats the generic
+   input{font-size:16px} mobile rule on specificity, so glossary/compare
+   inputs still zoom at 360px. Coarse pointers get 16px everywhere. */
+@media (pointer:coarse){
+  .search-input,.dir-search,select,textarea,input[type="search"],input[type="text"]{font-size:16px}
+}
+
+/* Anchor targets on route pages (glossary terms, methodology sections)
+   must clear the sticky top nav when jumped to. */
+:target{scroll-margin-top:96px}
+h1,h2,h3{text-wrap:balance}
+p,li{text-wrap:pretty}
+/* Long unbroken strings (tickers, URLs, XBRL tags) must not force
+   horizontal scroll at 360px. */
+code,kbd,.el3-chip,.claim-text,td,th{overflow-wrap:anywhere}
+/* Nav scroll affordance at 360px: fade the trailing edge instead of
+   hiding the scrollbar with no hint that more links exist. */
+.top-nav-links{scroll-padding-inline:16px;
+  -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent);
+  mask-image:linear-gradient(90deg,#000 calc(100% - 28px),transparent)}
+@media (min-width:900px){.top-nav-links{-webkit-mask-image:none;mask-image:none}}
+/* Dialogs sized in vh jump under mobile browser chrome; dvh tracks it. */
+dialog.shortcuts-dialog,.shortcuts-dialog{max-height:min(80dvh,640px)}
+::selection{background:#0f766e;color:#fff}
+[data-theme="dark"] ::selection{background:#2dd4bf;color:#0a0a0c}
+
+/* prefers-contrast: strengthen muted text, borders and focus ring. */
+@media (prefers-contrast:more){
+  :root{--muted-foreground:#3f3f46;--border:#a1a1aa;--input:#71717a}
+  [data-theme="dark"]{--muted-foreground:#d4d4d8;--border:#52525b;--input:#a1a1aa}
+  a{text-decoration:underline;text-underline-offset:2px}
+  :focus-visible{outline:3px solid currentColor;outline-offset:2px}
+}
+
+/* Forced colors (Windows HC): gradients/canvas vanish, so meaning must
+   survive on borders and system colors. */
+@media (forced-colors:active){
+  .heat-traced,.heat-fact,.el3-period-badge,.wk-err{color:CanvasText;border:1px solid CanvasText}
+  .el3-meter{border:1px solid CanvasText}
+  .el3-meter>span{background:Highlight;forced-color-adjust:none}
+  .card,button,input,select,textarea,summary{border:1px solid ButtonText}
+  :focus-visible{outline:3px solid Highlight;outline-offset:2px}
+  .top-nav-link[aria-current="page"]{outline:2px solid Highlight;outline-offset:-2px}
+  canvas{forced-color-adjust:none}
+}
+
+/* Print: page margins, repeating table heads, no orphan headings,
+   link destinations on text routes, badge/meter colors kept. */
+@page{margin:18mm 15mm}
+@media print{
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+  h1,h2,h3{break-after:avoid}
+  p,li{orphans:3;widows:3}
+  .el3-period-badge,.el3-meter>span,.heat-traced,.heat-fact{
+    print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  main a[href^="https://"]::after{content:" (" attr(href) ")";font-size:11px;word-break:break-all}
+  main a[href^="/"]::after,main a[href^="#"]::after{content:none}
+}

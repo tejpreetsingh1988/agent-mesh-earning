@@ -5,7 +5,11 @@
   "scope": "/",
   "start_url": "/",
   "display": "standalone",
-  "lang": "en",
+  "display_override": [
+    "standalone",
+    "minimal-ui"
+  ],
+  "lang": "en-CA",
   "dir": "ltr",
   "description": "Verified earnings briefings: four agents find the SEC filing, compute the numbers, re-check every figure, and only then write the story.",
   "background_color": "#0a0a0c",
@@ -18,30 +22,90 @@
       "purpose": "any"
     },
     {
-      "src": "favicon.svg",
-      "sizes": "any",
+      "src": "og.svg",
+      "sizes": "1200x630",
       "type": "image/svg+xml",
-      "purpose": "maskable"
+      "purpose": "any"
     }
   ],
   "shortcuts": [
     {
+      "name": "Reporting calendar",
+      "short_name": "Calendar",
+      "url": "/calendar",
+      "description": "Who reports next, with .ics export",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
       "name": "Company directory",
       "short_name": "Directory",
       "url": "/companies/",
-      "description": "Browse all 169 covered companies"
+      "description": "Browse all 169 covered companies",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
     },
     {
-      "name": "Reporting calendar",
-      "short_name": "Calendar",
-      "url": "/#calendar-grid-card",
-      "description": "Who reports next"
+      "name": "Watchlist",
+      "short_name": "Watchlist",
+      "url": "/watchlist",
+      "description": "Your starred companies on this device",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Compare briefings",
+      "short_name": "Compare",
+      "url": "/compare",
+      "description": "Compare two or three verified briefings",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    },
+    {
+      "name": "Glossary",
+      "short_name": "Glossary",
+      "url": "/glossary",
+      "description": "Plain-language definitions for briefing terms",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
     },
     {
       "name": "Sample briefing",
       "short_name": "Sample",
       "url": "/?sample=AAPL",
-      "description": "Illustrative sample briefing (placeholder figures)"
+      "description": "Illustrative sample briefing (placeholder figures)",
+      "icons": [
+        {
+          "src": "favicon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
     }
   ],
   "categories": [

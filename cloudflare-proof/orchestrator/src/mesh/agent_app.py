@@ -161,7 +161,7 @@ class _CorsMiddleware:
 
 
 def create_app(agent_name: str, handler=None, async_handler=None, cors=False,
-               deep_health_fn=None) -> FastAPI:
+               deep_health_fn=None, rate_limit_fn=None) -> FastAPI:
     """handler: sync callable (Docker agents, Analyst Worker).
     async_handler: awaitable callable (Scout Worker v2 — its tool
     calls are async fetch, which a sync endpoint cannot await in
@@ -169,7 +169,12 @@ def create_app(agent_name: str, handler=None, async_handler=None, cors=False,
     given, /tasks/send is an async endpoint; otherwise it stays
     exactly the sync endpoint it has always been.
     cors=True wraps the app in _CorsMiddleware (Orchestrator
-    Worker only — the Pages frontend calls it cross-origin)."""
+    Worker only — the Pages frontend calls it cross-origin).
+    rate_limit_fn (20261219c, Orchestrator only): optional
+    callable(request, payload) -> retry_after_s | None, sync or
+    async. A positive value refuses the POST with 429 +
+    Retry-After before the handler runs; None lets it through.
+    Fail-open: an exception in the hook never blocks a run."""
     app = FastAPI(title=f"earnings-{agent_name}")
     app.add_middleware(_BodyCapMiddleware)
     if cors:
@@ -237,6 +242,26 @@ def create_app(agent_name: str, handler=None, async_handler=None, cors=False,
                     not validate_ticker_quarter(ticker, quarter,
                                                 allow_empty_ticker=ticker is None):
                 return _bad_request(task_id)
+            if rate_limit_fn is not None:
+                try:
+                    retry_after = rate_limit_fn(request, payload)
+                    if inspect.isawaitable(retry_after):
+                        retry_after = await retry_after
+                except Exception:  # fail open, never block a run
+                    retry_after = None
+                if retry_after:
+                    retry_after = max(1, int(retry_after))
+                    msg = ("Too many briefing runs from your network "
+                           "just now — wait a few minutes and try again. "
+                           "Cached briefings still load instantly.")
+                    return JSONResponse(
+                        status_code=429,
+                        content={"task_id": task_id, "state": "failed",
+                                 "code": "rate_limited", "stage": "request",
+                                 "retryable": True,
+                                 "retry_after_s": retry_after,
+                                 "error": msg, "message": msg},
+                        headers={"Retry-After": str(retry_after)})
             try:
                 result = await async_handler(payload)
             except Exception as e:

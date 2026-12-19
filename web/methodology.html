@@ -13,21 +13,27 @@
 <meta property="og:site_name" content="Earnings Ledger">
 <meta property="og:locale" content="en_CA">
 <meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
-<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
 <meta name="twitter:card" content="summary">
 <meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:title" content="Methodology — Earnings Ledger">
 <meta name="twitter:description" content="How Earnings Ledger verifies earnings figures: sources section by section, what the Critic checks, limits, and data & third parties.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/methodology">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261219b">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219c"></script>
+<link rel="stylesheet" href="styles.css?v=20261219c">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219c">
 <link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Methodology","item":"https://earningsbrief.pages.dev/methodology"}]}</script>
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to content</a>
@@ -82,9 +88,7 @@
 <footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
 <p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
 </div>
-<script>
-(function(){var b=document.getElementById("theme-toggle");function sync(){var d=document.documentElement.dataset.theme==="dark";b.setAttribute("aria-pressed",String(d));b.setAttribute("aria-label",d?"Light mode":"Dark mode");}sync();b.addEventListener("click",function(){var n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("ame_theme_v2",n);}catch(e){}var m=document.getElementById("theme-color");if(m)m.content=n==="dark"?"#0a0a0c":"#f7f7f5";sync();});var c=document.getElementById("copy-link-btn");c.addEventListener("click",function(){var s=document.getElementById("copy-link-status");function done(ok){s.textContent=ok?"Link copied.":"Copy failed — copy the address bar URL.";}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(function(){done(true);},function(){done(false);});else done(false);});})();
-</script>
-<script>(function(){var rows=[["BLS CPI/unemployment + Treasury","el3:macro:v2"],["Frankfurter FX (ECB)","el3:fx:v2"]];var ul=document.getElementById("source-health-list");function age(ms){var m=Math.round(ms/60000);return m<60?m+" min ago":Math.round(m/60)+" h ago";}ul.innerHTML=rows.map(function(r){try{var e=JSON.parse(localStorage.getItem(r[1])||"null");if(e&&e.at&&e.data&&!e.data.error)return "<li><strong>"+r[0]+"</strong> — cached "+age(Date.now()-e.at)+"</li>";if(e&&e.data&&e.data.error)return "<li><strong>"+r[0]+"</strong> — last fetch failed; retry is rate-limited by design</li>";}catch(x){}return "<li><strong>"+r[0]+"</strong> — not fetched on this device yet (open a briefing)</li>";}).join("");})();</script>
+<script defer src="page-common.js?v=20261219c"></script>
+<script defer src="methodology-page.js?v=20261219c"></script>
 </body>
 </html>

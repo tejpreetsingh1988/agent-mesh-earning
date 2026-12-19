@@ -14,6 +14,10 @@ import re
 import urllib.request
 from functools import lru_cache
 
+# TODO(Tej, P1 ops): the fallback contact below is a PLACEHOLDER.
+# SEC fair-access requires a real contact in the User-Agent; set
+# EDGAR_USER_AGENT (Worker secret / .env) to a real monitored
+# address. Do not invent one in code. Flagged 2026-12-19.
 UA = os.environ.get("EDGAR_USER_AGENT", "agent-mesh-earnings/0.1 (contact@example.com)")
 
 EDGAR_HEADERS = {"User-Agent": UA}

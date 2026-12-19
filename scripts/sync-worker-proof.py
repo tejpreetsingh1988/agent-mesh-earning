@@ -177,7 +177,7 @@ def _orchestrator() -> None:
            # history.py -> async_tools.py, whose closure is
            # stdlib-only (same set the critic proof vendors):
            "async_tools.py", "edgar_facts.py", "consensus.py", "transcript.py",
-           "market.py"],
+           "market.py", "run_cache.py"],
           base + ENTRYPOINT)
 
 

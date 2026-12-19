@@ -12,22 +12,28 @@
 <meta property="og:site_name" content="Earnings Ledger">
 <meta name="twitter:card" content="summary">
 <meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
-<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
 <meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:title" content="Earnings Ledger — Verified Earnings Briefings">
 <meta name="twitter:description" content="Pick a company. Four agents find the filing, compute the numbers, re-check every one, and only then write the story.">
 <meta property="og:locale" content="en_CA">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing.","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://earningsbrief.pages.dev/?ticker={ticker}"},"query-input":"required name=ticker"}}</script>
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261219b">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<script src="theme-init.js?v=20261219c"></script>
+<link rel="stylesheet" href="styles.css?v=20261219c">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219c">
   <link rel="manifest" href="manifest.webmanifest">
-<script>/* Legacy anchors -> real routes (IA split): hash never reaches the server, so shim here. Briefing params keep in-page behaviour. */try{var _h=location.hash,_p=new URLSearchParams(location.search);if(!_p.get("ticker")&&!_p.get("sample")&&!_p.get("compare")){var _r={"#calendar-grid-card":"calendar","#glossary-list":"glossary","#methodology":"methodology","#data-third-parties":"methodology#data-third-parties"}[_h];if(_r)location.replace(_r);}}catch(e){}</script>
+<script src="index-init.js?v=20261219c"></script>
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
@@ -347,6 +353,7 @@
              null-state history entry and Back would exit focus mode. -->
         <nav id="briefing-jump" class="briefing-jump" aria-label="Briefing sections" hidden>
           <button type="button" class="chip" data-jump-target="sec-novel">Trust receipt</button>
+          <button type="button" class="chip" data-jump-target="sec-identity" hidden>Identity</button>
           <button type="button" class="chip" data-jump-target="sec-story">Story</button>
           <button type="button" class="chip" data-jump-target="sec-claims">Verified claims</button>
           <button type="button" class="chip" data-jump-target="compare-box">Compare</button>
@@ -357,6 +364,7 @@
           <button type="button" class="chip" data-jump-target="sec-sources">Sources</button>
         </nav>
         <section class="card novel-card-wrap" id="sec-novel" tabindex="-1" hidden></section>
+        <section class="card el5-wrap" id="sec-identity" tabindex="-1" hidden></section>
         <section class="card el3-wrap" id="sec-el3" tabindex="-1" hidden></section>
         <section class="card" id="sec-takeaways" hidden>
           <h3>Takeaways</h3>
@@ -708,6 +716,9 @@
   </ul>
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
-<script defer src="app.js?v=20261219b"></script>
+<script defer src="calendar-lib.js?v=20261219c"></script>
+<script defer src="library.js?v=20261219c"></script>
+<script defer src="app.js?v=20261219c"></script>
+<script defer src="identity.js?v=20261219c"></script>
 </body>
 </html>

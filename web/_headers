@@ -1,6 +1,25 @@
+# CSP: script-src has NO 'unsafe-inline' — every executable inline script
+# was externalized (theme-init/page-common/company/directory/*-page.js);
+# only application/ld+json data blocks remain inline (not executed).
+# Chart.js retry loader is allowlisted to its exact jsDelivr path and
+# SRI-pinned in app.js. style-src keeps 'unsafe-inline': 2,568 style=
+# attributes (company pages), 170 shared <style> blocks, and JS style
+# writes (app.js .style x18 + template style= x16) cannot be hashed;
+# hashes do not cover style attributes. connect-src additions are the
+# identity.js external-context hosts only (GLEIF/Wikipedia/pageviews/
+# GitHub/openFDA/SEC submissions), each hide-on-failure in code.
 /*
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://assets.parqet.com; connect-src 'self' https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev https://mesh-search-log-proof.tejpreetsingh1988.workers.dev https://ns-cc6b2129-061a-495e-bfa6-d2a47919f37a.search.ai.cloudflare.com https://api.bls.gov https://api.fiscaldata.treasury.gov https://api.frankfurter.dev https://www.federalregister.gov https://www.veridionmarkets.com https://cdn.finra.org https://cdn.jsdelivr.net; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/chart.js@4.5.1/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://assets.parqet.com; connect-src 'self' https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev https://mesh-search-log-proof.tejpreetsingh1988.workers.dev https://ns-cc6b2129-061a-495e-bfa6-d2a47919f37a.search.ai.cloudflare.com https://api.bls.gov https://api.fiscaldata.treasury.gov https://api.frankfurter.dev https://www.federalregister.gov https://www.veridionmarkets.com https://cdn.finra.org https://cdn.jsdelivr.net https://api.gleif.org https://en.wikipedia.org https://wikimedia.org https://api.github.com https://api.fda.gov https://data.sec.gov; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
   Cross-Origin-Opener-Policy: same-origin
+
+/*.js
+  Cache-Control: public, max-age=31536000, immutable
+
+/*.css
+  Cache-Control: public, max-age=31536000, immutable
+
+/companies/enrichment.json
+  Cache-Control: public, max-age=86400

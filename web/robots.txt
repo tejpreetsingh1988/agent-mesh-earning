@@ -1,4 +1,8 @@
 User-agent: *
 Allow: /
 
+# /watchlist and /compare carry meta noindex; they stay crawlable on purpose
+# so crawlers can see the noindex. Do not Disallow them here.
+# Clean URLs are canonical; .html variants 308-redirect to them on Pages.
+
 Sitemap: https://earningsbrief.pages.dev/sitemap.xml

@@ -22,6 +22,11 @@
  *   run never started (no checkpoint row). run carries the
  *   stored stage outputs parsed back to JSON.
  * GET /stats counts runs and events.
+ * POST /briefing-cache {key, ticker, quarter, briefing,
+ *   stored_at} upserts a completed briefing (20261219c server
+ *   cache); GET /briefing-cache?key=X returns {briefing,
+ *   stored_at} or 404. Freshness/TTL is the Orchestrator's call
+ *   (mesh/run_cache.py); rows older than 31 days are pruned.
  *
  * Retention: every checkpoint POST also deletes runs (and
  * their events) not updated in 7 days. A resume happens minutes
@@ -51,7 +56,7 @@ interface Env {
 	DB: D1Database;
 }
 
-const BUILD = "20261219a";
+const BUILD = "20261219c";
 const MAX_RUN_ID = 64;
 const MAX_SEQ = 10000;
 const MAX_TICKER = 12;
@@ -95,6 +100,14 @@ async function ensureTables(env: Env): Promise<void> {
 			story_model_class TEXT, error_code TEXT, build TEXT,
 			created_at TEXT NOT NULL DEFAULT (datetime('now')))`
 	).run();
+	// 20261219c: durable server briefing cache, keyed
+	// ticker|canonical-quarter by the Orchestrator.
+	await env.DB.prepare(
+		`CREATE TABLE IF NOT EXISTS briefing_cache (
+			cache_key TEXT PRIMARY KEY, ticker TEXT, quarter TEXT,
+			briefing TEXT, stored_at REAL,
+			updated_at TEXT DEFAULT (datetime('now')))`
+	).run();
 	// P2-17: prune/resume lookups by age must not table-scan.
 	await env.DB.prepare(
 		`CREATE INDEX IF NOT EXISTS idx_stream_runs_updated
@@ -108,6 +121,11 @@ async function ensureTables(env: Env): Promise<void> {
 
 async function pruneOld(env: Env): Promise<void> {
 	// Telemetry retention: 90 days is plenty for run stats.
+	// Briefing cache: longest TTL is 30d (explicit quarter).
+	await env.DB.prepare(
+		`DELETE FROM briefing_cache
+			WHERE updated_at < datetime('now', '-31 days')`
+	).run();
 	await env.DB.prepare(
 		`DELETE FROM run_telemetry
 			WHERE created_at < datetime('now', '-90 days')`
@@ -312,6 +330,47 @@ export default {
 					events: events.results.map((r) => ({
 						seq: r.seq, event: parseJson(r.event),
 					})),
+				});
+			}
+			if (request.method === "POST" && url.pathname === "/briefing-cache") {
+				const body = (await request.json()) as Record<string, unknown>;
+				const key = asText(body.key, 80);
+				const ticker = asText(body.ticker, MAX_TICKER);
+				const quarter = body.quarter === "" ? "" : asText(body.quarter, MAX_QUARTER);
+				const briefing = asJsonText(body.briefing, MAX_FIELD_CHARS);
+				const storedAt = typeof body.stored_at === "number"
+					&& Number.isFinite(body.stored_at) ? body.stored_at : null;
+				if (!key || !ticker || quarter === null || !briefing || storedAt === null) {
+					return json({ error: "key, ticker, quarter, briefing, and stored_at are required" }, 400);
+				}
+				await ensureTables(env);
+				await env.DB.prepare(
+					`INSERT INTO briefing_cache
+						(cache_key, ticker, quarter, briefing, stored_at)
+						VALUES (?, ?, ?, ?, ?)
+						ON CONFLICT(cache_key) DO UPDATE SET
+						ticker = excluded.ticker, quarter = excluded.quarter,
+						briefing = excluded.briefing,
+						stored_at = excluded.stored_at,
+						updated_at = datetime('now')`
+				).bind(key, ticker, quarter, briefing, storedAt).run();
+				return json({ ok: true });
+			}
+			if (request.method === "GET" && url.pathname === "/briefing-cache") {
+				const key = url.searchParams.get("key") || "";
+				if (!key || key.length > 80) {
+					return json({ error: "key is required" }, 400);
+				}
+				await ensureTables(env);
+				const rows = await env.DB.prepare(
+					`SELECT briefing, stored_at FROM briefing_cache
+						WHERE cache_key = ? LIMIT 1`
+				).bind(key).all();
+				const row = rows.results[0];
+				if (!row) return json({ error: "not cached" }, 404);
+				return json({
+					briefing: parseJson(row.briefing),
+					stored_at: row.stored_at,
 				});
 			}
 			if (request.method === "GET" && url.pathname === "/stats") {

@@ -31,6 +31,8 @@ import re
 import os
 import time
 import uuid
+from datetime import datetime, timezone
+from urllib.parse import quote
 
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response, StreamingResponse
@@ -47,6 +49,7 @@ from mesh.news_rss import news_for_ticker
 from mesh.llm import deterministic_story
 from mesh.orchestrator_async import error_event, run_briefing_async
 from mesh.ownership import fetch_ownership_async
+from mesh.run_cache import BriefingCache, InFlight, RateLimiter, cache_key, is_fresh
 from mesh.schemas import BUILD, Analysis, EvidencePack
 from mesh.writer import write_briefing
 from mesh.worker_http import fetch_json, post_json
@@ -154,6 +157,352 @@ async def _log_transcript(briefing: dict) -> None:
     except Exception:
         pass
 
+
+
+# --- Server cache + dedupe + rate limit (20261219c) ----------
+# Completed briefings are cached by ticker+quarter (TTL mirrors
+# the frontend localStorage freshness: latest 6h, explicit
+# quarter 30d — mesh/run_cache.py), first in-isolate, then in
+# the stream-log Worker's D1 briefing_cache table so hits
+# survive isolate recycling. Concurrent identical requests join
+# one shared pipeline run instead of starting duplicates. Fresh
+# runs are rate-limited per IP (10 per rolling 10 min); cache
+# hits and deduped joins never consume budget. Every layer
+# fails open: a cache/limiter error never blocks a briefing.
+_CACHE = BriefingCache()
+_INFLIGHT = InFlight()
+_LIMITER = RateLimiter()
+
+
+def _client_ip(request) -> str:
+    """Visitor IP for rate limiting: Cloudflare's header first,
+    then X-Forwarded-For, then the ASGI peer. '' when unknown
+    (local dev) — the limiter fails open on ''."""
+    if request is None:
+        return ""
+    ip = (request.headers.get("cf-connecting-ip") or "").strip()
+    if ip:
+        return ip
+    xff = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if xff:
+        return xff
+    return request.client.host if request.client else ""
+
+
+def _label_cached(briefing: dict, stored_at: float) -> dict:
+    """Client copy of a cached briefing, labelled additive-only:
+    cached=True + cached_at (ISO UTC). Existing fields and the
+    stored copy are untouched."""
+    out = dict(briefing)
+    out["cached"] = True
+    out["cached_at"] = datetime.fromtimestamp(
+        stored_at, timezone.utc).isoformat()
+    return out
+
+
+async def _cache_lookup(ticker: str, quarter: str):
+    """Labelled cached briefing for this request, or None.
+    In-isolate first, then the stream-log D1 copy (2s cap);
+    a D1 hit warms the isolate. Fail-open throughout."""
+    try:
+        hit = _CACHE.get(ticker, quarter)
+        if hit is not None:
+            return _label_cached(hit[0], hit[1])
+    except Exception:
+        pass
+    try:
+        body = await asyncio.wait_for(
+            fetch_json(f"{STREAM_LOG_URL.rstrip('/')}/briefing-cache"
+                       f"?key={quote(cache_key(ticker, quarter), safe='')}"),
+            timeout=2)
+        if (isinstance(body, dict)
+                and isinstance(body.get("briefing"), dict)
+                and is_fresh(body.get("stored_at"), quarter)):
+            stored_at = float(body["stored_at"])
+            client = _client_briefing(body["briefing"])
+            _CACHE.put(ticker, quarter, client, now=stored_at)
+            return _label_cached(client, stored_at)
+    except Exception:
+        pass
+    return None
+
+
+async def _cache_store(ticker: str, quarter: str, client_briefing: dict):
+    """Store a completed briefing in-isolate + D1 (3s cap).
+    Best-effort: a failed store only means the next identical
+    request re-runs the pipeline."""
+    stored_at = time.time()
+    try:
+        _CACHE.put(ticker, quarter, client_briefing, now=stored_at)
+    except Exception:
+        pass
+    try:
+        await asyncio.wait_for(
+            post_json(f"{STREAM_LOG_URL.rstrip('/')}/briefing-cache", {
+                "key": cache_key(ticker, quarter), "ticker": ticker,
+                "quarter": quarter, "briefing": client_briefing,
+                "stored_at": stored_at,
+            }, headers=auth_headers()),
+            timeout=3)
+    except Exception:
+        pass
+
+
+class _SharedRun:
+    """One in-flight pipeline run that duplicate requests join.
+    Stream subscribers each get a queue; events broadcast to all
+    of them and are kept for replay, so a joiner mid-run sees
+    the steps already finished. POST joiners just await the
+    task (waiters). The run is cancelled only when its last
+    subscriber/waiter goes away — one client disconnecting no
+    longer kills a run another client is watching."""
+
+    def __init__(self, ticker: str, quarter: str):
+        self.ticker = ticker
+        self.quarter = quarter
+        self.run_id = str(uuid.uuid4())
+        self.queues = set()
+        self.events = []
+        self.waiters = 0
+        self.task = None
+        self.result = None      # client briefing dict on success
+        self.error = None       # original exception on failure
+        self.done = False
+        self.seq = 0
+        self.durations_ms = {}
+        self.started_at = time.monotonic()
+
+    async def broadcast(self, event: dict, log: bool = True):
+        if isinstance(event.get("duration_ms"), (int, float)):
+            self.durations_ms[str(event.get("event") or "stage")] = \
+                int(event["duration_ms"])
+        self.events.append(event)
+        for q in list(self.queues):
+            q.put_nowait(event)
+        if log:
+            self.seq += 1
+            await _log_stream_event(self.run_id, self.seq, event)
+
+    def maybe_cancel(self):
+        if (not self.done and not self.queues and self.waiters == 0
+                and self.task is not None and not self.task.done()):
+            self.task.cancel()
+
+
+async def _execute_shared(run: _SharedRun):
+    """The pipeline for a shared run: same stages, checkpoints,
+    event log and telemetry as a fresh stream run, broadcast to
+    every subscriber. On success the briefing is cached before
+    the terminal sentinel so an immediate repeat is a hit."""
+    ticker, quarter = run.ticker, run.quarter
+
+    async def _scout(t):
+        pack = await _agent_call("scout", _scout_payload(t, quarter),
+                                 timeout_s=AGENT_TIMEOUTS_S["scout"])
+        await _save_checkpoint(run.run_id, ticker, quarter, "scout", pack=pack)
+        return pack
+
+    async def _analyst(pack):
+        analysis = await _agent_call("analyst", {"evidence_pack": pack},
+                                     timeout_s=AGENT_TIMEOUTS_S["analyst"])
+        await _save_checkpoint(run.run_id, ticker, quarter, "analyst",
+                               analysis=analysis)
+        return analysis
+
+    async def _critic(pack, analysis):
+        critique = await _agent_call(
+            "critic", {"evidence_pack": pack, "analysis": analysis},
+            timeout_s=AGENT_TIMEOUTS_S["critic"])
+        if critique.get("verdict") == "PASS":
+            await _save_checkpoint(run.run_id, ticker, quarter, "critic",
+                                   critique=critique, analysis=analysis)
+        return critique
+
+    async def _checkpoint_critic(analysis, critique, withheld_total, withheld):
+        await _save_checkpoint(run.run_id, ticker, quarter, "critic",
+                               critique=critique, analysis=analysis)
+
+    try:
+        await _save_checkpoint(run.run_id, ticker, quarter, "started")
+        await run.broadcast({"event": "run_started", "run_id": run.run_id})
+
+        async def _writer_steps_broadcast(pack, analysis, trace_id,
+                                          on_event=None):
+            # writer_step: broadcast-only, never D1-logged (A4).
+            return await _writer_steps(
+                pack, analysis, trace_id,
+                on_event=lambda ev: run.broadcast(ev, log=False))
+
+        briefing = await run_briefing_async(
+            ticker,
+            scout_fn=_scout,
+            analyst_fn=_analyst,
+            critic_fn=_critic,
+            writer_steps_fn=_writer_steps_broadcast,
+            on_event=run.broadcast,
+            checkpoint_fn=_checkpoint_critic,
+        )
+        dumped = briefing.model_dump(mode="json")
+        run.result = _client_briefing(dumped)
+        await run.broadcast({"event": "briefing", "briefing": run.result})
+        await _save_checkpoint(run.run_id, ticker, quarter, "done",
+                               briefing=dumped)
+        await _cache_store(ticker, quarter, run.result)
+        await _log_transcript(dumped)
+        run.durations_ms["total"] = int(
+            (time.monotonic() - run.started_at) * 1000)
+        await _emit_telemetry(run.run_id, ticker, "done",
+                              durations_ms=run.durations_ms,
+                              withheld_count=dumped.get("withheld_count"),
+                              story_model=dumped.get("story_model"))
+    except Exception as e:
+        run.error = e
+        ev = error_event(e)
+        await run.broadcast(ev)
+        run.durations_ms["total"] = int(
+            (time.monotonic() - run.started_at) * 1000)
+        await _emit_telemetry(run.run_id, ticker, "error",
+                              durations_ms=run.durations_ms,
+                              error_code=ev.get("code"))
+    finally:
+        run.done = True
+        _INFLIGHT.finish(ticker, quarter, run)
+        for q in list(run.queues):
+            q.put_nowait(None)
+
+
+def _start_or_join(ticker: str, quarter: str, ip: str = ""):
+    """(run, started): join the in-flight run for this request
+    when one exists, else register + launch a new shared run
+    and record it against the caller's rate budget. Synchronous
+    on purpose — no await between the registry check and the
+    registration, so two racing requests cannot both start."""
+    existing = _INFLIGHT.join(ticker, quarter)
+    if existing is not None:
+        return existing, False
+    run = _SharedRun(ticker, quarter)
+    owner = _INFLIGHT.start(ticker, quarter, run)
+    if owner is not run:
+        return owner, False
+    if ip:
+        _LIMITER.record(ip)
+    run.task = asyncio.create_task(_execute_shared(run))
+    return run, True
+
+
+async def _await_shared(run: _SharedRun) -> dict:
+    """POST-path join: wait for the shared run's briefing,
+    re-raising its original exception so the agent_app error
+    taxonomy is unchanged. Shielded so this caller's disconnect
+    does not cancel a run others are watching."""
+    run.waiters += 1
+    try:
+        await asyncio.shield(run.task)
+    finally:
+        run.waiters -= 1
+        run.maybe_cancel()
+    if run.error is not None:
+        raise run.error
+    return run.result
+
+
+async def _post_rate_limit(request, payload):
+    """rate_limit_fn for POST /tasks/send: retry_after_s when
+    this IP is over budget for a FRESH run, else None. Cache
+    hits and deduped joins are free; a fresh run records its
+    slot here (the handler then starts it)."""
+    ticker = payload.get("ticker") or payload.get("params", {}).get("ticker")
+    quarter = payload.get("quarter") or payload.get("params", {}).get("quarter", "")
+    if not ticker or not isinstance(ticker, str):
+        return None
+    ticker = ticker.strip().upper()
+    quarter = quarter.strip() if isinstance(quarter, str) else ""
+    if await _cache_lookup(ticker, quarter) is not None:
+        return None
+    if _INFLIGHT.join(ticker, quarter) is not None:
+        return None
+    ip = _client_ip(request)
+    retry = _LIMITER.retry_after(ip)
+    if retry is not None:
+        return retry
+    _LIMITER.record(ip)
+    return None
+
+
+def _shared_stream_response(run: _SharedRun) -> StreamingResponse:
+    """SSE response subscribed to a shared run: replay the
+    events already broadcast, then live ones, heartbeat on
+    silence. Snapshot + subscribe is one synchronous block, so
+    no event is missed or duplicated between replay and live."""
+    queue: asyncio.Queue = asyncio.Queue()
+    snapshot = list(run.events)
+    already_done = run.done
+    run.queues.add(queue)
+
+    async def _generate():
+        try:
+            for ev in snapshot:
+                yield f"data: {json.dumps(ev)}\n\n"
+            if already_done:
+                return
+            while True:
+                try:
+                    item = await asyncio.wait_for(queue.get(), timeout=15)
+                except asyncio.TimeoutError:
+                    yield ": heartbeat\n\n"
+                    continue
+                if item is None:
+                    break
+                yield f"data: {json.dumps(item)}\n\n"
+        finally:
+            run.queues.discard(queue)
+            run.maybe_cancel()
+
+    return StreamingResponse(_generate(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache",
+                                      "X-Accel-Buffering": "no"})
+
+
+async def _stream_fresh(ticker: str, quarter: str, request):
+    """Fresh (non-resume) stream request: cache hit, deduped
+    join, rate limit, or a new shared run — in that order, so a
+    limited IP still gets cached/deduped briefings instantly."""
+    cached = await _cache_lookup(ticker, quarter)
+    if cached is not None:
+        run_id = str(uuid.uuid4())
+        stored = {k: v for k, v in cached.items()
+                  if k not in ("cached", "cached_at")}
+        await _save_checkpoint(run_id, ticker, quarter, "done",
+                               briefing=stored)
+
+        async def _gen_cached():
+            yield ("data: " + json.dumps(
+                {"event": "cache_hit", "ticker": ticker,
+                 "cached_at": cached.get("cached_at")}) + "\n\n")
+            yield ("data: " + json.dumps(
+                {"event": "briefing", "briefing": cached}) + "\n\n")
+        return StreamingResponse(_gen_cached(),
+                                 media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache",
+                                          "X-Accel-Buffering": "no"})
+    existing = _INFLIGHT.join(ticker, quarter)
+    if existing is not None:
+        return _shared_stream_response(existing)
+    ip = _client_ip(request)
+    retry = _LIMITER.retry_after(ip)
+    if retry is not None:
+        msg = ("Too many briefing runs from your network just now "
+               "— wait a few minutes and try again. Cached "
+               "briefings still load instantly.")
+        return JSONResponse(
+            status_code=429,
+            content={"event": "error", "code": "rate_limited",
+                     "stage": "request", "retryable": True,
+                     "retry_after_s": retry,
+                     "error": msg, "message": msg},
+            headers={"Retry-After": str(retry)})
+    run, _started = _start_or_join(ticker, quarter, ip=ip)
+    return _shared_stream_response(run)
 
 
 def _story_model_class(model) -> str:
@@ -380,39 +729,22 @@ def _scout_payload(ticker: str, quarter: str = "") -> dict:
 
 
 async def _handler(payload: dict) -> dict:
+    """POST /tasks/send: cache hit, deduped join, or a new
+    shared run (20261219c). Rate limiting for fresh runs happens
+    in _post_rate_limit via create_app's rate_limit_fn, before
+    this handler; telemetry/checkpoints/cache-store happen once
+    inside _execute_shared, whichever entry point started it."""
     ticker = payload.get("ticker") or payload.get("params", {}).get("ticker")
     quarter = payload.get("quarter") or payload.get("params", {}).get("quarter", "")
     if not ticker:
         raise ValueError("Orchestrator task needs a ticker, e.g. {\"ticker\": \"GOOGL\"}")
-    _t0 = time.monotonic()
-    try:
-        briefing = await _run_handler_pipeline(ticker, quarter)
-    except Exception as e:
-        await _emit_telemetry(str(uuid.uuid4()), str(ticker), "error",
-                              durations_ms={"total": int((time.monotonic() - _t0) * 1000)},
-                              error_code=error_event(e).get("code"))
-        raise
-    await _emit_telemetry(str(uuid.uuid4()), str(ticker), "done",
-                          durations_ms={"total": int((time.monotonic() - _t0) * 1000)},
-                          withheld_count=briefing.get("withheld_count"),
-                          story_model=briefing.get("story_model"))
-    return briefing
-
-
-async def _run_handler_pipeline(ticker, quarter) -> dict:
-    briefing = await run_briefing_async(
-        ticker,
-        scout_fn=lambda t: _agent_call("scout", _scout_payload(t, quarter),
-                                       timeout_s=AGENT_TIMEOUTS_S["scout"]),
-        analyst_fn=lambda pack: _agent_call("analyst", {"evidence_pack": pack},
-                                            timeout_s=AGENT_TIMEOUTS_S["analyst"]),
-        critic_fn=lambda pack, analysis: _agent_call("critic", {"evidence_pack": pack, "analysis": analysis},
-                                                     timeout_s=AGENT_TIMEOUTS_S["critic"]),
-        writer_steps_fn=_writer_steps,
-    )
-    dumped = briefing.model_dump(mode="json")
-    await _log_transcript(dumped)
-    return _client_briefing(dumped)
+    ticker = str(ticker).strip().upper()
+    quarter = quarter.strip() if isinstance(quarter, str) else ""
+    cached = await _cache_lookup(ticker, quarter)
+    if cached is not None:
+        return cached
+    run, _started = _start_or_join(ticker, quarter)
+    return await _await_shared(run)
 
 
 async def _deep_health() -> dict:
@@ -436,7 +768,8 @@ async def _deep_health() -> dict:
 
 
 app = create_app("orchestrator", async_handler=_handler, cors=True,
-                 deep_health_fn=_deep_health)
+                 deep_health_fn=_deep_health,
+                 rate_limit_fn=_post_rate_limit)
 
 
 def _is_degraded(data) -> bool:
@@ -622,7 +955,8 @@ async def news(ticker: str = "", request: Request = None):
 
 
 @app.get("/tasks/stream")
-async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str = ""):
+async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str = "",
+                       request: Request = None):
     """SSE live log for one briefing. Same pipeline as POST
     /tasks/send, but each step is streamed as it happens so the
     frontend can show progress instead of a spinner. The queue
@@ -694,6 +1028,23 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                                               "X-Accel-Buffering": "no"})
         ticker = (run.get("ticker") or ticker).upper()
         quarter = run.get("quarter") or ""
+    if not resume_run_id:
+        # Fresh run (20261219c): server cache / dedupe / rate
+        # limit / shared pipeline. Resume keeps the original
+        # replay path below, untouched.
+        if not ticker:
+            async def _gen_no_ticker():
+                msg = ('Orchestrator task needs a ticker, '
+                       'e.g. /tasks/stream?ticker=GOOGL')
+                yield ("data: " + json.dumps(
+                    {"event": "error", "code": "bad_request",
+                     "stage": "request", "retryable": False,
+                     "error": msg, "message": msg}) + "\n\n")
+            return StreamingResponse(_gen_no_ticker(),
+                                     media_type="text/event-stream",
+                                     headers={"Cache-Control": "no-cache",
+                                              "X-Accel-Buffering": "no"})
+        return await _stream_fresh(ticker, quarter, request)
     run_id = resume_run_id or str(uuid.uuid4())
     # New events continue after the highest stored seq, so the
     # log's (run_id, seq) primary key never collides on resume.

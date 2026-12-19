@@ -38,7 +38,7 @@ interface Env {
 	DB: D1Database;
 }
 
-const BUILD = "20261219a";
+const BUILD = "20261219c";
 const MAX_TICKER = 12;
 const MAX_LABEL = 80;
 const MAX_URL = 2000;
