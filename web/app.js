@@ -257,7 +257,7 @@ const GLOSSARY = {
   "QoQ": "Compared with the previous quarter: the Analyst pairs periods exactly 3 months apart.",
   "Margin": "Operating income divided by revenue, for the same period only.",
   "FCF": "Free cash flow: operating cash flow minus capital expenditure, for the same period.",
-  "EBITDA": "Operating income plus depreciation and amortisation, as derived from the filing (there is no GAAP EBITDA tag).",
+  "EBITDA": "Operating income plus depreciation and amortization, as derived from the filing (there is no GAAP EBITDA tag).",
   "Beat/miss": "Reported EPS compared with the consensus forecast on the same basis; the briefing names the basis and never mixes bases.",
   "Buybacks": "Cash the company paid to repurchase its own common stock, as reported in the filing's cash-flow statement.",
   "Guidance": "An outlook statement from the company itself; shown only as reported, never as a verified claim unless the Critic passed it as one.",
@@ -700,9 +700,21 @@ function setChartEmpty(id, showEmpty) {
   const el = $(`chart-${id}-empty`);
   if (el) el.hidden = !showEmpty;
 }
+function ensureChartCanvas(id) {
+  const existing = $(`chart-${id}`);
+  if (existing && existing.tagName === "CANVAS") return existing;
+  const slot = document.querySelector(`.chart-slot[data-chart-canvas="chart-${id}"]`);
+  if (!slot) return null;
+  const c = document.createElement("canvas");
+  c.id = `chart-${id}`;
+  c.height = Number(slot.dataset.height || 190);
+  slot.innerHTML = "";
+  slot.appendChild(c);
+  return c;
+}
 function makeChart(id, type, labels, datasets, opts) {
   if (typeof Chart === "undefined") return null;
-  const canvas = $(`chart-${id}`);
+  const canvas = ensureChartCanvas(id);
   if (!canvas) return null;
   destroyChart(id);
   const chart = new Chart(canvas, { type, data: { labels, datasets },
@@ -1575,6 +1587,8 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   // A new run replaces any comparison view; a compare run
   // rebuilds it through onDone after its briefing renders.
   show($("comparison"), false);
+  show($("workspace-empty-state"), false);
+  const oldBanner = $("sample-preview-banner"); if (oldBanner) oldBanner.remove();
   // Shareable link: the URL always names the briefing being run,
   // plus its quarter when it is not the latest.
   try {
@@ -3101,6 +3115,15 @@ async function renderUnitEconomics(tickers) {
 
 function render(b) {
   lastBriefing = b;
+  // Undo sample-preview state: drop its banner and Critic log,
+  // restore the approved badge and compare box (sample hides
+  // both; nothing else re-shows them).
+  const sampleBanner = $("sample-preview-banner");
+  if (sampleBanner) sampleBanner.remove();
+  show($("sec-critic-log"), false);
+  const criticBadge = $("b-critic-badge");
+  if (criticBadge) criticBadge.textContent = "Critic approved";
+  show($("compare-box"), true);
   renderFacts = lastScoutFacts;
   renderQuarterPicker(b.quarter_label);
   // Feature 7: the tab names the company and quarter it shows.
@@ -3279,14 +3302,32 @@ function logoUrl(ticker) {
   return `https://assets.parqet.com/logos/symbol/${encodeURIComponent(ticker)}`;
 }
 
-function logoImg(ticker, cls) {
-  return `<img src="${logoUrl(ticker)}" alt="" class="${cls}" loading="lazy" onerror="logoFallback(this, '${esc(ticker)}')">`;
+const MONOGRAM_COLORS = ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#db2777", "#059669", "#4f46e5", "#0284c7"];
+function monogramColor(ticker) {
+  const s = String(ticker || "").toUpperCase();
+  let hash = 0;
+  for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash) + s.charCodeAt(i);
+  return MONOGRAM_COLORS[Math.abs(hash) % MONOGRAM_COLORS.length];
 }
-
+function logoImg(ticker, cls) {
+  const t = String(ticker || "").toUpperCase();
+  const isSmall = /logo-chip|logo-cal/.test(cls || "");
+  const loadAttr = isSmall ? "" : ' loading="lazy"';
+  return `<img src="${logoUrl(t)}" alt="" class="${cls}"${loadAttr} onload="logoCheckLoaded(this, '${esc(t)}')" onerror="logoFallback(this, '${esc(t)}')">`;
+}
+function logoCheckLoaded(img, ticker) {
+  if (!img || !img.complete || img.naturalWidth < 4 || img.naturalHeight < 4) {
+    logoFallback(img, ticker);
+  }
+}
 function logoFallback(img, ticker) {
+  if (!img || !img.parentNode) return;
+  const t = String(ticker || "").toUpperCase();
   const span = document.createElement("span");
   span.className = img.className.replace("logo-img", "logo-initials");
-  span.textContent = ticker.slice(0, 2);
+  span.textContent = t.slice(0, 2) || "?";
+  span.style.background = monogramColor(t);
+  span.setAttribute("aria-hidden", "true");
   img.replaceWith(span);
 }
 
@@ -3470,11 +3511,29 @@ function calEntryHtml(r, names) {
   const name = esc(names[t] || r.name || t);
   return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
 }
+function setCalendarBadge(state, label) {
+  const badge = $("calendar-status-badge");
+  if (!badge) return;
+  badge.classList.remove("tag-green", "tag-amber", "tag-gray", "tag-red", "tag-outage");
+  if (state === "live") badge.classList.add("tag-green");
+  else if (state === "outage") badge.classList.add("tag-outage");
+  else if (state === "loading") badge.classList.add("tag-gray");
+  else badge.classList.add("tag-amber");
+  badge.textContent = label;
+}
+function isWeekendDate(d) {
+  const dow = d.getDay();
+  return dow === 0 || dow === 6;
+}
 function calDayCell(day, tickers, names, todayIso) {
   const d = new Date(`${day.date}T00:00:00`);
   const num = d.getDate();
   const isToday = day.date === todayIso;
-  if (day.error) return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span><span class="cal-err">Unavailable</span></div>`;
+  const weekend = isWeekendDate(d);
+  if (day.error) {
+    if (weekend) return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span><span class="cal-closed">Closed</span></div>`;
+    return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span><span class="cal-err">Unavailable</span></div>`;
+  }
   const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
   const visible = mine.slice(0, CAL_MAX_VISIBLE);
   const extra = mine.length - visible.length;
@@ -3497,7 +3556,8 @@ async function renderCalendarGrid() {
   const box = $("calendar-grid");
   if (!box) return;
   const monthIso = calMonth || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
-  box.innerHTML = `<p class="meta">Loading calendar…</p>`;
+  setCalendarBadge("loading", "Loading");
+  box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
   try {
     const [resp, dir] = await Promise.all([
       fetch(`${ORCHESTRATOR_URL}/calendar?month=${monthIso}`),
@@ -3505,12 +3565,22 @@ async function renderCalendarGrid() {
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
     const data = await resp.json();
+    const days = data.days || [];
+    const weekdays = days.filter((dy) => !isWeekendDate(new Date(`${dy.date}T00:00:00`)));
+    const allErr = weekdays.length > 0 && weekdays.every((dy) => dy.error);
+    const anyErr = weekdays.some((dy) => dy.error);
+    if (allErr) setCalendarBadge("outage", "Unavailable");
+    else if (anyErr) setCalendarBadge("degraded", "Partial");
+    else setCalendarBadge("live", "Live");
     const tickers = new Set((dir || []).map((c) => String(c.ticker || "").toUpperCase()));
     const names = {};
     for (const c of dir || []) names[String(c.ticker || "").toUpperCase()] = c.name || c.ticker;
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    box.innerHTML = calGridHtml(data.month || monthIso, data.days || [], tickers, names, todayIso);
+    const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this period. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
+    box.innerHTML = banner + calGridHtml(data.month || monthIso, days, tickers, names, todayIso);
+    const retryBtn = box.querySelector(".cal-retry-btn");
+    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendarGrid());
     box.querySelectorAll(".cal-nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => { calMonth = calShift(calMonth, Number(btn.dataset.shift)); renderCalendarGrid(); });
     });
@@ -3531,7 +3601,12 @@ async function renderCalendarGrid() {
         btn.remove();
       });
     });
-  } catch { box.innerHTML = `<p class="meta">Calendar unavailable — try again later.</p>`; }
+  } catch {
+    setCalendarBadge("outage", "Unavailable");
+    box.innerHTML = `<div class="cal-outage-banner" role="status"><span>Earnings calendar feed is temporarily unreachable. Search any company above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>`;
+    const retryBtn = box.querySelector(".cal-retry-btn");
+    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+  }
 }
 // Feature 11, Batch 67: the TipRanks-style week view — the
 // default. A dark panel with five weekday columns (Mon–Fri);
@@ -3617,7 +3692,8 @@ async function renderCalendarWeek() {
   const box = $("calendar-grid");
   if (!box) return;
   const mondayIso = calWeek || calWeekMonday(null);
-  box.innerHTML = `<p class="meta">Loading calendar…</p>`;
+  setCalendarBadge("loading", "Loading");
+  box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
   try {
     const [resp, dir] = await Promise.all([
       fetch(`${ORCHESTRATOR_URL}/calendar?week=${mondayIso}`),
@@ -3625,12 +3701,22 @@ async function renderCalendarWeek() {
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
     const data = await resp.json();
+    const days = data.days || [];
+    const weekdays = days.filter((dy) => !isWeekendDate(new Date(`${dy.date}T00:00:00`)));
+    const allErr = weekdays.length > 0 && weekdays.every((dy) => dy.error);
+    const anyErr = weekdays.some((dy) => dy.error);
+    if (allErr) setCalendarBadge("outage", "Unavailable");
+    else if (anyErr) setCalendarBadge("degraded", "Partial");
+    else setCalendarBadge("live", "Live");
     const tickers = new Set((dir || []).map((c) => String(c.ticker || "").toUpperCase()));
     const names = {};
     for (const c of dir || []) names[String(c.ticker || "").toUpperCase()] = c.name || c.ticker;
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    box.innerHTML = calWeekHtml(data.week || mondayIso, data.days || [], tickers, names, todayIso);
+    const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this week. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
+    box.innerHTML = banner + calWeekHtml(data.week || mondayIso, days, tickers, names, todayIso);
+    const retryBtn = box.querySelector(".cal-retry-btn");
+    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendarWeek());
     box.querySelectorAll(".wk-nav-btn").forEach((btn) => {
       btn.addEventListener("click", () => { calWeek = calWeekShift(calWeek || calWeekMonday(null), Number(btn.dataset.shift)); renderCalendarWeek(); });
     });
@@ -3639,7 +3725,12 @@ async function renderCalendarWeek() {
     box.querySelectorAll(".wk-tile").forEach((btn) => {
       btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
     });
-  } catch { box.innerHTML = `<p class="meta">Calendar unavailable — try again later.</p>`; }
+  } catch {
+    setCalendarBadge("outage", "Unavailable");
+    box.innerHTML = `<div class="cal-outage-banner" role="status"><span>Earnings calendar feed is temporarily unreachable. Search any company above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>`;
+    const retryBtn = box.querySelector(".cal-retry-btn");
+    if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+  }
 }
 function renderCalendar() {
   if (calView === "month") renderCalendarGrid();
@@ -3747,31 +3838,60 @@ document.querySelectorAll("[data-trend-metric]").forEach((btn) => {
 // the search log. Clicking a chip runs that search again (which
 // itself gets logged, like any search). Stays hidden when the
 // log is unreachable.
+const TICKER_ALIASES = { goog: "GOOGL", google: "GOOGL", alphabet: "GOOGL", facebook: "META", aws: "AMZN" };
+function normalizeSearchEntry(entry, dirByTicker) {
+  const rawQuery = String((entry && entry.query) || "").trim();
+  const rawTicker = String((entry && entry.ticker) || "").trim().toUpperCase();
+  if (!rawTicker || !dirByTicker.has(rawTicker)) return null;
+  const canonical = dirByTicker.get(rawTicker);
+  // Reject mismatched label + ticker pairs (e.g. "WMG" paired with ticker "DE").
+  if (rawQuery) {
+    const qLower = rawQuery.toLowerCase();
+    const cName = String(canonical.name || "").toLowerCase();
+    const cTicker = rawTicker.toLowerCase();
+    const aliasTarget = TICKER_ALIASES[qLower];
+    const queryMatchesTicker = qLower === cTicker || aliasTarget === rawTicker || (qLower.length >= 3 && cTicker.startsWith(qLower));
+    const queryMatchesName = cName.includes(qLower) || (qLower.length >= 3 && cName.split(/\W+/).some((w) => w.startsWith(qLower)));
+    if (!queryMatchesTicker && !queryMatchesName) return null;
+  }
+  return { ticker: rawTicker, name: canonical.name || rawTicker };
+}
 async function renderRecentSearches() {
   const wrap = $("recent-searches");
   const chips = $("recent-chips");
   if (!wrap || !chips) return;
   try {
-    const resp = await fetch(LOG_URL + "/recent?limit=20");
-    if (!resp.ok) return;
+    const [resp, dir] = await Promise.all([
+      fetch(LOG_URL + "/recent?limit=40"),
+      loadDirectory(),
+    ]);
+    if (!resp.ok) { show(wrap, false); return; }
     const body = await resp.json();
+    const dirByTicker = new Map((dir || []).map((c) => [String(c.ticker || "").toUpperCase(), c]));
     const seen = new Set();
-    const items = (body.searches || []).filter((s) => {
-      if (!s.query || seen.has(s.query.toLowerCase())) return false;
-      seen.add(s.query.toLowerCase());
-      return true;
-    }).slice(0, 8);
-    if (!items.length) return;
+    const items = [];
+    for (const s of (body.searches || [])) {
+      const clean = normalizeSearchEntry(s, dirByTicker);
+      if (!clean || seen.has(clean.ticker)) continue;
+      seen.add(clean.ticker);
+      items.push(clean);
+      if (items.length >= 8) break;
+    }
+    if (!items.length) {
+      chips.innerHTML = `<p class="disc-empty">No verified recent searches yet.</p>`;
+      return;
+    }
     chips.innerHTML = items.map((s) =>
-      `<button type="button" class="chip search-match" data-q="${esc(s.query)}">${s.ticker ? logoImg(s.ticker, "logo-img logo-chip") : ""}${esc(s.query)}${s.ticker ? ` <span class="tag tag-gray">${esc(s.ticker)}</span>` : ""}</button>`).join("");
+      `<button type="button" class="chip search-match" data-ticker="${esc(s.ticker)}">${logoImg(s.ticker, "logo-img logo-chip")}${esc(s.name)} <span class="tag tag-gray">${esc(s.ticker)}</span></button>`).join("");
     chips.querySelectorAll(".search-match").forEach((btn) => {
       btn.addEventListener("click", () => {
-        $("company-search").value = btn.dataset.q;
-        searchCompanies();
+        if (running) return;
+        $("company-search").value = btn.dataset.ticker;
+        getBriefing(btn.dataset.ticker);
       });
     });
     show(wrap, true);
-  } catch { /* strip stays hidden when the log is unreachable */ }
+  } catch { show(wrap, false); }
 }
 renderRecentSearches();
 
@@ -3784,10 +3904,10 @@ async function renderMostSearched() {
   if (!wrap || !chips) return;
   try {
     const resp = await fetch(LOG_URL + "/stats");
-    if (!resp.ok) return;
+    if (!resp.ok) { show(wrap, false); return; }
     const body = await resp.json();
     const top = (body.top || []).filter((t) => t.query && t.count > 0).slice(0, 8);
-    if (!top.length) return;
+    if (!top.length) { show(wrap, false); return; }
     // Batch 59: a ranked volume list — rank, query, a bar sized to
     // the top query's count, and the count. The old "×N" chips
     // showed volume as text; the bar shows it at a glance.
@@ -3801,7 +3921,7 @@ async function renderMostSearched() {
       });
     });
     show(wrap, true);
-  } catch { /* strip stays hidden when the log is unreachable */ }
+  } catch { show(wrap, false); }
 }
 renderMostSearched();
 
@@ -4064,3 +4184,116 @@ if (glossaryLink) glossaryLink.addEventListener("click", () => {
 });
 
 initBackground();
+
+
+// ---------------------------------------------------------------------------
+// Audit Fix Patch: Read-only sample briefing preview (AAPL) & Critic log stub
+// ---------------------------------------------------------------------------
+const SAMPLE_AAPL_BRIEFING = {
+  ticker: "AAPL",
+  name: "Apple Inc.",
+  quarter: "Sample Q4 FY2026 (Illustrative Preview)",
+  verdict: "Sample briefing — illustrative figures only. Nothing here was checked against a filing; run a live briefing for verified numbers.",
+  claims: [
+    { metric: "Total revenue", value: "$94.9B", change: "+6.1% YoY", formula: "(94.9 - 89.5) / 89.5", source: "Illustrative — not a filing" },
+    { metric: "Operating income", value: "$29.6B", change: "+9.6% YoY", formula: "94.9 - 65.3", source: "Illustrative — not a filing" },
+    { metric: "Operating margin", value: "31.2%", change: "+100 bps YoY", formula: "29.6 / 94.9", source: "Illustrative — not a filing" },
+    { metric: "Diluted EPS (non-GAAP)", value: "$1.64", change: "vs $1.60 est.", formula: "Net income / diluted shares", source: "Illustrative — not a filing" }
+  ],
+  criticChecks: [
+    { check: "Revenue YoY growth", reported: "+6.1%", recomputed: "+6.03%", delta: "0.07 pp (rounding)", status: "SAMPLE" },
+    { check: "Operating margin", reported: "31.2%", recomputed: "31.19%", delta: "0.01 pp (rounding)", status: "SAMPLE" },
+    { check: "EPS vs consensus beat", reported: "+$0.04", recomputed: "+$0.04", delta: "0.00", status: "SAMPLE" }
+  ],
+  story: "This static read-only preview shows the layout of an Earnings Ledger briefing without querying the live pipeline or modifying shared search history. The figures are illustrative placeholders — they do not link to any source filing and were not checked by the Critic. Run a live briefing to see real claims, each traced to its filing period and arithmetic check."
+};
+
+function openSampleBriefing() {
+  show($("workspace-empty-state"), false);
+  show($("agents"), false);
+  show($("error"), false);
+  show($("comparison"), false);
+  show($("log"), false);
+  // Sample after a real briefing must not mix stale sections:
+  // hide everything render() and the async section renderers
+  // can show, and clear the chart rail back to its empty state
+  // (clearCharts drops the has-facts/has-claims rail classes).
+  ["sec-takeaways", "sec-diagram", "sec-drivers", "sec-kpis",
+   "sec-fineprint", "sec-market", "sec-past-reactions", "sec-watch",
+   "sec-notes", "sec-filings", "sec-news", "sec-trend-table",
+   "ownership", "chart-dividend-card", "chart-yield-card",
+   "chart-cashreturn-card", "quarter-picker", "fiscal-note",
+   "briefing-find", "compare-box", "b-beatmiss", "b-checked",
+  ].forEach((id) => show($(id), false));
+  clearCharts();
+  document.title = "AAPL — Sample preview | Earnings Ledger";
+  const badge = $("b-critic-badge");
+  if (badge) badge.textContent = "Sample — not Critic-verified";
+  const criticPill = $("critic-log-status");
+  if (criticPill) criticPill.textContent = "SAMPLE";
+  const article = $("briefing");
+  if (!article) return;
+  const oldBanner = $("sample-preview-banner");
+  if (oldBanner) oldBanner.remove();
+  const banner = document.createElement("div");
+  banner.id = "sample-preview-banner";
+  banner.className = "sample-preview-banner";
+  banner.innerHTML = `<span><strong>Sample preview (read-only):</strong> Illustrative structure — no live API call or shared search log entry was created.</span><button type="button" class="btn-secondary" id="sample-run-live-btn">Run live AAPL briefing</button>`;
+  article.prepend(banner);
+  const liveBtn = $("sample-run-live-btn");
+  if (liveBtn) liveBtn.addEventListener("click", () => getBriefing("AAPL"));
+
+  const bLogo = $("b-logo");
+  if (bLogo) bLogo.innerHTML = logoImg("AAPL", "logo-img logo-header");
+  if ($("b-ticker")) $("b-ticker").textContent = SAMPLE_AAPL_BRIEFING.ticker;
+  if ($("b-quarter")) $("b-quarter").textContent = SAMPLE_AAPL_BRIEFING.quarter;
+  if ($("b-verdict")) $("b-verdict").textContent = SAMPLE_AAPL_BRIEFING.verdict;
+  if ($("b-table")) {
+    $("b-table").innerHTML = `<div class="table-wrap"><table class="analyst-table"><thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Formula</th><th>Source</th></tr></thead><tbody>` +
+      SAMPLE_AAPL_BRIEFING.claims.map((c) =>
+        `<tr><td><strong>${esc(c.metric)}</strong></td><td>${esc(c.value)}</td><td>${esc(c.change)}</td><td><code>${esc(c.formula)}</code></td><td>${esc(c.source)}</td></tr>`
+      ).join("") + `</tbody></table></div>`;
+  }
+  const criticSec = $("sec-critic-log");
+  const criticBody = $("b-critic-log-body");
+  if (criticSec && criticBody) {
+    criticBody.innerHTML = SAMPLE_AAPL_BRIEFING.criticChecks.map((ck) =>
+      `<tr><td>${esc(ck.check)}</td><td>${esc(ck.reported)}</td><td>${esc(ck.recomputed)}</td><td>${esc(ck.delta)}</td><td><span class="critic-pass-pill">${esc(ck.status)}</span></td></tr>`
+    ).join("");
+    show(criticSec, true);
+  }
+  if ($("b-story")) $("b-story").innerHTML = `<p>${esc(SAMPLE_AAPL_BRIEFING.story)}</p>`;
+  if ($("b-model")) $("b-model").textContent = "Static sample preview";
+  if ($("b-sources")) $("b-sources").innerHTML = `<li>Illustrative preview data — run a live briefing for real SEC filing links.</li>`;
+  if ($("b-trace")) $("b-trace").textContent = "sample-preview-local";
+  show(article, true);
+  article.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+const sampleBtn = $("sample-briefing-btn");
+if (sampleBtn) sampleBtn.addEventListener("click", openSampleBriefing);
+document.querySelectorAll(".quick-ticker-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const t = btn.dataset.ticker;
+    if (t) {
+      $("company-search").value = t;
+      getBriefing(t);
+    }
+  });
+});
+
+// Top nav glossary link auto-expands glossary
+const navGlossary = $("nav-glossary-link");
+if (navGlossary) navGlossary.addEventListener("click", () => {
+  if (glossaryList) show(glossaryList, true);
+});
+if (location.hash === "#glossary-list" && glossaryList) {
+  show(glossaryList, true);
+}
+// Support ?sample=AAPL preview deep link
+try {
+  const sp = new URLSearchParams(location.search);
+  if (sp.get("sample") && !sp.get("ticker")) {
+    openSampleBriefing();
+  }
+} catch {}

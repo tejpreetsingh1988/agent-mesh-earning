@@ -744,3 +744,256 @@ footer .btn-secondary { margin-top: 0; }
    changed on start. The working body is now set alongside the
    badge, in full-contrast text (unlike the muted Queued grey). */
 .agent-working { color: var(--foreground); font-size: 14px; margin: 0; }
+
+
+/* ==========================================================================
+   Audit Fix Patch: contrast, top nav, skeletons, monograms, empty state,
+   calendar outage/weekend states, Critic log, and /companies/ directory UI.
+   ========================================================================== */
+
+/* 1. High-contrast themed links (fixes #0000ee browser-default blue in dark mode) */
+a { color: var(--info); text-underline-offset: 3px; }
+a:hover { opacity: 0.88; }
+.hint a, .meta a, .body-text a { color: var(--info); font-weight: 500; text-decoration: underline; }
+[data-theme="dark"] .hint a,
+[data-theme="dark"] .meta a,
+[data-theme="dark"] .body-text a,
+[data-theme="dark"] footer a,
+[data-theme="dark"] .sources a { color: #93c5fd; }
+[data-theme="dark"] .hint a:hover,
+[data-theme="dark"] .meta a:hover,
+[data-theme="dark"] footer a:hover { color: #bfdbfe; }
+
+/* 2. Persistent lightweight top navigation bar */
+.top-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  margin-bottom: 18px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+}
+.top-nav-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  color: var(--foreground);
+  text-decoration: none;
+  white-space: nowrap;
+}
+.top-nav-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--teal, #14b8a6);
+  display: inline-block;
+}
+.top-nav-links {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.top-nav-link {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  text-decoration: none;
+  padding: 6px 10px;
+  border-radius: 8px;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.top-nav-link:hover { background: var(--muted); color: var(--foreground); }
+.top-nav-link.is-active { background: var(--muted); color: var(--foreground); font-weight: 600; }
+.top-nav-theme { height: 30px; padding: 0 10px; font-size: 12px; margin-left: 4px; }
+.brand-domain-tag {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+/* 3. Skeleton loaders */
+@keyframes skeletonPulse {
+  0% { opacity: 0.45; }
+  50% { opacity: 0.85; }
+  100% { opacity: 0.45; }
+}
+.skeleton {
+  display: inline-block;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  animation: skeletonPulse 1.4s ease-in-out infinite;
+}
+.skeleton-chip { width: 108px; height: 28px; border-radius: 999px; }
+.skeleton-line { display: block; width: 100%; height: 24px; margin-bottom: 6px; }
+.cal-skeleton { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; padding: 6px 0; }
+.skeleton-cal { display: block; width: 100%; height: 96px; border-radius: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
+}
+
+/* 4. Deterministic colored monogram fallback for missing/broken logos */
+.logo-initials {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: #ffffff;
+  background: #3b82f6;
+  border: 1px solid rgba(255,255,255,0.14);
+}
+.logo-chip.logo-initials { width: 20px; height: 20px; font-size: 9px; }
+.logo-dir.logo-initials { width: 32px; height: 32px; font-size: 12px; border-radius: 8px; }
+.logo-img.logo-dir { width: 32px; height: 32px; border-radius: 8px; }
+
+/* 5. Calendar outage banner & weekend closed state */
+.cal-outage-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: var(--warning-bg, #fffbeb);
+  color: var(--warning, #b45309);
+  border: 1px solid var(--warning-border, #fde68a);
+  border-radius: 10px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+[data-theme="dark"] .cal-outage-banner {
+  background: #271b05;
+  color: #fbbf24;
+  border-color: #78350f;
+}
+.cal-closed { font-size: 11px; color: var(--muted-foreground); font-style: italic; display: block; margin-top: 6px; }
+.tag-outage { background: var(--warning-bg, #fffbeb); color: var(--warning, #b45309); border-color: var(--warning-border, #fde68a); }
+[data-theme="dark"] .tag-outage { background: #451a03; color: #fbbf24; border-color: #92400e; }
+
+/* 6. Empty middle column quick-start + Critic stub */
+.workspace-empty { border-style: dashed; }
+.workspace-empty-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.workspace-empty-head h3 { margin: 0; }
+.quick-start-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.critic-stub-preview {
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+}
+.critic-stub-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.critic-stub-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 6px; font-size: 13px; color: var(--muted-foreground); }
+.critic-check-ok { color: #16a34a; font-weight: 700; margin-right: 6px; }
+[data-theme="dark"] .critic-check-ok { color: #4ade80; }
+.critic-pass-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+[data-theme="dark"] .critic-pass-pill {
+  background: #052e16;
+  color: #4ade80;
+  border-color: #14532d;
+}
+.critic-log-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.critic-log-table th, .critic-log-table td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+.critic-log-table th { font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted-foreground); }
+.sample-preview-banner {
+  background: var(--info-bg, #eff6ff);
+  color: var(--info, #1d4ed8);
+  border: 1px solid var(--info-border, #bfdbfe);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 13px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+[data-theme="dark"] .sample-preview-banner {
+  background: #172554;
+  color: #93c5fd;
+  border-color: #1e40af;
+}
+
+/* Lazy chart slot */
+.chart-slot { width: 100%; height: 100%; }
+
+/* 7. Styled /companies/ directory & /companies/<TICKER>.html detail pages */
+.dir-toolbar {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 16px 0;
+}
+.dir-search {
+  flex: 1 1 260px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  font-size: 14px;
+}
+.dir-sort-group { display: inline-flex; gap: 6px; }
+.dir-sort-btn.is-active {
+  background: var(--foreground);
+  color: var(--background);
+  border-color: var(--foreground);
+}
+.dir-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.dir-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--card);
+  text-decoration: none;
+  color: var(--foreground);
+  transition: border-color 0.15s ease, transform 0.12s ease;
+}
+.dir-card:hover { border-color: var(--info); transform: translateY(-1px); }
+.dir-card-meta { min-width: 0; display: flex; flex-direction: column; }
+.dir-card-ticker { font-weight: 700; font-size: 13px; color: var(--foreground); }
+.dir-card-name { font-size: 12px; color: var(--muted-foreground); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.company-hero { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.company-hero h1 { margin: 0; }
+.company-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.breadcrumb { font-size: 13px; color: var(--muted-foreground); margin-bottom: 12px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.breadcrumb a { color: var(--info); text-decoration: none; }
+.breadcrumb a:hover { text-decoration: underline; }
+
+@media (max-width: 640px) {
+  .top-nav { flex-direction: column; align-items: flex-start; padding: 10px 12px; }
+  .top-nav-links { width: 100%; justify-content: flex-start; }
+  .cal-skeleton { grid-template-columns: repeat(2, 1fr); }
+  .dir-grid { grid-template-columns: 1fr; }
+}

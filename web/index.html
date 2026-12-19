@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earnings Ledger — Verified Earnings Briefings</title>
+<meta name="description" content="Earnings Ledger (earningsbrief.pages.dev): four-agent earnings briefings where Scout finds the SEC filing, Analyst computes the numbers, Critic re-checks every figure, and Writer writes only what passed.">
 <meta property="og:title" content="Earnings Ledger — Verified Earnings Briefings">
 <meta property="og:description" content="Pick a company. Four agents find the filing, compute the numbers, re-check every one, and only then write the story. Nothing publishes without the Critic's pass.">
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
@@ -13,17 +14,30 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=153c5a33">
+<link rel="stylesheet" href="styles.css?v=20261218a">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
 <div id="bg-particles" aria-hidden="true"></div>
 
 <div class="shell">
+  <nav class="top-nav" aria-label="Primary navigation">
+    <a class="top-nav-brand" href="./">
+      <span class="top-nav-dot" aria-hidden="true"></span>
+      <span>Earnings Ledger</span>
+    </a>
+    <div class="top-nav-links">
+      <a href="./" class="top-nav-link is-active" aria-current="page">Home</a>
+      <a href="companies/" class="top-nav-link">Companies</a>
+      <a href="#glossary-list" class="top-nav-link" id="nav-glossary-link">Glossary</a>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle">Dark mode</button>
+    </div>
+  </nav>
+
   <header class="page-head">
     <div class="page-head-top">
       <p class="eyebrow">SCOUT → ANALYST → CRITIC → WRITER</p>
-      <button type="button" class="btn-secondary theme-toggle" id="theme-toggle">Dark mode</button>
+      <span class="brand-domain-tag" title="Canonical URL">earningsbrief.pages.dev</span>
     </div>
     <h1>Earnings Ledger</h1>
     <p class="page-sub">Pick a company. Four agents find the filing, compute the
@@ -64,21 +78,21 @@
         <header class="discover-head"><span class="discover-icon disc-teal" aria-hidden="true"></span><h3>Your briefings</h3><span class="tag tag-gray" id="recent-briefings-count"></span><button type="button" class="btn-secondary" id="recent-briefings-clear">Clear</button></header>
         <div id="recent-briefing-chips" class="disc-chips"></div>
       </section>
-      <section class="discover-card" id="recent-searches" hidden>
-        <header class="discover-head"><span class="discover-icon disc-blue" aria-hidden="true"></span><h3>Recent searches</h3><span class="tag tag-blue">Live</span></header>
-        <div id="recent-chips" class="disc-chips"></div>
+      <section class="discover-card" id="recent-searches">
+        <header class="discover-head"><span class="discover-icon disc-blue" aria-hidden="true"></span><h3>Recent searches</h3><span class="tag tag-blue" id="recent-searches-badge">Live</span></header>
+        <div id="recent-chips" class="disc-chips"><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span></div>
       </section>
-      <section class="discover-card" id="most-searched" hidden>
+      <section class="discover-card" id="most-searched">
         <header class="discover-head"><span class="discover-icon disc-amber" aria-hidden="true"></span><h3>Most searched</h3><span class="tag tag-amber">Volume</span></header>
-        <div id="most-chips" class="vol-list"></div>
+        <div id="most-chips" class="vol-list"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
       </section>
     </div>
     <p class="hint">Search <a href="companies/">169 large-cap companies</a> by name or ticker — pick a match and its briefing runs. Every number traces to a filing.</p>
   </section>
 
   <section class="card" id="calendar-grid-card">
-    <div class="card-head"><h3>Reporting calendar</h3><span class="tag tag-green">Live</span><span class="card-sub">Nasdaq earnings calendar</span></div>
-    <div id="calendar-grid"></div>
+    <div class="card-head"><h3>Reporting calendar</h3><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
+    <div id="calendar-grid"><div class="cal-skeleton" aria-busy="true" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
     <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
 
@@ -114,15 +128,40 @@
         <h3>How to read this page</h3>
         <ul class="list">
           <li><strong>Left:</strong> who has the baton right now.</li>
-          <li><strong>Centre:</strong> the run ledger — one row per agent, in order — then the full briefing.</li>
+          <li><strong>Center:</strong> the run ledger — one row per agent, in order — then the full briefing.</li>
           <li><strong>Right:</strong> charts drawn from the same Scout facts and Analyst claims — no new numbers.</li>
         </ul>
         <p class="meta">Click any Analyst row to see its formula and source. Filter and sort the table without losing the derivation.</p>
       </section>
     </aside>
 
-    <!-- CENTRE: agents + briefing (IDs unchanged for app.js) -->
+    <!-- CENTER: agents + briefing (IDs unchanged for app.js) -->
     <main class="main-col">
+      <section class="card workspace-empty" id="workspace-empty-state">
+        <div class="workspace-empty-head">
+          <span class="tag tag-blue">Quick start</span>
+          <h3>Ready to run a verified briefing</h3>
+        </div>
+        <p class="body-text">Pick a company above, launch a popular ticker below, or inspect a static sample briefing to see how the Critic agent checks every figure before anything publishes.</p>
+        <div class="quick-start-row">
+          <button type="button" class="btn-primary" id="sample-briefing-btn">Preview sample briefing (AAPL)</button>
+          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="AAPL">Run AAPL</button>
+          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="MSFT">Run MSFT</button>
+          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="NVDA">Run NVDA</button>
+        </div>
+        <div class="critic-stub-preview">
+          <div class="critic-stub-head">
+            <span class="critic-pass-pill">Critic Gate</span>
+            <span class="meta" style="margin:0">Example verification checks run on every briefing</span>
+          </div>
+          <ul class="critic-stub-list">
+            <li><span class="critic-check-ok" aria-hidden="true">✓</span> Revenue YoY growth recomputed directly from SEC 10-Q period totals</li>
+            <li><span class="critic-check-ok" aria-hidden="true">✓</span> Operating margin reconciled against operating income &divide; total revenue</li>
+            <li><span class="critic-check-ok" aria-hidden="true">✓</span> EPS vs. consensus rounded consistently with source release precision</li>
+          </ul>
+        </div>
+      </section>
+
       <section id="agents" hidden>
         <div class="conductor card" id="conductor-strip">
           <span class="conductor-dot" id="conductor-dot"></span>
@@ -212,10 +251,10 @@
           <span id="b-logo"></span>
           <span class="badge badge-primary" id="b-ticker"></span>
           <span class="badge badge-outline" id="b-quarter"></span>
-          <span class="badge badge-secondary">Critic approved</span>
+          <span class="badge badge-secondary" id="b-critic-badge">Critic approved</span>
           <span class="badge" id="b-beatmiss" hidden></span>
         </div>
-        <h2 id="b-verdict" class="verdict"></h2>
+        <h2 id="b-verdict" class="verdict">Briefing verdict</h2>
         <!-- Phase 1, Feature 3: find in this briefing. Shown by
              render() with the article; searches claims, facts and
              story only — never KPIs, diagram, fine print,
@@ -264,6 +303,22 @@
           <h3>Verified claims</h3>
           <div id="b-table"></div>
         </section>
+        <section class="card" id="sec-critic-log" hidden>
+          <div class="card-head">
+            <h3>Critic verification log</h3>
+            <span class="critic-pass-pill" id="critic-log-status">Passed</span>
+          </div>
+          <p class="rail-hint">Independent arithmetic checks executed by the Critic agent before the Writer drafts the narrative.</p>
+          <div class="table-wrap">
+            <table class="critic-log-table" id="b-critic-log">
+              <thead>
+                <tr><th>Check</th><th>Reported</th><th>Recomputed</th><th>Delta</th><th>Status</th></tr>
+              </thead>
+              <tbody id="b-critic-log-body"></tbody>
+            </table>
+          </div>
+        </section>
+
 
         <section class="card" id="sec-trend-table" hidden>
           <h3>Quarter trend — last 8 quarters</h3>
@@ -343,7 +398,7 @@
         <div id="comparison-headline"></div>
         <div class="card" id="growth-race-card" hidden>
           <h4>Revenue growth race (indexed)</h4>
-          <div class="chart-wrap"><canvas id="chart-growth-race" height="190"></canvas></div>
+          <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-growth-race" data-height="190"></div></div>
           <p class="chart-empty" id="chart-growth-race-empty">Fewer than 4 common quarters — no indexed chart.</p>
           <p class="meta">Indexed revenue (100 = first common quarter), from SEC filing facts. Not a price chart.</p>
         </div>
@@ -389,37 +444,37 @@
           <button type="button" class="chart-switch-btn" data-trend-metric="net_income">Net income</button>
           <button type="button" class="chart-switch-btn" data-trend-metric="ebitda">EBITDA</button>
         </div>
-        <div class="chart-wrap"><canvas id="chart-trend" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-trend" data-height="190"></div></div>
         <p class="chart-empty" id="chart-trend-empty">Run a briefing — this chart fills from its Scout facts.</p>
       </section>
 
       <section class="card chart-card" id="chart-growth-card">
         <h3>Growth, YoY</h3>
         <p class="rail-hint">Analyst YoY claims only. Missing bars mean the Analyst made no such claim.</p>
-        <div class="chart-wrap"><canvas id="chart-growth" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-growth" data-height="190"></div></div>
         <p class="chart-empty" id="chart-growth-empty">Run a briefing — this chart fills from its Analyst claims.</p>
       </section>
 
       <section class="card chart-card" id="chart-eps-card">
         <h3>EPS vs consensus</h3>
         <p class="rail-hint">Reported vs forecast, exactly as the Analyst claim states it.</p>
-        <div class="chart-wrap"><canvas id="chart-eps" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-eps" data-height="190"></div></div>
         <p class="chart-empty" id="chart-eps-empty">No EPS-vs-consensus claim in the latest run yet.</p>
-        <div class="chart-wrap chart-doughnut"><canvas id="chart-margin" height="150"></canvas></div>
+        <div class="chart-wrap chart-doughnut"><div class="chart-slot" data-chart-canvas="chart-margin" data-height="150"></div></div>
         <p class="chart-empty" id="chart-margin-empty">Operating margin appears here once the Analyst reports it.</p>
       </section>
 
       <section class="card chart-card" id="chart-vs-card">
         <h3>Total return vs <span id="chart-vs-metric">revenue</span></h3>
         <p class="rail-hint">Both series rebased to 0% at their first common quarter. Total return reinvests dividends at the ex-date close — an approximation.</p>
-        <div class="chart-wrap"><canvas id="chart-vs" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-vs" data-height="190"></div></div>
         <p class="chart-empty" id="chart-vs-empty">Run a briefing — this chart fills from the company's long history.</p>
       </section>
 
       <section class="card chart-card" id="chart-long-card">
         <h3>Long series: <span id="chart-long-metric">revenue</span></h3>
         <p class="rail-hint">Up to 40 quarters of the selected metric, from SEC filings.</p>
-        <div class="chart-wrap"><canvas id="chart-long" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-long" data-height="190"></div></div>
         <p class="chart-empty" id="chart-long-empty">Run a briefing — this chart fills from the company's long history.</p>
         <p class="meta" id="chart-long-read" hidden></p>
       </section>
@@ -443,7 +498,7 @@
       <section class="card rail-card" id="chart-cashreturn-card" hidden>
         <h3>Cash returned to shareholders</h3>
         <p class="rail-hint">Buybacks vs dividends by quarter, from SEC filings and Nasdaq. Amounts only — a taller bar is not a better company.</p>
-        <div class="chart-wrap"><canvas id="chart-cashreturn" height="190"></canvas></div>
+        <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-cashreturn" data-height="190"></div></div>
         <p class="chart-empty" id="chart-cashreturn-empty">Run a briefing — this chart fills from the company's history.</p>
         <p class="meta" id="b-cashreturn-footer" hidden></p>
       </section>
@@ -470,7 +525,7 @@
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Background: <a href="https://github.com/tsparticles/tsparticles">tsParticles</a> (MIT, slim bundle).
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
-    <a href="companies/">Browse the company directory</a>.</p>
+    <a href="companies/">Browse the company directory</a> · Updated Dec 2026 · Built for educational verification demos.</p>
     <p class="meta">Shortcuts: `/` focuses search · `Esc` closes overlays.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link">Glossary</button></p>
@@ -486,6 +541,6 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=7e2e9d44"></script>
+<script src="app.js?v=20261218a"></script>
 </body>
 </html>
