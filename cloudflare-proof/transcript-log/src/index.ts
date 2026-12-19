@@ -38,6 +38,7 @@ interface Env {
 	DB: D1Database;
 }
 
+const BUILD = "20261219a";
 const MAX_TICKER = 12;
 const MAX_LABEL = 80;
 const MAX_URL = 2000;
@@ -71,11 +72,22 @@ async function ensureTable(env: Env): Promise<void> {
 			UNIQUE(ticker, quarter_end, source_url)
 		)`,
 	).run();
+	// P2-17: age/lookup indexes (archive rows are retained by
+	// design — no prune here).
+	await env.DB.prepare(
+		"CREATE INDEX IF NOT EXISTS idx_transcripts_fetched ON transcripts (fetched_at)",
+	).run();
+	await env.DB.prepare(
+		"CREATE INDEX IF NOT EXISTS idx_transcripts_ticker ON transcripts (ticker, quarter_end)",
+	).run();
 }
 
-export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
+async function handle(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+
+		if (url.pathname === "/health" && request.method === "GET") {
+			return json({ status: "ok", service: "transcript-log", build: BUILD });
+		}
 
 		if (request.method === "OPTIONS") {
 			return new Response(null, { headers: CORS });
@@ -162,5 +174,15 @@ export default {
 		}
 
 		return json({ error: "not found" }, 404);
+}
+
+export default {
+	async fetch(request: Request, env: Env): Promise<Response> {
+		try {
+			return await handle(request, env);
+		} catch (e) {
+			console.error("transcript-log failed", e);
+			return json({ error: "internal error" }, 500);
+		}
 	},
 };

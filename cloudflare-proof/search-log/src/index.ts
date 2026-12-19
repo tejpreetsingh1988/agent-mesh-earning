@@ -27,6 +27,7 @@ interface Env {
 	DB: D1Database;
 }
 
+const BUILD = "20261219a";
 const MAX_QUERY = 100;
 const MAX_TICKER = 12;
 
@@ -52,11 +53,25 @@ async function ensureTable(env: Env): Promise<void> {
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		)`,
 	).run();
+	// P2-17: retention/stats by age without a table scan.
+	await env.DB.prepare(
+		"CREATE INDEX IF NOT EXISTS idx_searches_created ON searches (created_at)",
+	).run();
 }
 
-export default {
-	async fetch(request: Request, env: Env): Promise<Response> {
+async function pruneOld(env: Env): Promise<void> {
+	// 90-day search retention (P2-17).
+	await env.DB.prepare(
+		"DELETE FROM searches WHERE created_at < datetime('now', '-90 days')",
+	).run();
+}
+
+async function handle(request: Request, env: Env): Promise<Response> {
 		const url = new URL(request.url);
+
+		if (url.pathname === "/health" && request.method === "GET") {
+			return json({ status: "ok", service: "search-log", build: BUILD });
+		}
 
 		if (request.method === "OPTIONS") {
 			return new Response(null, { headers: CORS });
@@ -68,6 +83,12 @@ export default {
 				body = (await request.json()) as Record<string, unknown>;
 			} catch {
 				return json({ error: "invalid JSON" }, 400);
+			}
+			// Query length cap (P0-4a): stored query is at most
+			// MAX_QUERY chars; an absurdly long body field is
+			// rejected outright rather than silently truncated.
+			if (typeof body.query === "string" && body.query.length > 500) {
+				return json({ error: "query too long" }, 400);
 			}
 			const query =
 				typeof body.query === "string" ? body.query.trim().slice(0, MAX_QUERY) : "";
@@ -81,6 +102,10 @@ export default {
 				query,
 				ticker,
 			).run();
+			// Probabilistic retention prune (P2-17).
+			if (Math.random() < 0.05) {
+				try { await pruneOld(env); } catch { /* best-effort */ }
+			}
 			return json({ ok: true });
 		}
 
@@ -107,5 +132,15 @@ export default {
 		}
 
 		return json({ error: "not found" }, 404);
+}
+
+export default {
+	async fetch(request: Request, env: Env): Promise<Response> {
+		try {
+			return await handle(request, env);
+		} catch (e) {
+			console.error("search-log failed", e);
+			return json({ error: "internal error" }, 500);
+		}
 	},
 };

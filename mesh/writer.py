@@ -16,14 +16,21 @@ a deterministic story on any failure, or — with no OpenRouter key
 Critic-approved, the caller (Orchestrator) must not call Writer
 at all — Writer itself does not re-approve.
 """
+from datetime import datetime, timezone
+
 from .llm import build_story
-from .schemas import Analysis, Briefing, EvidencePack, SourceRef
+from .schemas import BUILD, SCHEMA_VERSION, Analysis, Briefing, EvidencePack, SourceRef
 
 
 def write_briefing(pack: EvidencePack, analysis: Analysis, trace_id: str,
                    story_result: dict | None = None, kpi_result: dict | None = None,
                    fine_print_result: dict | None = None) -> Briefing:
-    table = [{"claim": c.text, "value": c.value, "derivation": c.derivation} for c in analysis.claims]
+    # Structured claim identity rides the table rows too (additive;
+    # older frontends read claim/value/derivation only).
+    table = [{"claim": c.text, "value": c.value, "derivation": c.derivation,
+              "metric_id": c.metric_id, "kind": c.kind, "unit": c.unit,
+              "period": c.period, "basis": c.basis, "direction": c.direction,
+              "evidence_ids": list(c.evidence_ids)} for c in analysis.claims]
     price_claims = [c.text for c in analysis.claims if c.text.startswith("Regular-session close change")]
     market_reaction = price_claims[0] if price_claims else ""
 
@@ -72,4 +79,7 @@ def write_briefing(pack: EvidencePack, analysis: Analysis, trace_id: str,
         kpi_source_url=(kpi_result or {}).get("source_url", "") if isinstance(kpi_result, dict) else "",
         diagram=(kpi_result or {}).get("diagram") if isinstance(kpi_result, dict) else None,
         kpi_debug=(kpi_result or {}).get("debug", {}) if isinstance(kpi_result, dict) else {},
+        schema_version=SCHEMA_VERSION,
+        generated_at=datetime.now(timezone.utc).isoformat(),
+        build=BUILD,
     )

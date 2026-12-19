@@ -65,6 +65,75 @@ EXHIBIT_991_RE = re.compile(r"ex(?:hibit)?[-_]?99[-_.]?1", re.I)
 # AUV, ~14,000 chars in BROS) are lost by this cut - a thinner KPI
 # section is better than none, and a targeted second window is a
 # follow-up, not this batch.
+# P1-8 interim isolate cache: company_tickers.json is ~800KB
+# and every KPI/fine-print step used to refetch + rescan it.
+# Cache the ticker->CIK map in module state for the isolate's
+# life (TTL below); fineprint.py shares this cache via the
+# helpers here. Only the real fetchers populate it — injected
+# test fetchers bypass, so tests never see a stale map.
+TICKERS_CACHE_TTL_S = 6 * 3600
+_tickers_cache = {"at": 0.0, "map": None}
+
+
+def _cik_map(tickers) -> dict:
+    out = {}
+    for v in (tickers or {}).values():
+        if isinstance(v, dict) and v.get("ticker") and v.get("cik_str") is not None:
+            try:
+                out[str(v["ticker"]).upper()] = int(v["cik_str"])
+            except (TypeError, ValueError):
+                continue
+    return out
+
+
+def _cached_cik_map():
+    if _tickers_cache["map"] is not None and \
+            time.monotonic() - _tickers_cache["at"] < TICKERS_CACHE_TTL_S:
+        return _tickers_cache["map"]
+    return None
+
+
+async def cik_for_ticker_async(ticker: str, fetch_json=None, use_cache=None):
+    """CIK for ticker via company_tickers.json, isolate-cached.
+    fetch_json=None means the real fetcher (and the cache);
+    an injected fetcher bypasses the cache unless use_cache."""
+    t = ticker.strip().upper()
+    if use_cache is None:
+        use_cache = fetch_json is None
+    if fetch_json is None:
+        fetch_json = _afetch_json
+    if use_cache:
+        cached = _cached_cik_map()
+        if cached is not None:
+            return cached.get(t)
+    tickers = await fetch_json("https://www.sec.gov/files/company_tickers.json",
+                               headers=EDGAR_HEADERS)
+    mapping = _cik_map(tickers)
+    if use_cache and mapping:
+        _tickers_cache.update(at=time.monotonic(), map=mapping)
+    return mapping.get(t)
+
+
+def cik_for_ticker_sync(ticker: str, get_json=None, use_cache=None):
+    """Sync twin; get_json injectable. Cache is used by default
+    only for the real fetcher; a production caller with its own
+    getter (fineprint) opts in with use_cache=True, tests that
+    inject a fake stay uncached unless they ask."""
+    t = ticker.strip().upper()
+    if use_cache is None:
+        use_cache = get_json is None
+    if get_json is None:
+        get_json = _sync_get_json
+    if use_cache:
+        cached = _cached_cik_map()
+        if cached is not None:
+            return cached.get(t)
+    mapping = _cik_map(get_json("https://www.sec.gov/files/company_tickers.json"))
+    if use_cache and mapping:
+        _tickers_cache.update(at=time.monotonic(), map=mapping)
+    return mapping.get(t)
+
+
 RELEASE_TEXT_CAP = 6000
 MAX_KPIS = 12
 
@@ -411,18 +480,15 @@ def pick_earnings_8k(recent: dict, quarter_end_iso: str):
 
 
 async def fetch_release_text_async(ticker: str, quarter_end_iso: str,
-                                   fetch_json=_afetch_json, fetch_text=_afetch_text):
+                                   fetch_json=None, fetch_text=None):
     """(stripped release text, exhibit URL) for the quarter's
     earnings 8-K exhibit 99.1, or (None, "") when anything is
     missing. fetch_* are injectable for tests."""
-    t = ticker.strip().upper()
-    tickers = await fetch_json("https://www.sec.gov/files/company_tickers.json",
-                               headers=EDGAR_HEADERS)
-    cik = None
-    for v in (tickers or {}).values():
-        if isinstance(v, dict) and v.get("ticker") == t:
-            cik = int(v["cik_str"])
-            break
+    cik = await cik_for_ticker_async(ticker, fetch_json=fetch_json)
+    if fetch_json is None:
+        fetch_json = _afetch_json
+    if fetch_text is None:
+        fetch_text = _afetch_text
     if not cik:
         return None, ""
     subs = await fetch_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json",
@@ -466,13 +532,7 @@ def _sync_get_text(url: str) -> str:
 
 def fetch_release_text_sync(ticker: str, quarter_end_iso: str):
     """Sync twin of fetch_release_text_async (Docker path)."""
-    t = ticker.strip().upper()
-    tickers = _sync_get_json("https://www.sec.gov/files/company_tickers.json")
-    cik = None
-    for v in (tickers or {}).values():
-        if isinstance(v, dict) and v.get("ticker") == t:
-            cik = int(v["cik_str"])
-            break
+    cik = cik_for_ticker_sync(ticker)
     if not cik:
         return None, ""
     subs = _sync_get_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json")

@@ -36,6 +36,17 @@ function esc(s) {
 }
 
 function show(el, on) { if (el) el.hidden = !on; }
+// Shared timeout for non-stream fetches: a hung section fetch must
+// route into its existing failure-note path, not spin forever.
+// Never used for the SSE stream or the briefing POST (long-running);
+// an explicit caller signal (search abort) always wins.
+function elFetchTimeout(url, opts, ms) {
+  const o = { ...(opts || {}) };
+  if (!o.signal) {
+    try { if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) o.signal = AbortSignal.timeout(ms || 12000); } catch {}
+  }
+  return fetch(url, o);
+}
 // Shared CSV cell quoting + download (chart/compare/claims exports).
 function csvCell(v) {
   let t = String(v ?? "");
@@ -4196,7 +4207,7 @@ async function renderGrowthRace(tickers) {
   destroyChart("growth-race");
   const fetchHist = async (t) => {
     try {
-      const r = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(t)}&metric=total_revenue`);
+      const r = await elFetchTimeout(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(t)}&metric=total_revenue`);
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
@@ -4804,8 +4815,8 @@ async function renderOwnership(ticker) {
   if (ownershipCache[ticker]) { apply(ownershipCache[ticker]); markSectionOk("ownership", ticker); return; }
   try {
     const [nas, ver] = await Promise.allSettled([
-      fetch(`${ORCHESTRATOR_URL}/ownership?ticker=${encodeURIComponent(ticker)}`).then((r) => (r.ok ? r.json() : null)),
-      fetch(`${VERIDION_URL}?ticker=${encodeURIComponent(ticker)}&limit=25`, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)),
+      elFetchTimeout(`${ORCHESTRATOR_URL}/ownership?ticker=${encodeURIComponent(ticker)}`).then((r) => (r.ok ? r.json() : null)),
+      elFetchTimeout(`${VERIDION_URL}?ticker=${encodeURIComponent(ticker)}&limit=25`, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)),
     ]);
     const data = {
       insiders: nas.status === "fulfilled" && nas.value ? nas.value.insiders : null,
@@ -4979,7 +4990,7 @@ async function renderHistory(ticker) {
   };
   if (historyCache[key]) { apply(historyCache[key]); markSectionOk("history", ticker); return; }
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(metric)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(metric)}`);
     if (!resp.ok) throw new Error(`history ${resp.status}`);
     const payload = await resp.json();
     historyCache[key] = payload;
@@ -5066,7 +5077,7 @@ async function renderFilings(ticker) {
   if (!sec || !ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
   show(sec, false);
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/filings?ticker=${encodeURIComponent(ticker)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/filings?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) { markSectionFailed("filings", ticker); return; }
     const data = await resp.json();
     if (!data || data.error || !data.filings) { markSectionFailed("filings", ticker); return; }
@@ -5109,7 +5120,7 @@ async function renderNews(ticker) {
   if (!sec || !ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
   show(sec, false);
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/news?ticker=${encodeURIComponent(ticker)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/news?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) { markSectionFailed("news", ticker); return; }
     const data = await resp.json();
     if (!data || data.error) { markSectionFailed("news", ticker); return; }
@@ -5133,7 +5144,7 @@ async function renderTrendTable(ticker) {
   show(sec, false);
   const fetchHist = async (m) => {
     try {
-      const r = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(m)}`);
+      const r = await elFetchTimeout(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(m)}`);
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
@@ -5179,7 +5190,7 @@ async function renderDividends(ticker) {
   if (!sec || !ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
   show(sec, false);
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) { markSectionFailed("dividends", ticker); return; }
     const data = await resp.json();
     if (!data || data.error) { markSectionFailed("dividends", ticker); return; }
@@ -5218,7 +5229,7 @@ async function renderShareholderYield(ticker) {
   if (!sec || !ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
   show(sec, false);
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/shareholder-yield?ticker=${encodeURIComponent(ticker)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/shareholder-yield?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) { markSectionFailed("yield", ticker); return; }
     const data = await resp.json();
     if (!data || data.error) { markSectionFailed("yield", ticker); return; }
@@ -5245,7 +5256,7 @@ async function renderPastReactions(ticker) {
   if (!sec || !ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
   show(sec, false);
   try {
-    const resp = await fetch(`${ORCHESTRATOR_URL}/past-reactions?ticker=${encodeURIComponent(ticker)}`);
+    const resp = await elFetchTimeout(`${ORCHESTRATOR_URL}/past-reactions?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) { markSectionFailed("past-reactions", ticker); return; }
     const data = await resp.json();
     if (!data || data.error) { markSectionFailed("past-reactions", ticker); return; }
@@ -5324,13 +5335,13 @@ async function renderCashReturn(ticker) {
   destroyChart("cashreturn");
   const fetchHist = async (m) => {
     try {
-      const r = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(m)}`);
+      const r = await elFetchTimeout(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(ticker)}&metric=${encodeURIComponent(m)}`);
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
   const fetchDivs = async () => {
     try {
-      const r = await fetch(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
+      const r = await elFetchTimeout(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
@@ -5379,7 +5390,7 @@ async function renderUnitEconomics(tickers) {
   if (!box) return;
   const fetchHist = async (t, m) => {
     try {
-      const r = await fetch(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(t)}&metric=${encodeURIComponent(m)}`);
+      const r = await elFetchTimeout(`${ORCHESTRATOR_URL}/history?ticker=${encodeURIComponent(t)}&metric=${encodeURIComponent(m)}`);
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
@@ -5662,7 +5673,7 @@ const LOG_URL = "https://mesh-search-log-proof.tejpreetsingh1988.workers.dev";
 // Rows store only the query text, the picked ticker, and a timestamp.
 function logSearch(query, ticker) {
   try {
-    fetch(LOG_URL + "/log", {
+    elFetchTimeout(LOG_URL + "/log", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, ticker: ticker || null }),
@@ -5718,7 +5729,7 @@ function logoUrl(ticker) {
 
 function logoImg(ticker, cls) {
   const t = String(ticker || "").toUpperCase();
-  return `<img src="${logoUrl(t)}" alt="" class="${cls}" width="28" height="28" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-logo-ticker="${esc(t)}" onload="logoCheckLoaded(this, this.dataset.logoTicker)" onerror="logoFallback(this, this.dataset.logoTicker)">`;
+  return `<img src="${logoUrl(t)}" alt="" class="${cls}" width="28" height="28" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-logo-ticker="${esc(t)}">`;
 }
 function logoCheckLoaded(img, ticker) {
   if (!img || !img.complete || img.naturalWidth < 4 || img.naturalHeight < 4) {
@@ -5735,6 +5746,22 @@ function logoFallback(img, ticker) {
   // .logo-monogram-neutral class so it follows the theme.
   span.setAttribute("aria-hidden", "true");
   img.replaceWith(span);
+}
+
+// Delegated logo load/error handling (capture phase: load/error
+// do not bubble). Replaces inline onload/onerror attributes; the
+// fallback behaviour is unchanged. A DOMContentLoaded sweep covers
+// any static logo that finished (or failed) before insertion.
+if (typeof document !== "undefined" && !document.__elLogoDelegated) {
+  document.__elLogoDelegated = true;
+  const logoTarget = (e) => (e.target && e.target.tagName === "IMG" && e.target.dataset && e.target.dataset.logoTicker) ? e.target : null;
+  document.addEventListener("load", (e) => { const img = logoTarget(e); if (img) logoCheckLoaded(img, img.dataset.logoTicker); }, true);
+  document.addEventListener("error", (e) => { const img = logoTarget(e); if (img) logoFallback(img, img.dataset.logoTicker); }, true);
+  const sweepLogos = () => document.querySelectorAll("img[data-logo-ticker]").forEach((img) => {
+    if (img.complete && (img.naturalWidth < 4 || img.naturalHeight < 4)) logoFallback(img, img.dataset.logoTicker);
+  });
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sweepLogos);
+  else sweepLogos();
 }
 
 function renderSearchResults(matches, query, fallback = false) {
@@ -6362,7 +6389,7 @@ async function renderCalendarGrid() {
   box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
   try {
     const [resp, dir] = await Promise.all([
-      fetch(`${ORCHESTRATOR_URL}/calendar?month=${monthIso}`),
+      elFetchTimeout(`${ORCHESTRATOR_URL}/calendar?month=${monthIso}`),
       loadDirectory(),
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
@@ -6521,7 +6548,7 @@ async function renderCalendarWeek() {
   box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
   try {
     const [resp, dir] = await Promise.all([
-      fetch(`${ORCHESTRATOR_URL}/calendar?week=${mondayIso}`),
+      elFetchTimeout(`${ORCHESTRATOR_URL}/calendar?week=${mondayIso}`),
       loadDirectory(),
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
@@ -6789,7 +6816,7 @@ async function renderRecentSearches() {
   if (!wrap || !chips) return;
   try {
     const [resp, dir] = await Promise.all([
-      fetch(LOG_URL + "/recent?limit=40"),
+      elFetchTimeout(LOG_URL + "/recent?limit=40"),
       loadDirectory(),
     ]);
     if (!resp.ok) { show(wrap, false); return; }
@@ -6830,7 +6857,7 @@ async function renderMostSearched() {
   const chips = $("most-chips");
   if (!wrap || !chips) return;
   try {
-    const resp = await fetch(LOG_URL + "/stats");
+    const resp = await elFetchTimeout(LOG_URL + "/stats");
     if (!resp.ok) { show(wrap, false); return; }
     const body = await resp.json();
     const top = (body.top || []).filter((t) => t.query && t.count > 0).slice(0, 8);
@@ -9512,6 +9539,32 @@ function elApplyLayout(name) {
   const rt = $("reader-toggle"); if (rt) rt.textContent = EL_READER_LABELS[cfg.reader];
   elSyncLayoutPressed();
 }
+// Speech text: expand symbols/abbreviations for TTS, and protect
+// decimals + abbreviations so sentence splitting never breaks
+// "31.2%" or "e.g." into fragments.
+function elSpeechExpand(text) {
+  return String(text || "")
+    .replace(/\$\s*([\d,]+(?:\.\d+)?)\s*(B|bn|billion)\b/gi, "$1 billion dollars")
+    .replace(/\$\s*([\d,]+(?:\.\d+)?)\s*(M|mm|million)\b/gi, "$1 million dollars")
+    .replace(/\$\s*([\d,]+(?:\.\d+)?)\s*(K|thousand)\b/gi, "$1 thousand dollars")
+    .replace(/\$\s*([\d,]+(?:\.\d+)?)/g, "$1 dollars")
+    .replace(/([\d.]+)\s*%/g, "$1 percent")
+    .replace(/\bpp\b/gi, "percentage points")
+    .replace(/\bbps\b/gi, "basis points")
+    .replace(/\bYoY\b/gi, "year over year")
+    .replace(/\bQoQ\b/gi, "quarter over quarter")
+    .replace(/\bvs\.?(?=\s|$)/gi, "versus");
+}
+function elSpeechSentences(text) {
+  const DOT = "\u0001";
+  const guarded = elSpeechExpand(text)
+    .replace(/(\d)\.(\d)/g, `$1${DOT}$2`)
+    .replace(/\b(e\.g|i\.e|etc|vs|Mr|Mrs|Ms|Dr|Inc|Corp|Ltd|U\.S|U\.K|approx|fig|no)\./gi,
+      (m) => m.replace(/\./g, DOT))
+    .replace(/\b([A-Z])\.(?=\s*[A-Z])/g, `$1${DOT}`);
+  const parts = guarded.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g) || [guarded];
+  return parts.map((x) => x.split(DOT).join(".").trim()).filter(Boolean);
+}
 document.addEventListener("click", e => {
   const tpl = e.target && e.target.closest && e.target.closest("[data-layout-template]");
   if (tpl) { elApplyLayout(tpl.dataset.layoutTemplate); return; }
@@ -9525,9 +9578,11 @@ document.addEventListener("click", e => {
     btn.textContent = "■ Stop ~1-minute brief"; btn.setAttribute("aria-pressed", "true");
     if (window.speechSynthesis) {
       speechSynthesis.cancel();
-      const sentences = text.match(/[^.!?]+[.!?]+|\S[^.!?]*$/g) || [text];
+      const sentences = elSpeechSentences(text);
+      const docLang = (document.documentElement && document.documentElement.lang) || "";
       sentences.forEach((sent, i) => {
-        const u = new SpeechSynthesisUtterance(sent.trim()); u.rate = 1.05;
+        const u = new SpeechSynthesisUtterance(sent); u.rate = 1.05;
+        if (docLang) u.lang = docLang;
         if (i === sentences.length - 1) { u.onend = () => { if (gen === elAudioGen) elStopAudio(); }; u.onerror = u.onend; }
         speechSynthesis.speak(u);
       });
@@ -9601,38 +9656,120 @@ function el2CanonicalReceipt(b) {
   const claims = elClaims(b).map(c => ({ text: c.text, value: c.value ?? null, derivation: c.derivation }));
   const w = withheldInfo(b);
   const withheld = ((w && w.items) || []).map(it => ({ text: String(it.text || it.claim || ""), reasons: (Array.isArray(it.reasons) ? it.reasons : [it.reason || ""]).map(String) }));
-  return { v: 1, ticker: String(b.ticker || "").toUpperCase(), quarter: b.quarter_label || "", claims, withheld, sources: (b.sources || []).map(String) };
+  return { v: 2, ticker: String(b.ticker || "").toUpperCase(), quarter: b.quarter_label || "", claims, withheld, sources: (b.sources || []).map(String) };
 }
-async function el2Fingerprint(obj) {
+// Canonical JSON: object keys sorted recursively (arrays keep order),
+// so key order in a pasted receipt cannot change its fingerprint.
+function el2CanonicalJson(v) {
+  if (Array.isArray(v)) return "[" + v.map(x => x === undefined ? "null" : el2CanonicalJson(x)).join(",") + "]";
+  if (v && typeof v === "object") return "{" + Object.keys(v).filter(k => v[k] !== undefined).sort()
+    .map(k => JSON.stringify(k) + ":" + el2CanonicalJson(v[k])).join(",") + "}";
+  return JSON.stringify(v === undefined ? null : v);
+}
+async function el2Fingerprint(obj, legacy) {
   if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return null;
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(obj)));
+  // v1 receipts were fingerprinted over plain JSON.stringify; v2+
+  // over canonical JSON. Verify dispatches on the receipt version.
+  const text = legacy ? JSON.stringify(obj) : el2CanonicalJson(obj);
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
 }
-function el2OmissionHtml(b, parsed) {
+function el2OmissionHtml(b, parsed, claims) {
   const w = withheldInfo(b);
-  const wText = ((w && w.items) || []).map(it => String(it.text || it.claim || "")).join(" ").toLowerCase();
-  const checks = [["Revenue growth", /revenue.*(growth|yoy)|revenue growth/i], ["EPS vs consensus", /eps.*consensus|consensus.*eps/i],
-    ["Operating margin", /operating margin/i], ["Free cash flow", /free cash flow/i], ["Operating cash flow", /operating cash flow|cash from operations/i],
-    ["Buybacks / shareholder return", /buyback|repurchase|shareholder return/i], ["Guidance", /guidance|outlook/i]];
+  const wText = ((w && w.items) || []).map(it =>
+    [it.text || it.claim || "", ...(Array.isArray(it.reasons) ? it.reasons : [it.reason || ""])].join(" ")).join(" ").toLowerCase();
+  const checks = [["Revenue growth", /revenue.*(growth|yoy|year over year)|growth.*revenue|top.?line.*(growth|yoy)/i],
+    ["EPS vs consensus", /eps.*(consensus|estimate|expected|beat|miss)|consensus.*eps|earnings per share.*(consensus|estimate)/i],
+    ["Operating margin", /(operating|op\.?|ebit|segment) margin|margin (expansion|compression|change|delta)|Δ\s*margin/i],
+    ["Free cash flow", /free cash flow|\bfcf\b/i],
+    ["Operating cash flow", /operating cash flow|cash (from|provided by) operations|cash flow from operating|\bocf\b/i],
+    ["Buybacks / shareholder return", /buyback|repurchase|shareholder return|capital return/i],
+    ["Guidance", /guidance|outlook/i]];
+  // Name-match against metric + full claim text + derivation: a check
+  // worded differently can still be missed, so absence is never asserted.
+  const haystacks = parsed.map((p, i) => `${p.metric} ${p.detail || ""} ${(claims && claims[i] && claims[i].text) || ""} ${p.derivation || ""}`);
   const rows = checks.map(([label, re]) => {
-    const present = parsed.some(p => re.test(p.metric));
+    const present = haystacks.some(h => re.test(h));
     const withheldHit = !present && re.test(wText);
-    const state = present ? "✓ present" : withheldHit ? "⦸ withheld" : "— absent";
-    return `<li><strong>${esc(label)}</strong> <span class="meta">${state}${present ? "" : withheldHit ? " — a matching claim failed Critic checking" : " — not in this briefing; silence is not “fine”"}</span></li>`;
+    const state = present ? "✓ found by name-match"
+      : withheldHit ? "⦸ not in verified claims — name-match in withheld items (a matching claim failed Critic checking)"
+      : "— not found by name-match in verified or withheld claims; it may be worded differently, and silence is not “fine”";
+    return `<li><strong>${esc(label)}</strong> <span class="meta">${state}</span></li>`;
   }).join("");
   return `<section class="novel-card"><h4>What wasn't checked — omission map</h4><ul class="flag-list">${rows}</ul>
-    <p class="meta">Present ≠ good, absent ≠ bad: this only shows which expected checks this briefing does and does not contain.</p></section>`;
+    <p class="meta">Name-match only: “not found” means no claim matched these names, not that the topic is absent or fine. Present ≠ good either.</p></section>`;
 }
-function el2TensionHtml(parsed) {
+function el2Arrow(v) { return v > 0 ? "▲" : v < 0 ? "▼" : "→"; }
+function el2MoneyFromText(text) {
+  const m = String(text || "").match(/\$\s*([\d,]+(?:\.\d+)?)\s*(B|bn|billion|M|mm|million|K|thousand)?\b/i);
+  if (!m) return null;
+  const scale = /^(b|bn|billion)$/i.test(m[2] || "") ? 1e9 : /^(m|mm|million)$/i.test(m[2] || "") ? 1e6
+    : /^(k|thousand)$/i.test(m[2] || "") ? 1e3 : 1;
+  const v = Number(m[1].replace(/,/g, "")) * scale;
+  return Number.isFinite(v) ? v : null;
+}
+function el2FactPair(facts, reA, reB) {
+  // Latest period carrying BOTH facts, same unit where units are stated.
+  const collect = (re) => { const m = new Map();
+    (facts || []).forEach(f => { if (f && re.test(f.metric || "") && f.period && elNum(f.value) !== null)
+      m.set(String(f.period), { v: elNum(f.value), unit: String(f.unit || "").toUpperCase() }); });
+    return m; };
+  const a = collect(reA), z = collect(reB);
+  const periods = [...a.keys()].filter(per => z.has(per)).sort().reverse();
+  for (const per of periods) {
+    const av = a.get(per), zv = z.get(per);
+    if (av.unit && zv.unit && av.unit !== zv.unit) continue;
+    return { period: per, a: av.v, z: zv.v };
+  }
+  return null;
+}
+function el2TensionHtml(parsed, facts, claims) {
+  // Like-with-like only: growth vs Δmargin (never margin level),
+  // EPS surprise sign vs FCF growth sign, buybacks vs FCF as a ratio.
   const find = (re) => parsed.find(p => re.test(p.metric) && p.valueNum !== null);
-  const pairs = [
-    ["Top line vs profitability", find(/revenue.*(growth|yoy)/i), find(/operating margin/i)],
-    ["EPS surprise vs cash generation", find(/eps vs consensus/i), find(/operating cash flow.*(growth|yoy)|free cash flow.*(growth|yoy)/i)],
-    ["Buybacks vs free cash flow", find(/buyback|repurchase/i), find(/free cash flow/i)],
-  ].filter(([, a, z]) => a && z && a.valueNum !== 0 && z.valueNum !== 0 && (a.valueNum > 0) !== (z.valueNum > 0));
-  if (!pairs.length) return `<section class="novel-card"><h4>Tension map</h4><p class="meta">No directional tensions among the verified claims checked (revenue/margin, EPS/cash, buybacks/FCF).</p></section>`;
-  return `<section class="novel-card"><h4>Tension map — numbers arguing with each other</h4>${pairs.map(([label, a, z]) =>
-    `<div class="tension-row"><strong>${esc(label)}</strong><div class="tension-sides"><span>▲ ${esc(a.metric)}: ${esc(a.value)}</span><span>▼ ${esc(z.metric)}: ${esc(z.value)}</span></div>
+  const rows = [];
+  const rev = find(/revenue.*(growth|yoy|year over year)/i);
+  const md = typeof elMarginDelta === "function" ? elMarginDelta(facts) : null;
+  if (rev && md && rev.valueNum !== 0 && md.dMarginPp !== 0 && (rev.valueNum > 0) !== (md.dMarginPp > 0))
+    rows.push(["Top line vs profitability",
+      `${el2Arrow(rev.valueNum)} ${rev.metric}: ${rev.value}`,
+      `${el2Arrow(md.dMarginPp)} Δoperating margin: ${md.dMarginPp >= 0 ? "+" : ""}${md.dMarginPp.toFixed(2)}pp (${md.prev} → ${md.now})`]);
+  const eps = find(/eps.*(consensus|estimate)|consensus.*eps/i);
+  let fcfGrowth = find(/(free cash flow|\bfcf\b).*(growth|yoy|year over year)/i);
+  let fcfGrowthLabel = fcfGrowth ? `${fcfGrowth.metric}: ${fcfGrowth.value}` : "";
+  let fcfGrowthNum = fcfGrowth ? fcfGrowth.valueNum : null;
+  if (fcfGrowthNum === null) {
+    const fcfFacts = (facts || []).filter(f => f && /free cash flow/i.test(f.metric || "") && f.period && elNum(f.value) !== null)
+      .sort((x, y) => String(x.period).localeCompare(String(y.period)));
+    const last = fcfFacts[fcfFacts.length - 1], prev = fcfFacts[fcfFacts.length - 2];
+    if (last && prev && String(last.period) !== String(prev.period) && elNum(prev.value) !== 0
+        && String(last.unit || "").toUpperCase() === String(prev.unit || "").toUpperCase()) {
+      fcfGrowthNum = (elNum(last.value) - elNum(prev.value)) / Math.abs(elNum(prev.value)) * 100;
+      fcfGrowthLabel = `Free cash flow growth: ${fcfGrowthNum >= 0 ? "+" : ""}${fcfGrowthNum.toFixed(1)}% (${prev.period} → ${last.period}, from Scout facts)`;
+    }
+  }
+  if (eps && fcfGrowthNum !== null && eps.valueNum !== 0 && fcfGrowthNum !== 0 && (eps.valueNum > 0) !== (fcfGrowthNum > 0))
+    rows.push(["EPS surprise vs cash generation",
+      `${el2Arrow(eps.valueNum)} ${eps.metric}: ${eps.value}`,
+      `${el2Arrow(fcfGrowthNum)} ${fcfGrowthLabel}`]);
+  const pair = el2FactPair(facts, /buyback|repurchase/i, /free cash flow/i);
+  let bb = pair ? pair.a : null, fcf = pair ? pair.z : null, bbPeriod = pair ? pair.period : "";
+  if (bb === null || fcf === null) {
+    const bbClaim = parsed.findIndex(p => /buyback|repurchase/i.test(p.metric));
+    const fcfClaim = parsed.findIndex(p => /free cash flow|\bfcf\b/i.test(p.metric) && !/(growth|yoy)/i.test(p.metric));
+    if (bbClaim >= 0 && fcfClaim >= 0 && claims) {
+      bb = el2MoneyFromText(`${parsed[bbClaim].detail} ${(claims[bbClaim] || {}).text || ""}`);
+      fcf = el2MoneyFromText(`${parsed[fcfClaim].detail} ${(claims[fcfClaim] || {}).text || ""}`);
+      bbPeriod = parsed[bbClaim].period !== "—" ? parsed[bbClaim].period : "";
+    }
+  }
+  if (bb !== null && fcf !== null && fcf > 0 && bb / fcf > 1)
+    rows.push(["Buybacks vs free cash flow",
+      `▲ Buybacks: ${typeof fmtMoney === "function" ? fmtMoney(bb) : bb}${bbPeriod ? ` (${bbPeriod})` : ""}`,
+      `▼ Free cash flow: ${typeof fmtMoney === "function" ? fmtMoney(fcf) : fcf} — buybacks are ${Math.round(bb / fcf * 100)}% of FCF`]);
+  if (!rows.length) return `<section class="novel-card"><h4>Tension map</h4><p class="meta">No like-with-like tensions found among the checks that could run (revenue growth vs Δmargin, EPS surprise vs FCF growth, buybacks vs FCF ratio). Checks without matching inputs are skipped, not passed.</p></section>`;
+  return `<section class="novel-card"><h4>Tension map — numbers arguing with each other</h4>${rows.map(([label, a, z]) =>
+    `<div class="tension-row"><strong>${esc(label)}</strong><div class="tension-sides"><span>${esc(a)}</span><span>${esc(z)}</span></div>
      <p class="meta">Both verified; the tension is the question, not a conclusion.</p></div>`).join("")}</section>`;
 }
 function el2ConcentrationHtml(claims, facts) {
@@ -9660,21 +9797,56 @@ function el2HeatmapHtml(facts) {
   const head = periods.map(p => `<th scope="col">${esc(p.slice(0, 10))}</th>`).join("");
   const body = metrics.map(([m, mp]) => `<tr><th scope="row">${esc(String(m).slice(0, 34))}</th>${periods.map(p => {
     const f = mp.get(p); const traced = f && factSourceLine(f);
-    return `<td class="heat ${f ? (traced ? "heat-traced" : "heat-fact") : "heat-gap"}" title="${esc(m)} ${esc(p)}: ${f ? (traced ? "traced SEC fact" : "fact, no full source line") : "no fact — checks needing it could not run"}">${f ? "●" : "○"}</td>`; }).join("")}</tr>`).join("");
+    const glyph = f ? (traced ? "●" : "◐") : "○";
+    const state = f ? (traced ? "traced SEC fact" : "fact, no full source line") : "gap — no fact, checks needing it could not run";
+    return `<td class="heat ${f ? (traced ? "heat-traced" : "heat-fact") : "heat-gap"}" role="img" aria-label="${esc(m)} ${esc(p)}: ${state}" title="${esc(m)} ${esc(p)}: ${state}">${glyph}</td>`; }).join("")}</tr>`).join("");
   return `<section class="novel-card novel-wide"><h4>Evidence coverage heatmap</h4>
     <div class="table-wrap"><table class="heat-table"><thead><tr><th scope="col">Metric</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
-    <p class="meta">● traced SEC fact · ● fact without full source line · ○ gap. Gaps explain “?” rows in the quality checklist. Top ${metrics.length} metrics by coverage, last ${periods.length} periods.</p></section>`;
+    <p class="meta">Legend: <span aria-hidden="true">●</span> traced SEC fact · <span aria-hidden="true">◐</span> fact without full source line · <span aria-hidden="true">○</span> gap (no fact). Gaps explain “?” rows in the quality checklist. Top ${metrics.length} metrics by coverage, last ${periods.length} periods.</p></section>`;
 }
-function el2BasisGapHtml(parsed) {
+function el2BasisUnit(p, claim) {
+  // Unit class + value normalised to a common scale, or null.
+  // $B/$M/$K convert to dollars; % and pp stay distinct classes.
+  const text = `${p.metric} ${p.detail || ""} ${(claim && claim.text) || ""}`;
+  if (p.valueNum === null) return null;
+  if (/\bpp\b|percentage points/i.test(text)) return { unit: "pp", v: p.valueNum };
+  if (/\bbps\b|basis points/i.test(text)) return { unit: "bps", v: p.valueNum };
+  if (String(p.value).endsWith("%") || /%|percent/i.test(text)) return { unit: "pct", v: p.valueNum };
+  const money = el2MoneyFromText(text);
+  if (money !== null) return { unit: "usd", v: money };
+  const scaleWord = text.match(/\(\s*\$?\s*(B|bn|billion|M|mm|million|K|thousand)\s*\)/i);
+  if (scaleWord) {
+    const scale = /^(b|bn|billion)$/i.test(scaleWord[1]) ? 1e9 : /^(m|mm|million)$/i.test(scaleWord[1]) ? 1e6 : 1e3;
+    return { unit: "usd", v: p.valueNum * scale };
+  }
+  if (/\$/.test(text)) return { unit: "usd", v: p.valueNum };
+  return { unit: "bare", v: p.valueNum };
+}
+function el2BasisGapHtml(parsed, claims) {
   const groups = new Map();
-  parsed.forEach(p => { const stem = p.metric.toLowerCase().replace(/\(.*?\)/g, "").replace(/\b(gaap|adjusted|non-gaap|reported)\b/g, "").replace(/\s+/g, " ").trim();
-    if (!groups.has(stem)) groups.set(stem, []); groups.get(stem).push(p); });
-  const rows = [...groups.values()].filter(g => g.length > 1 && new Set(g.map(p => p.value)).size > 1).slice(0, 5);
+  parsed.forEach((p, i) => { const stem = p.metric.toLowerCase().replace(/\(.*?\)/g, "").replace(/\b(gaap|adjusted|non-gaap|reported)\b/g, "").replace(/\s+/g, " ").trim();
+    if (!groups.has(stem)) groups.set(stem, []); groups.get(stem).push({ p, claim: claims && claims[i] }); });
+  const rows = [...groups.values()].filter(g => g.length > 1 && new Set(g.map(({ p }) => p.value)).size > 1).slice(0, 5);
   if (!rows.length) return `<section class="novel-card"><h4>Basis gaps &amp; duplicates</h4><p class="meta">No metric appears with two different values in this briefing.</p></section>`;
   return `<section class="novel-card"><h4>Basis gaps &amp; duplicates</h4><ul class="flag-list">${rows.map(g => {
-    const nums = g.map(p => p.valueNum).filter(v => v !== null);
-    const gap = nums.length > 1 ? ` <span class="meta">(spread ${(Math.max(...nums) - Math.min(...nums)).toFixed(2)} on the shown scale — check GAAP vs adjusted basis before comparing)</span>` : "";
-    return `<li>${g.map(p => `<strong>${esc(p.metric)}: ${esc(p.value)}</strong>`).join(" vs ")}${gap}</li>`; }).join("")}</ul></section>`;
+    const units = g.map(({ p, claim }) => el2BasisUnit(p, claim));
+    const kinds = new Set(g.map(({ p }) => p.kind));
+    const unitClasses = new Set(units.filter(Boolean).map(u => u.unit));
+    let gap = "";
+    // Spread only like-with-like: every value parsed, one unit class
+    // (after $B/$M conversion), one claim kind. Otherwise list only.
+    if (units.every(Boolean) && unitClasses.size === 1 && kinds.size === 1) {
+      const vals = units.map(u => u.v), spread = Math.max(...vals) - Math.min(...vals);
+      const unit = [...unitClasses][0];
+      const shown = unit === "usd" && typeof fmtMoney === "function" ? fmtMoney(spread)
+        : unit === "pct" ? `${spread.toFixed(2)}pp` : `${spread.toFixed(2)}${unit === "pp" ? "pp" : unit === "bps" ? "bps" : ""}`;
+      gap = spread === 0
+        ? ` <span class="meta">(same value after unit conversion — no gap)</span>`
+        : ` <span class="meta">(spread ${shown} on a common scale — check GAAP vs adjusted basis before comparing)</span>`;
+    } else {
+      gap = ` <span class="meta">(values listed only — units/kinds differ (${[...unitClasses].join(", ") || "unparsed"}${kinds.size > 1 ? "; kinds " + [...kinds].join(", ") : ""}), so no spread is computed)</span>`;
+    }
+    return `<li>${g.map(({ p }) => `<strong>${esc(p.metric)}: ${esc(p.value)}</strong>`).join(" vs ")}${gap}</li>`; }).join("")}</ul></section>`;
 }
 function el2StrictnessHtml() {
   try {
@@ -9687,13 +9859,15 @@ function el2StrictnessHtml() {
       <p class="meta">The Critic withheld claims in ${withW} of ${saved.length} briefings saved in this browser${strictest ? `; strictest: ${esc(strictest.t)} ${esc(strictest.q)} (${strictest.n} withheld)` : ""}. Device-local history, not a market statistic.</p></section>`;
   } catch { return ""; }
 }
-function el2Questions(b, parsed) {
+function el2Questions(b, parsed, facts) {
   const qs = [];
   const w = withheldInfo(b);
   ((w && w.items) || []).slice(0, 3).forEach(it => qs.push(`A claim was withheld by verification (“${String(it.text || it.claim || "").slice(0, 110)}”) — what is the correct figure and its filing source?`));
   const find = (re) => parsed.find(p => re.test(p.metric) && p.valueNum !== null);
-  const rev = find(/revenue.*(growth|yoy)/i), margin = find(/operating margin/i), eps = find(/eps vs consensus/i);
-  if (rev && margin && (rev.valueNum > 0) !== (margin.valueNum > 0)) qs.push(`Revenue growth is ${rev.value} while operating margin is ${margin.value} — what explains the divergence, and is it price, mix, or cost?`);
+  const rev = find(/revenue.*(growth|yoy|year over year)/i), eps = find(/eps.*(consensus|estimate)|consensus.*eps/i);
+  const md = typeof elMarginDelta === "function" ? elMarginDelta(facts) : null;
+  if (rev && md && rev.valueNum !== 0 && md.dMarginPp !== 0 && (rev.valueNum > 0) !== (md.dMarginPp > 0))
+    qs.push(`Revenue growth is ${rev.value} while operating margin moved ${md.dMarginPp >= 0 ? "+" : ""}${md.dMarginPp.toFixed(2)}pp (${md.prev} → ${md.now}) — what explains the divergence, and is it price, mix, or cost?`);
   if (eps) qs.push(`EPS vs consensus printed ${eps.value} (${eps.period}) — how much was operating performance versus buybacks, tax, or one-offs?`);
   elGuidanceItems(b).slice(0, 2).forEach(g => qs.push(`On guidance (“${g.slice(0, 120)}”) — what assumptions would make you raise or cut it next quarter?`));
   const growth = parsed.filter(p => p.kind === "growth" && p.valueNum !== null).sort((a, z) => Math.abs(z.valueNum) - Math.abs(a.valueNum))[0];
@@ -9706,20 +9880,20 @@ function el2InjectNovel(b) {
   const grid = host.querySelector(".novel-grid"); if (!grid || grid.querySelector("[data-el2]")) return;
   const claims = elClaims(b), parsed = claims.map(c => parseClaim(c));
   const facts = Array.isArray(renderFacts) ? renderFacts : [];
-  const questions = el2Questions(b, parsed);
+  const questions = el2Questions(b, parsed, facts);
   const wrap = document.createElement("div");
   wrap.dataset.el2 = "1"; wrap.className = "novel-el2";
   wrap.innerHTML = `
-   <section class="novel-card"><h4>Signed Trust Receipt</h4>
-     <p class="meta">SHA-256 fingerprint of this briefing's claims, withheld items and sources. It proves a copy matches what published here — not that the numbers are correct.</p>
+   <section class="novel-card"><h4>Trust Receipt (fingerprint, not a signature)</h4>
+     <p class="meta">SHA-256 fingerprint of this briefing's claims, withheld items and sources. A matching fingerprint only shows a copy is internally consistent with its own fingerprint — it does not prove Earnings Ledger published it, and not that the numbers are correct. Compare against the fingerprint shown here for the displayed briefing.</p>
      <p><code class="receipt-fp" role="status">computing…</code></p>
-     <div class="el2-row"><button type="button" class="btn-secondary" data-el2-copy>Copy receipt JSON</button></div>
+     <div class="el2-row"><button type="button" class="btn-secondary" data-el2-copy disabled aria-disabled="true">Copy receipt JSON</button></div>
      <label class="meta" for="receipt-verify-input">Verify a receipt you received</label>
      <textarea id="receipt-verify-input" rows="3" placeholder="Paste receipt JSON…"></textarea>
      <div class="el2-row"><button type="button" class="btn-secondary" data-el2-verify>Verify</button>
      <span class="meta" data-el2-verify-out role="status" aria-live="polite"></span></div></section>
-   ${el2OmissionHtml(b, parsed)}${el2TensionHtml(parsed)}${el2ConcentrationHtml(claims, facts)}
-   ${el2HeatmapHtml(facts)}${el2BasisGapHtml(parsed)}${el2StrictnessHtml()}
+   ${el2OmissionHtml(b, parsed, claims)}${el2TensionHtml(parsed, facts, claims)}${el2ConcentrationHtml(claims, facts)}
+   ${el2HeatmapHtml(facts)}${el2BasisGapHtml(parsed, claims)}${el2StrictnessHtml()}
    <section class="novel-card"><h4>Earnings-call question pack</h4>
      <ol class="flag-list">${questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol>
      <p class="meta">Generated deterministically from verified claims, withheld items and guidance above — every question cites its trigger.</p>
@@ -9729,18 +9903,41 @@ function el2InjectNovel(b) {
   grid.appendChild(wrap);
   const receipt = el2CanonicalReceipt(b);
   const fpEl = wrap.querySelector(".receipt-fp");
+  const copyBtn = wrap.querySelector("[data-el2-copy]");
   el2Fingerprint(receipt).then(fp => { receipt.fingerprint = fp;
     fpEl.textContent = fp ? fp.slice(0, 16) + "…" : "Unavailable in this browser context — not faked.";
-    fpEl.title = fp || ""; }).catch(() => { fpEl.textContent = "Unavailable — not faked."; });
-  wrap.querySelector("[data-el2-copy]").addEventListener("click", async (e) => {
+    fpEl.title = fp || "";
+    // Copy stays disabled until a real fingerprint exists — never
+    // hand out a receipt carrying fingerprint:null.
+    if (fp && copyBtn) { copyBtn.disabled = false; copyBtn.removeAttribute("aria-disabled"); }
+    else if (copyBtn) copyBtn.title = "Fingerprint unavailable in this browser context";
+  }).catch(() => { fpEl.textContent = "Unavailable — not faked."; });
+  copyBtn.addEventListener("click", async (e) => {
+    if (!receipt.fingerprint) { e.target.textContent = "Fingerprint not ready yet"; return; }
     try { await navigator.clipboard.writeText(JSON.stringify(receipt, null, 2)); e.target.textContent = "Copied ✓"; }
     catch { e.target.textContent = "Copy failed — select manually"; } });
   wrap.querySelector("[data-el2-verify]").addEventListener("click", async () => {
     const out = wrap.querySelector("[data-el2-verify-out]");
     try { const pasted = JSON.parse(wrap.querySelector("#receipt-verify-input").value);
+      if (!pasted || typeof pasted !== "object" || Array.isArray(pasted)) { out.textContent = "That is not a receipt object."; return; }
       const claimed = pasted.fingerprint; delete pasted.fingerprint;
-      const fp = await el2Fingerprint(pasted);
-      out.textContent = !claimed ? "No fingerprint in pasted receipt." : fp === claimed ? "✓ Match — copy is identical to the fingerprinted briefing." : "✗ Mismatch — contents differ from the fingerprint.";
+      if (!claimed) { out.textContent = "No fingerprint in pasted receipt — nothing to check against."; return; }
+      const version = Number(pasted.v) || 1;
+      if (version !== 1 && version !== 2) { out.textContent = `Unsupported receipt version v${version} — this page verifies v1 and v2.`; return; }
+      const fp = await el2Fingerprint(pasted, version === 1);
+      if (!fp) { out.textContent = "Fingerprinting unavailable in this browser context — cannot verify."; return; }
+      const pastedId = `${String(pasted.ticker || "?").toUpperCase()} ${pasted.quarter || "(no quarter)"}`;
+      const shownId = `${receipt.ticker} ${receipt.quarter || "(no quarter)"}`;
+      const idMatch = String(pasted.ticker || "").toUpperCase() === receipt.ticker
+        && String(pasted.quarter || "") === String(receipt.quarter || "");
+      const vsShown = receipt.fingerprint
+        ? (claimed === receipt.fingerprint
+            ? ` It also matches the fingerprint of the briefing currently displayed (${shownId}).`
+            : ` It differs from the briefing currently displayed (${shownId}); pasted receipt says ${pastedId} — ticker/quarter ${idMatch ? "match" : "mismatch"}.`)
+        : ` Displayed briefing is ${shownId}; its fingerprint is not ready, so no comparison against it yet. Pasted receipt says ${pastedId} — ticker/quarter ${idMatch ? "match" : "mismatch"}.`;
+      out.textContent = (fp === claimed
+        ? "✓ Internally consistent — pasted contents match their own fingerprint. That does not prove Earnings Ledger published it; anyone can fingerprint any JSON."
+        : "✗ Mismatch — pasted contents differ from their own fingerprint, so the copy was altered or corrupted after fingerprinting.") + vsShown;
     } catch { out.textContent = "That is not valid receipt JSON."; } });
   const qmd = `# ${b.ticker} ${b.quarter_label || ""} — earnings-call questions\n\n` + questions.map((q, i) => `${i + 1}. ${q}`).join("\n") + "\n";
   wrap.querySelector("[data-el2-qcopy]").addEventListener("click", async () => {
@@ -9778,11 +9975,11 @@ try { const _rf = renderFilings; renderFilings = async function (t) { await _rf(
 // Command palette (Cmd/Ctrl-K): directory, watchlist, saved,
 // sections and actions. "/" keeps plain search focus.
 (function el2Palette() {
-  let dlg = null, invoker = null, items = [], idx = 0;
+  let dlg = null, invoker = null, items = [], idx = 0, seq = 0;
   function build() {
     dlg = document.createElement("dialog"); dlg.id = "command-palette"; dlg.className = "command-palette";
     dlg.innerHTML = `<label class="visually-hidden" for="palette-input">Command palette</label>
-      <input id="palette-input" type="search" placeholder="Run a ticker, jump to a section, or pick an action…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list">
+      <input id="palette-input" type="search" placeholder="Run a ticker, jump to a section, or pick an action…" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="palette-list" aria-autocomplete="list">
       <ul id="palette-list" role="listbox" aria-label="Commands"></ul>
       <p class="meta">↑↓ move · Enter run · Esc close. Directory + this device's watchlist/saved briefings only.</p>`;
     document.body.appendChild(dlg);
@@ -9793,30 +9990,67 @@ try { const _rf = renderFilings; renderFilings = async function (t) { await _rf(
         idx = items.length ? (idx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length : 0; paint(); }
       else if (e.key === "Enter" && items[idx]) { e.preventDefault(); const it = items[idx]; close(); it.run(); }
     });
-    dlg.addEventListener("close", () => { if (invoker) invoker.focus({ preventScroll: true }); });
+    dlg.addEventListener("close", () => {
+      seq++; // invalidate any in-flight refresh
+      const input2 = dlg.querySelector("#palette-input");
+      if (input2) { input2.setAttribute("aria-expanded", "false"); input2.removeAttribute("aria-activedescendant"); }
+      if (invoker) invoker.focus({ preventScroll: true });
+    });
   }
   function paint() { const ul = dlg.querySelector("#palette-list");
+    const input = dlg.querySelector("#palette-input");
     ul.innerHTML = items.map((it, i) => `<li role="option" id="palette-opt-${i}" aria-selected="${i === idx}" class="${i === idx ? "is-active" : ""}">${esc(it.label)} <span class="meta">${esc(it.hint || "")}</span></li>`).join("")
       || `<li class="meta">No matches.</li>`;
-    dlg.querySelector("#palette-input").setAttribute("aria-activedescendant", items.length ? `palette-opt-${idx}` : "");
+    const openNow = !!(dlg && dlg.open);
+    input.setAttribute("aria-expanded", String(openNow && items.length > 0));
+    if (openNow && items.length) input.setAttribute("aria-activedescendant", `palette-opt-${idx}`);
+    else input.removeAttribute("aria-activedescendant");
     ul.querySelectorAll("li[role=option]").forEach((li, i) => li.addEventListener("click", () => { const it = items[i]; close(); it.run(); })); }
   async function refresh(q) {
-    const query = String(q || "").trim(); const out = [];
-    const actions = [
-      ["Jump: Trust Receipt", () => scrollToSection("sec-novel")], ["Jump: Story", () => scrollToSection("sec-story")],
-      ["Jump: Verified claims", () => scrollToSection("sec-claims")], ["Jump: Compare", () => scrollToSection("compare-box")],
-      ["Jump: Sources", () => scrollToSection("sec-sources")], ["Jump: Reporting calendar", () => { const c = $("calendar-grid-card"); if (c) c.scrollIntoView(); }],
-      ["Copy 5-line summary", () => { const b = $("briefing-copy-summary"); if (b) b.click(); }],
-      ["Print tear sheet (1 page)", () => el2TearSheet()],
-      ["Toggle theme", () => { const b = $("theme-toggle"); if (b) b.click(); }],
-      ["Keyboard shortcuts", () => { const d = $("shortcuts-dialog"); if (d && d.showModal) d.showModal(); }],
-    ].filter(([label]) => !query || label.toLowerCase().includes(query.toLowerCase()));
-    actions.forEach(([label, run]) => out.push({ label, hint: "action", run }));
-    readWatchlist().filter(t => !query || t.includes(query.toUpperCase()))
-      .forEach(t => out.push({ label: `Run ${t}`, hint: "watchlist", run: () => getBriefing(t) }));
+    const mySeq = ++seq;
+    const query = String(q || "").trim(); const ql = query.toLowerCase(); const qu = query.toUpperCase();
+    // Briefing-bound actions only when a real, finished briefing is
+    // displayed — never in sample or partial state.
+    const hasBriefing = typeof lastBriefing !== "undefined" && !!lastBriefing
+      && !(typeof sampleActive !== "undefined" && sampleActive)
+      && !(typeof partialBriefingActive !== "undefined" && partialBriefingActive)
+      && !lastBriefing.partial;
+    const actionDefs = [
+      ["Jump: Trust Receipt", () => scrollToSection("sec-novel"), true],
+      ["Jump: Story", () => scrollToSection("sec-story"), true],
+      ["Jump: Verified claims", () => scrollToSection("sec-claims"), true],
+      ["Jump: Compare", () => scrollToSection("compare-box"), false],
+      ["Jump: Sources", () => scrollToSection("sec-sources"), true],
+      ["Jump: Reporting calendar", () => { const c = $("calendar-grid-card"); if (c) c.scrollIntoView(); }, false],
+      ["Copy 5-line summary", () => { const b = $("briefing-copy-summary"); if (b) b.click(); }, true],
+      ["Print tear sheet (1 page)", () => el2TearSheet(), true],
+      ["Toggle theme", () => { const b = $("theme-toggle"); if (b) b.click(); }, false],
+      ["Keyboard shortcuts", () => { const d = $("shortcuts-dialog"); if (d && d.showModal) d.showModal(); }, false],
+    ];
+    const out = [];
+    actionDefs.filter(([label, , needsBriefing]) => (!needsBriefing || hasBriefing) && (!query || label.toLowerCase().includes(ql)))
+      .forEach(([label, run]) => out.push({ label, hint: "action", run, exact: false }));
+    // Ticker entries deduped across watchlist + directory; exact
+    // ticker matches rank first, then watchlist, then directory.
+    const seenTickers = new Set();
+    const tickerItems = [];
+    readWatchlist().filter(t => !query || t.includes(qu)).forEach(t => {
+      const T = String(t).toUpperCase();
+      if (seenTickers.has(T)) return; seenTickers.add(T);
+      tickerItems.push({ label: `Run ${T}`, hint: "watchlist", run: () => getBriefing(T), exact: T === qu, src: 0 });
+    });
     if (query.length >= 1) { try { const dir = await loadDirectory();
-      localMatches(query, dir).forEach(c => out.push({ label: `Run ${c.ticker} — ${c.name}`, hint: "directory", run: () => getBriefing(c.ticker) })); } catch {} }
-    items = out.slice(0, 12); idx = 0; paint();
+      if (mySeq !== seq) return; // stale: a newer keystroke owns the list
+      localMatches(query, dir).forEach(c => {
+        const T = String(c.ticker || "").toUpperCase();
+        if (!T || seenTickers.has(T)) return; seenTickers.add(T);
+        tickerItems.push({ label: `Run ${T} — ${c.name}`, hint: "directory", run: () => getBriefing(T), exact: T === qu, src: 1 });
+      }); } catch {} }
+    if (mySeq !== seq) return;
+    tickerItems.sort((a, z) => (Number(z.exact) - Number(a.exact)) || (a.src - z.src));
+    // Exact ticker match leads the whole list; other tickers follow actions.
+    const exact = tickerItems.filter(it => it.exact), rest = tickerItems.filter(it => !it.exact);
+    items = [...exact, ...out, ...rest].slice(0, 12); idx = 0; paint();
   }
   function close() { if (dlg && dlg.open) dlg.close(); }
   function open() { if (!dlg) build(); invoker = document.activeElement;
@@ -9868,6 +10102,8 @@ function el2LauncherCards() {
       host.className = "card launcher-block"; anchor.parentNode.insertBefore(host, anchor.nextSibling); }
     const now = new Date();
     const triggers = [];
+    const calReady = typeof calCache !== "undefined" && calCache && Array.isArray(calCache.days)
+      && calCache.days.length > 0 && calCache.days.some(d => d && !d.error);
     const latest = new Map(elLatestPerTicker(elCachedFull()).map(e => [String(e.briefing.ticker).toUpperCase(), e]));
     readWatchlist().forEach(t => {
       const next = typeof nextEarningsFor === "function" ? nextEarningsFor(t) : null;
@@ -9883,12 +10119,492 @@ function el2LauncherCards() {
     const pins = readPins();
     host.innerHTML = `<div class="card-head"><h2>Trigger inbox</h2><span class="tag tag-gray">checked on this device ${esc(now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</span></div>
       ${triggers.length ? `<ul class="flag-list">${triggers.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
-        : `<p class="meta">No local triggers fired: no watchlist earnings within 3 days in the loaded calendar, no withheld claims or stale pre-earnings briefings among saved data. Checked when this page loads — no background monitoring, no push.</p>`}
+        : calReady ? `<p class="meta">No local triggers fired: no watchlist earnings within 3 days in the loaded calendar, no withheld claims or stale pre-earnings briefings among saved data. Checked when this page loads — no background monitoring, no push.</p>`
+        : `<p class="meta">No saved-data triggers fired, but the calendar is not loaded yet — earnings triggers unchecked. This is not an all-clear; it re-checks when the calendar loads. No background monitoring, no push.</p>`}
+      ${triggers.length && !calReady ? `<p class="meta">Calendar not loaded yet — earnings triggers unchecked (saved-data triggers above still apply).</p>` : ""}
       <h3>Pinned claims (all tickers)</h3>
-      ${pins.length ? `<ul class="flag-list">${pins.slice(0, 12).map(p =>
-        `<li><strong>${esc(p.ticker || "")}</strong> ${esc(p.metric || "")} — ${esc(p.value || "")} <span class="meta">${esc(p.quarter || "")} · ${esc(p.period || "")}</span></li>`).join("")}</ul>
+      ${pins.length ? `<ul class="flag-list">${pins.slice(0, 12).map(p => {
+        const slug = typeof claimSlugBase === "function" ? claimSlugBase({ metric: p.metric, period: p.period }) : "";
+        const href = p.ticker && slug ? `?ticker=${encodeURIComponent(p.ticker)}&claim=${encodeURIComponent(slug)}` : "";
+        const label = `<strong>${esc(p.ticker || "")}</strong> ${esc(p.metric || "")} — ${esc(p.value || "")}`;
+        return `<li>${href ? `<a href="${esc(href)}">${label}</a>` : label} <span class="meta">${esc(p.quarter || "")} · ${esc(p.period || "")}</span></li>`; }).join("")}</ul>
         ${pins.length > 12 ? `<p class="meta">Showing 12 of ${pins.length} pins (cap 50).</p>` : ""}`
         : `<p class="meta">No pins yet — pin any verified claim in a briefing and it collects here across tickers.</p>`}`;
   } catch {}
 }
 try { const _rw2 = renderWatchlist; renderWatchlist = function (...a) { _rw2(...a); el2LauncherCards(); }; el2LauncherCards(); } catch {}
+// Re-check trigger inbox once the calendar actually paints, so the
+// "calendar not loaded yet" state clears itself.
+try { if (typeof paintCalendar === "function") { const _pc2 = paintCalendar;
+  paintCalendar = function (...a) { const r = _pc2(...a); try { el2LauncherCards(); } catch {} return r; }; } } catch {}
+
+// ---- Round 23:58 (Builder F2): macro context strip (BLS CPI +
+// unemployment, Treasury avg interest) / real (inflation-adjusted)
+// revenue growth / rounding-interval X-Ray / period-alignment audit
+// / claim freshness clock / FX context (Frankfurter) / regulatory
+// radar (Federal Register) / unused-evidence meter / keyboard
+// triage (p/c/x). External figures are context only: each is
+// labelled with its source and as-of period, cached in
+// localStorage, and hidden on failure — none is Critic-verified and
+// none enters a claim. Sample/partial briefings never render here
+// (renderNovel guards; render/sample wrappers hide the containers).
+let el3Gen = 0;
+let el3PeriodMap = null; // claim idx -> "quarter"|"ttm"|"ytd"|"unstated"
+let el3BadgeObserver = null;
+
+function el3HideAll() {
+  ["sec-el3", "el3-freshness", "el3-period-strip"].forEach((id) => { const el = $(id); if (el) el.hidden = true; });
+}
+function el3Alive(gen, ticker) {
+  return gen === el3Gen && !sampleActive
+    && !(typeof partialBriefingActive !== "undefined" && partialBriefingActive)
+    && lastBriefing && String(lastBriefing.ticker || "").toUpperCase() === ticker;
+}
+function el3CacheGet(key, ttlMs) {
+  try {
+    const e = JSON.parse(localStorage.getItem(key) || "null");
+    if (e && e.at && Date.now() - e.at < ttlMs) return e.data;
+  } catch {}
+  return null;
+}
+function el3CacheSet(key, data) {
+  try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), data })); } catch {}
+}
+async function el3FetchJson(url, opts) {
+  const o = Object.assign({}, opts || {});
+  if (typeof AbortSignal !== "undefined" && AbortSignal.timeout) o.signal = AbortSignal.timeout(8000);
+  const resp = await fetch(url, o);
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  return resp.json();
+}
+const el3FmtPct = (v, d = 1) => `${v >= 0 ? "+" : ""}${v.toFixed(d)}%`;
+const el3MonthLabel = (y, m) => `${["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m - 1] || m} ${y}`;
+
+// ---- 1+2. Macro strip + real growth (one BLS query, cached 12h;
+// BLS keyless limit is 25 queries/day/IP, so the cache is the
+// rate limiter — failures are negative-cached 2h to avoid retries
+// burning the quota). ----
+async function el3MacroData() {
+  const hit = el3CacheGet("el3:macro:v1", 12 * 3600e3);
+  if (hit) return hit.error ? null : hit;
+  const now = new Date();
+  const blsBody = JSON.stringify({
+    seriesid: ["CUUR0000SA0", "LNS14000000"],
+    startyear: String(now.getFullYear() - 2), endyear: String(now.getFullYear()),
+  });
+  const [bls, treas] = await Promise.allSettled([
+    el3FetchJson("https://api.bls.gov/publicAPI/v2/timeseries/data/", {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: blsBody,
+    }),
+    el3FetchJson("https://api.fiscaldata.treasury.gov/services/api/fiscal_service/v2/accounting/od/avg_interest_rates"
+      + "?sort=-record_date&page%5Bsize%5D=25&fields=record_date,security_desc,avg_interest_rate_amt"),
+  ]);
+  const out = {};
+  if (bls.status === "fulfilled" && bls.value && bls.value.status === "REQUEST_SUCCEEDED") {
+    const series = {};
+    ((bls.value.Results || {}).series || []).forEach((s) => {
+      series[s.seriesID] = (s.data || [])
+        .filter((d) => /^M(0[1-9]|1[0-2])$/.test(d.period || "") && Number.isFinite(Number(d.value)))
+        .map((d) => ({ y: Number(d.year), m: Number(d.period.slice(1)), v: Number(d.value) }))
+        .sort((a, z) => (z.y - a.y) || (z.m - a.m));
+    });
+    const cpi = series.CUUR0000SA0 || [];
+    // Latest CPI month that also has a year-ago reading (a missing
+    // month must not silently become a 13-month "YoY").
+    for (const cur of cpi) {
+      const prior = cpi.find((d) => d.y === cur.y - 1 && d.m === cur.m);
+      if (prior && prior.v) {
+        out.cpi = { value: cur.v, y: cur.y, m: cur.m, yoy: (cur.v / prior.v - 1) * 100 };
+        break;
+      }
+    }
+    const un = (series.LNS14000000 || [])[0];
+    if (un) out.unemp = { value: un.v, y: un.y, m: un.m };
+  }
+  if (treas.status === "fulfilled" && treas.value && Array.isArray(treas.value.data) && treas.value.data.length) {
+    const latestDate = treas.value.data[0].record_date;
+    const rows = treas.value.data.filter((r) => r.record_date === latestDate);
+    const total = rows.find((r) => /total interest-bearing debt/i.test(r.security_desc || "")) || rows[0];
+    if (total && Number.isFinite(Number(total.avg_interest_rate_amt)))
+      out.treasury = { rate: Number(total.avg_interest_rate_amt), desc: total.security_desc, date: latestDate };
+  }
+  if (!out.cpi && !out.unemp && !out.treasury) {
+    try { localStorage.setItem("el3:macro:v1", JSON.stringify({ at: Date.now() - 10 * 3600e3, data: { error: true } })); } catch {}
+    return null;
+  }
+  el3CacheSet("el3:macro:v1", out);
+  return out;
+}
+function el3RenderMacro(macro, gen, ticker, revClaim) {
+  if (!el3Alive(gen, ticker)) return;
+  const strip = $("el3-macro");
+  const realCard = $("el3-card-real");
+  if (macro && strip) {
+    const chips = [];
+    if (macro.cpi) chips.push(`<span class="el3-chip"><strong>CPI ${el3FmtPct(macro.cpi.yoy)} YoY</strong> <span class="meta">index ${macro.cpi.value.toFixed(1)}, ${el3MonthLabel(macro.cpi.y, macro.cpi.m)} · BLS CUUR0000SA0</span></span>`);
+    if (macro.unemp) chips.push(`<span class="el3-chip"><strong>Unemployment ${macro.unemp.value.toFixed(1)}%</strong> <span class="meta">${el3MonthLabel(macro.unemp.y, macro.unemp.m)} · BLS LNS14000000</span></span>`);
+    if (macro.treasury) chips.push(`<span class="el3-chip"><strong>US Treasury avg interest ${macro.treasury.rate.toFixed(2)}%</strong> <span class="meta">${esc(macro.treasury.desc)}, ${esc(macro.treasury.date)} · Treasury FiscalData</span></span>`);
+    if (chips.length) {
+      strip.innerHTML = `<p class="el3-strip-head">Macro context <span class="meta">— external context, not Critic-verified, cached up to 12h</span></p><div class="el3-chips">${chips.join("")}</div>`;
+      strip.hidden = false;
+    }
+  }
+  if (realCard) {
+    if (!revClaim) {
+      realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4><p class="meta">No verified revenue-growth claim in this briefing, so no real-growth figure is derived.</p>`;
+    } else if (macro && macro.cpi) {
+      const nom = revClaim.valueNum, cpi = macro.cpi.yoy;
+      const real = ((1 + nom / 100) / (1 + cpi / 100) - 1) * 100;
+      realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4>
+        <p><strong>Nominal ${esc(revClaim.value)} → ≈${el3FmtPct(real)} real</strong></p>
+        <p class="meta">Derived here, not Critic-verified: (1 + ${nom.toFixed(1)}%) ÷ (1 + ${cpi.toFixed(1)}% CPI YoY) − 1.
+        CPI is the latest BLS reading (${el3MonthLabel(macro.cpi.y, macro.cpi.m)}, CUUR0000SA0), not a deflator matched to this quarter — read it as purchasing-power context for the verified nominal claim, not a restated result.</p>`;
+    } else {
+      realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4><p class="meta">CPI context unavailable right now (BLS fetch failed or is rate-limited), so the verified nominal ${esc(revClaim.value)} is shown without a derived real figure rather than guessing one.</p>`;
+    }
+  }
+}
+
+// ---- 3. Rounding-interval X-Ray: growth claims with two parseable
+// inputs (matched facts, or an "(a − b) / b" derivation). The
+// interval assumes each input was rounded to its last shown digit;
+// if that interval crosses zero, the sign itself is rounding-fragile.
+function el3HalfUlp(v) {
+  const s = String(v).trim();
+  if (/^-?\d+\.\d+$/.test(s)) return 0.5 * Math.pow(10, -s.split(".")[1].length);
+  if (/^-?\d+$/.test(s)) {
+    const tz = (s.replace(/^-/, "").match(/0+$/) || [""])[0].length;
+    return tz >= 2 ? 0.5 * Math.pow(10, tz) : 0.5;
+  }
+  return null;
+}
+function el3RoundingInputs(claim, facts) {
+  const fs = elMatchedFacts(claim, facts).filter((f) => elNum(f.value) !== null);
+  const metrics = [...new Set(fs.map((f) => f.metric))], units = [...new Set(fs.map((f) => f.unit || ""))];
+  if (fs.length === 2 && metrics.length === 1 && units.length === 1) {
+    const [a, z] = [...fs].sort((x, y) => String(x.period).localeCompare(String(y.period)));
+    return { prev: a.value, cur: z.value, src: "matched facts" };
+  }
+  const d = String(claim.derivation || "").replace(/,/g, "");
+  const m = d.match(/\(?\s*(-?\d+(?:\.\d+)?)\s*[-−]\s*(-?\d+(?:\.\d+)?)\s*\)?\s*\/\s*\|?\s*(-?\d+(?:\.\d+)?)/);
+  if (m) {
+    const cur = Number(m[1]), prev = Number(m[2]), den = Number(m[3]);
+    if (prev && Math.abs(Math.abs(den) - Math.abs(prev)) / Math.abs(prev) < 0.01)
+      return { prev: m[2], cur: m[1], src: "derivation" };
+  }
+  return null;
+}
+function el3RoundingHtml(claims, parsed, facts) {
+  const rows = [];
+  let growthTotal = 0;
+  parsed.forEach((p, i) => {
+    if (p.kind !== "growth" || p.valueNum === null) return;
+    growthTotal++;
+    const inp = el3RoundingInputs(claims[i], facts);
+    if (!inp) return;
+    const prev = Number(inp.prev), cur = Number(inp.cur);
+    const hp = el3HalfUlp(inp.prev), hc = el3HalfUlp(inp.cur);
+    if (!(prev > 0) || !(cur > 0) || hp === null || hc === null || prev - hp <= 0) return;
+    const lo = ((cur - hc) / (prev + hp) - 1) * 100;
+    const hi = ((cur + hc) / (prev - hp) - 1) * 100;
+    const flips = lo < 0 && hi > 0;
+    rows.push({ p, lo, hi, flips, src: inp.src });
+  });
+  if (!growthTotal)
+    return `<h4>Rounding-interval X-Ray</h4><p class="meta">No growth claims in this briefing to stress-test.</p>`;
+  if (!rows.length)
+    return `<h4>Rounding-interval X-Ray</h4><p class="meta">Not computable here: none of the ${growthTotal} growth claim(s) has two parseable like-for-like inputs (matched fact pair or "(a − b) / b" derivation), so no interval is invented.</p>`;
+  const shown = rows.slice(0, 6);
+  return `<h4>Rounding-interval X-Ray</h4>
+    <ul class="flag-list">${shown.map((r) => `<li><strong>${esc(r.p.metric)} ${esc(r.p.value)}</strong>
+      <span class="meta">true growth consistent with the rounded inputs (${esc(r.src)}): ${el3FmtPct(r.lo, 2)} to ${el3FmtPct(r.hi, 2)}${r.flips ? " — ⚠ crosses zero: the sign itself could flip within rounding" : ""}</span></li>`).join("")}</ul>
+    <p class="meta">Assumes each input was rounded to its last shown digit (±half a unit). ${rows.length} of ${growthTotal} growth claim(s) computable${rows.length > shown.length ? `, first ${shown.length} shown` : ""}; the rest lack parseable inputs and are not estimated. The Critic-verified value governs — this only measures rounding fragility.</p>`;
+}
+
+// ---- 4. Period-alignment audit ----
+function el3ClassifyPeriod(p, claim) {
+  const s = `${p.metric} ${p.detail} ${claim && claim.text || ""}`.toLowerCase();
+  if (/\bttm\b|trailing (twelve|12)|last twelve months|twelve months ended/.test(s)) return "ttm";
+  if (/\bytd\b|year[- ]to[- ]date|nine months|six months|9m\b|6m\b/.test(s)) return "ytd";
+  if (/quarter|three months|\bq[1-4]\b/.test(s) || /\d{4}-\d{2}-\d{2}/.test(p.period || "")) return "quarter";
+  return "unstated";
+}
+function el3BadgePeriods() {
+  const table = $("b-table");
+  if (!table || !el3PeriodMap || sampleActive) return;
+  table.querySelectorAll("tbody tr[data-idx]").forEach((row) => {
+    const cls = el3PeriodMap[Number(row.dataset.idx)];
+    if (!cls || cls === "quarter") return;
+    const cell = row.querySelector(".period-cell");
+    if (!cell || cell.querySelector(".el3-period-badge")) return;
+    const badge = document.createElement("span");
+    badge.className = "el3-period-badge";
+    badge.textContent = cls === "ttm" ? "TTM" : cls === "ytd" ? "YTD" : "period unstated";
+    badge.title = "Period-alignment audit: this claim is not a single-quarter figure — do not compare it directly with quarter claims.";
+    cell.appendChild(document.createTextNode(" "));
+    cell.appendChild(badge);
+  });
+}
+function el3PeriodStrip(parsed, claims) {
+  const strip = $("el3-period-strip");
+  if (!strip) return;
+  const counts = { quarter: 0, ttm: 0, ytd: 0, unstated: 0 };
+  el3PeriodMap = {};
+  parsed.forEach((p, i) => { const c = el3ClassifyPeriod(p, claims[i]); el3PeriodMap[i] = c; counts[c]++; });
+  if (!parsed.length) { strip.hidden = true; return; }
+  strip.innerHTML = `<strong>Period alignment:</strong> ${parsed.length} claim${parsed.length === 1 ? "" : "s"}: `
+    + `${counts.quarter} this quarter · ${counts.ttm} TTM · ${counts.ytd} YTD · ${counts.unstated} unstated`
+    + (counts.ttm + counts.ytd + counts.unstated
+      ? ` <span class="meta">— non-quarter claims are badged in the table; mixing periods is the easiest way to misread a briefing.</span>`
+      : ` <span class="meta">— every claim is a single-quarter figure.</span>`);
+  strip.hidden = false;
+  el3BadgePeriods();
+  // Analyst filter/sort re-renders the table without us; re-badge.
+  const table = $("b-table");
+  if (table && typeof MutationObserver !== "undefined" && !el3BadgeObserver) {
+    let pending = false;
+    el3BadgeObserver = new MutationObserver(() => {
+      if (pending) return; pending = true;
+      setTimeout(() => { pending = false; try { el3BadgePeriods(); } catch {} }, 0);
+    });
+    el3BadgeObserver.observe(table, { childList: true, subtree: true });
+  }
+}
+
+// ---- 5. Claim freshness clock ----
+function el3Freshness(b, parsed, facts, gen, ticker, attempt) {
+  const el = $("el3-freshness");
+  if (!el) return;
+  const iso = (s) => { const m = String(s || "").match(/\d{4}-\d{2}-\d{2}/); return m ? m[0] : null; };
+  let qEnd = iso(b.quarter_label) || iso(b.period_end) || iso(b.quarter_end) || iso(b.report_date);
+  if (!qEnd) {
+    const dates = parsed.map((p) => (String(p.period).match(/\d{4}-\d{2}-\d{2}/g) || []).pop()).filter(Boolean).sort();
+    qEnd = dates[dates.length - 1] || null;
+  }
+  if (!qEnd && facts.length) {
+    const dates = facts.map((f) => iso(f.period)).filter(Boolean).sort();
+    qEnd = dates[dates.length - 1] || null;
+  }
+  let filed = iso(b.filed_date) || iso(b.filing_date) || iso(b.filed);
+  if (!filed) {
+    for (const f of facts) {
+      const m = String((f.source && f.source.excerpt) || "").match(/filed[:\s]+(\d{4}-\d{2}-\d{2})/i);
+      if (m) { filed = m[1]; break; }
+    }
+  }
+  if (!filed) { // filings list loads async; read its rendered rows
+    const items = document.querySelectorAll("#b-filings li");
+    for (const li of items) {
+      const m = li.textContent.match(/report\s+(\d{4}-\d{2}-\d{2})\s+·\s+filed\s+(\d{4}-\d{2}-\d{2})/);
+      if (m && (!qEnd || m[1] === qEnd)) { filed = m[2]; if (!qEnd) qEnd = m[1]; break; }
+    }
+  }
+  if (!qEnd && !filed) {
+    el.textContent = "Freshness: quarter-end and filing dates were not returned with this briefing, so no age is estimated.";
+    el.hidden = false;
+    return;
+  }
+  const days = (from, to) => Math.round((new Date(`${to}T00:00:00Z`) - new Date(`${from}T00:00:00Z`)) / 86400000);
+  const today = new Date().toISOString().slice(0, 10);
+  const parts = [];
+  if (qEnd) parts.push(`quarter ended ${qEnd} (${days(qEnd, today)} days ago)`);
+  if (qEnd && filed) parts.push(`filed ${filed}, ${days(qEnd, filed)} days after period end`);
+  else if (filed) parts.push(`filed ${filed}`);
+  else parts.push("filing date not in this briefing");
+  el.textContent = `Freshness: ${parts.join(" · ")}.`;
+  el.hidden = false;
+  if (!filed && !attempt) setTimeout(() => { if (el3Alive(gen, ticker)) el3Freshness(b, parsed, facts, gen, ticker, 1); }, 3500);
+}
+
+// ---- 6. FX context (Frankfurter / ECB reference rates) ----
+async function el3FxData() {
+  const hit = el3CacheGet("el3:fx:v1", 12 * 3600e3);
+  if (hit) return hit.error ? null : hit;
+  const syms = "EUR,GBP,JPY,CNY";
+  const past = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
+  try {
+    const [latest, ago] = await Promise.all([
+      el3FetchJson(`https://api.frankfurter.dev/v1/latest?base=USD&symbols=${syms}`),
+      el3FetchJson(`https://api.frankfurter.dev/v1/${past}?base=USD&symbols=${syms}`),
+    ]);
+    if (!latest.rates || !ago.rates) throw new Error("fx shape");
+    const out = { latest, ago };
+    el3CacheSet("el3:fx:v1", out);
+    return out;
+  } catch {
+    try { localStorage.setItem("el3:fx:v1", JSON.stringify({ at: Date.now() - 11 * 3600e3, data: { error: true } })); } catch {}
+    return null;
+  }
+}
+function el3RenderFx(fx, gen, ticker) {
+  if (!el3Alive(gen, ticker) || !fx) return; // hide on failure
+  const card = $("el3-card-fx");
+  if (!card) return;
+  const rows = ["EUR", "GBP", "JPY", "CNY"].filter((c) => fx.latest.rates[c] && fx.ago.rates[c]).map((c) => {
+    const now = fx.latest.rates[c], then = fx.ago.rates[c];
+    const chg = (now / then - 1) * 100;
+    return `<li><strong>${c} ${now.toFixed(c === "JPY" ? 1 : 4)}</strong> <span class="meta">per $1 · ${el3FmtPct(chg)} vs ${esc(fx.ago.date)} (${then.toFixed(c === "JPY" ? 1 : 4)})</span></li>`;
+  }).join("");
+  if (!rows) return;
+  card.innerHTML = `<h4>FX translation context</h4><ul class="flag-list">${rows}</ul>
+    <p class="meta">ECB reference rates via Frankfurter, ${esc(fx.latest.date)} vs ~90 days earlier (${esc(fx.ago.date)}), cached up to 12h. A rise means more foreign currency per dollar (USD stronger) — translation context for international revenue, not a company disclosure and not Critic-verified.</p>`;
+  card.hidden = false;
+}
+
+// ---- 7. Regulatory radar (Federal Register keyword search) ----
+async function el3RegData(ticker, companyName) {
+  const key = `el3:reg:${ticker}`;
+  const hit = el3CacheGet(key, 6 * 3600e3);
+  if (hit) return hit.error ? null : hit;
+  const term = String(companyName || ticker).replace(/\b(inc|corp|corporation|co|company|ltd|llc|plc|holdings|group)\.?$/i, "").trim() || ticker;
+  const params = new URLSearchParams({
+    "conditions[term]": term, per_page: "5", order: "newest",
+  });
+  ["title", "publication_date", "html_url", "type", "agencies"].forEach((f) => params.append("fields[]", f));
+  try {
+    const data = await el3FetchJson(`https://www.federalregister.gov/api/v1/documents.json?${params}`);
+    const docs = (data.results || []).map((d) => ({
+      title: d.title || "Untitled", date: d.publication_date || "", url: d.html_url || "",
+      agency: (d.agencies && d.agencies[0] && d.agencies[0].name) || "",
+    }));
+    if (!docs.length) throw new Error("empty");
+    const out = { term, docs };
+    el3CacheSet(key, out);
+    return out;
+  } catch {
+    try { localStorage.setItem(key, JSON.stringify({ at: Date.now() - 5 * 3600e3, data: { error: true } })); } catch {}
+    return null;
+  }
+}
+function el3RenderReg(reg, gen, ticker) {
+  const card = $("el3-card-reg");
+  if (!el3Alive(gen, ticker)) return;
+  if (!reg) { if (card) card.hidden = true; return; } // hide on failure/empty
+  if (!card) return;
+  card.innerHTML = `<h4>Regulatory radar</h4>
+    <ul class="flag-list">${reg.docs.map((d) => `<li>${safeHttpUrl(d.url)
+      ? `<a href="${esc(safeHttpUrl(d.url))}" target="_blank" rel="noopener">${esc(d.title)}</a>`
+      : esc(d.title)} <span class="meta">${esc(d.date)}${d.agency ? ` · ${esc(d.agency)}` : ""}</span></li>`).join("")}</ul>
+    <p class="meta">Latest Federal Register documents matching the keyword “${esc(reg.term)}” (cached up to 6h). Keyword matches may be unrelated to this company — read before inferring anything. Not Critic-verified.</p>`;
+  card.hidden = false;
+}
+
+// ---- 8. Unused-evidence meter ----
+function el3UnusedHtml(claims, facts) {
+  if (!facts.length)
+    return `<h4>Unused-evidence meter</h4><p class="meta">Scout facts are not accessible for this briefing (cache restore or partial data), so evidence usage is not estimated.</p>`;
+  const cited = new Set();
+  claims.forEach((c) => elMatchedFacts(c, facts).forEach((f) => cited.add(f)));
+  const unused = facts.filter((f) => !cited.has(f));
+  const pct = Math.round(cited.size / facts.length * 100);
+  const byMetric = {};
+  unused.forEach((f) => { const k = typeof prettyMetric !== "undefined" ? prettyMetric(f.metric || "fact") : (f.metric || "fact"); byMetric[k] = (byMetric[k] || 0) + 1; });
+  const names = Object.entries(byMetric).sort((a, z) => z[1] - a[1]);
+  return `<h4>Unused-evidence meter</h4>
+    <p><strong>${cited.size} of ${facts.length} Scout facts (${pct}%)</strong> are cited by a published claim.</p>
+    <div class="el3-meter" role="img" aria-label="${pct}% of Scout facts cited by published claims"><span style="width:${pct}%"></span></div>
+    ${unused.length ? `<details class="el3-unused"><summary>${unused.length} fact(s) no published claim cites — metric names</summary>
+      <ul class="flag-list">${names.slice(0, 20).map(([m, n]) => `<li>${esc(m)} <span class="meta">×${n}</span></li>`).join("")}</ul>
+      ${names.length > 20 ? `<p class="meta">…and ${names.length - 20} more metric(s).</p>` : ""}</details>` : ""}
+    <p class="meta">Deterministic match (fact IDs in derivations, else single-metric period match). “Not cited by a claim” does not mean unused — facts also feed charts and KPIs — and a period-matched citation is weaker than an ID match.</p>`;
+}
+
+// ---- Inject (mirrors el2InjectNovel's hook + guards) ----
+function el3Inject(b) {
+  const host = $("sec-el3");
+  if (!host || !b || sampleActive || b.partial
+      || (typeof partialBriefingActive !== "undefined" && partialBriefingActive)) { el3HideAll(); return; }
+  const gen = ++el3Gen;
+  const ticker = String(b.ticker || "").toUpperCase();
+  const claims = elClaims(b), parsed = claims.map((c) => parseClaim(c));
+  const facts = Array.isArray(renderFacts) ? renderFacts : [];
+  const revClaim = parsed.find((p) => /revenue.*(growth|yoy)/i.test(p.metric) && p.valueNum !== null)
+    || parsed.find((p) => /revenue/i.test(p.metric) && p.kind === "growth" && p.valueNum !== null) || null;
+  host.innerHTML = `<h3>Context &amp; checks</h3>
+    <div id="el3-macro" class="el3-macro" hidden></div>
+    <div class="novel-grid">
+      <section class="novel-card" id="el3-card-real"><h4>Real (inflation-adjusted) growth</h4><p class="meta">Loading CPI context…</p></section>
+      <section class="novel-card" id="el3-card-rounding">${el3RoundingHtml(claims, parsed, facts)}</section>
+      <section class="novel-card" id="el3-card-unused">${el3UnusedHtml(claims, facts)}</section>
+      <section class="novel-card" id="el3-card-fx" hidden></section>
+      <section class="novel-card" id="el3-card-reg" hidden></section>
+    </div>
+    <p class="meta">External context above is labelled with source and as-of date and is never Critic-verified; verified claims remain the only filing-traced figures.</p>`;
+  host.hidden = false;
+  try { el3PeriodStrip(parsed, claims); } catch {}
+  try { el3Freshness(b, parsed, facts, gen, ticker, 0); } catch {}
+  el3MacroData().then((macro) => el3RenderMacro(macro, gen, ticker, revClaim)).catch(() => el3RenderMacro(null, gen, ticker, revClaim));
+  el3FxData().then((fx) => el3RenderFx(fx, gen, ticker)).catch(() => {});
+  // Regulatory radar is lazy: fetch only when its card nears view.
+  const regCard = $("el3-card-reg");
+  let regStarted = false;
+  const startReg = async () => {
+    if (regStarted || !el3Alive(gen, ticker)) return;
+    regStarted = true;
+    let name = b.company_name || b.company || "";
+    if (!name && typeof loadDirectory === "function") {
+      try {
+        const dir = await loadDirectory();
+        const hit = (dir || []).find((c) => String(c.ticker || "").toUpperCase() === ticker);
+        if (hit) name = hit.name || "";
+      } catch {}
+    }
+    el3RegData(ticker, name).then((reg) => el3RenderReg(reg, gen, ticker)).catch(() => {});
+  };
+  if (regCard && typeof IntersectionObserver !== "undefined") {
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) { io.disconnect(); startReg(); }
+    }, { rootMargin: "200px" });
+    io.observe(regCard);
+    // Hidden cards never intersect; reveal a placeholder shell so the
+    // observer can fire, then hide again if the fetch comes back empty.
+    regCard.innerHTML = `<h4>Regulatory radar</h4><p class="meta">Checking the Federal Register…</p>`;
+    regCard.hidden = false;
+    setTimeout(() => { if (!regStarted) { io.disconnect(); startReg(); } }, 6000);
+  } else startReg();
+}
+try { const _rn3 = renderNovel; renderNovel = function (b) { _rn3(b); try { el3Inject(b); } catch {} }; } catch {}
+try { const _r3 = render; render = function (b) { el3HideAll(); return _r3(b); }; } catch {}
+try {
+  const _os3 = openSampleBriefing;
+  openSampleBriefing = function (...a) { const r = _os3(...a); el3HideAll(); return r; };
+} catch {}
+
+// ---- 9. Keyboard triage: p pin / c copy / x X-Ray on the
+// j/k-focused claim. Capture phase so a pending "g" sequence
+// (g then c = calendar) is never stolen; guards mirror j/k. ----
+document.addEventListener("keydown", (e) => {
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const key = String(e.key || "").toLowerCase();
+  if (key !== "p" && key !== "c" && key !== "x") return;
+  if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement && document.activeElement.tagName || "")) return;
+  if (document.activeElement && document.activeElement.isContentEditable) return;
+  if (typeof popoverOpen === "function" && popoverOpen()) return;
+  const dlg = $("shortcuts-dialog");
+  if (dlg && dlg.open) return;
+  if (sampleActive || (typeof partialBriefingActive !== "undefined" && partialBriefingActive)) return;
+  if (window.__elGKeyAt && Date.now() - window.__elGKeyAt < 900) return; // g-sequence owns this key
+  const btn = document.activeElement;
+  if (!btn || !btn.classList || !btn.classList.contains("claim-open")) return;
+  const row = btn.closest("#b-table tbody tr[data-idx]");
+  if (!row) return;
+  const sec = $("sec-claims");
+  if (!document.body.classList.contains("focus-mode") || !sec || sec.hidden || sec.offsetParent === null) return;
+  e.preventDefault(); e.stopPropagation();
+  const idx = row.dataset.idx;
+  const status = $("briefing-copy-status");
+  if (key === "x") { btn.click(); return; }
+  if (key === "c") {
+    const copyBtn = row.querySelector(".claim-copy");
+    if (copyBtn) { copyBtn.click(); if (status) status.textContent = "Claim and derivation copied."; }
+    return;
+  }
+  const pinBtn = row.querySelector(".claim-pin");
+  if (pinBtn) {
+    const wasPinned = pinBtn.getAttribute("aria-pressed") === "true";
+    pinBtn.click(); // reuses the table's pin handler + storage
+    const again = document.querySelector(`#b-table .claim-open[data-open-idx="${idx}"]`);
+    if (again) again.focus({ preventScroll: true });
+    if (status) status.textContent = wasPinned ? "Claim unpinned." : "Claim pinned.";
+  }
+}, true);

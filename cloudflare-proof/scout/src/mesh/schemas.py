@@ -6,6 +6,12 @@ from datetime import date, datetime
 from typing import Literal
 from pydantic import BaseModel, Field
 
+# Single build stamp for every Python Worker (P2-15): agent_app
+# /health and the orchestrator deep-health read this, never a
+# literal. Bump here only.
+BUILD = "20261219a"
+SCHEMA_VERSION = 1
+
 class SourceRef(BaseModel):
     url: str
     publisher: str
@@ -105,3 +111,8 @@ class Briefing(BaseModel):
     pending: list[str] = []
     disclaimer: str = "Informational only. Not investment advice."
     trace_id: str
+    # Additive provenance (P2-16): optional so briefings stored
+    # by older builds still validate on resume/replay.
+    schema_version: int | None = None
+    generated_at: str | None = None
+    build: str | None = None

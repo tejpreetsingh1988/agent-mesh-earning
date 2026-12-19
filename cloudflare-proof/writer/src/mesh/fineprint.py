@@ -21,6 +21,7 @@ import json
 import re
 
 from .kpi import (EDGAR_HEADERS, _call_openrouter_async,
+                  cik_for_ticker_async, cik_for_ticker_sync,
                   fetch_release_text_async, fetch_release_text_sync,
                   strip_html)
 from .llm import MODELS, _call_openrouter
@@ -447,19 +448,16 @@ def extract_fineprint_sync(passages, release_head, quarter_label, full_text,
 
 
 async def fetch_quarterly_10q_texts_async(ticker: str, quarter_end_iso: str,
-                                          fetch_json=_afetch_json, fetch_text=_afetch_text):
+                                          fetch_json=None, fetch_text=None):
     """(this_quarter_text, last_quarter_text, this_url, last_url)
     for the two most recent 10-Qs with reportDate <= quarter_end,
     or (\"\", \"\", \"\", \"\") when anything is missing. fetch_* are
     injectable for tests."""
-    t = ticker.strip().upper()
-    tickers = await fetch_json("https://www.sec.gov/files/company_tickers.json",
-                               headers=EDGAR_HEADERS)
-    cik = None
-    for v in (tickers or {}).values():
-        if isinstance(v, dict) and v.get("ticker") == t:
-            cik = int(v["cik_str"])
-            break
+    cik = await cik_for_ticker_async(ticker, fetch_json=fetch_json)
+    if fetch_json is None:
+        fetch_json = _afetch_json
+    if fetch_text is None:
+        fetch_text = _afetch_text
     if not cik:
         return "", "", "", ""
     subs = await fetch_json(f"https://data.sec.gov/submissions/CIK{cik:010d}.json",
@@ -508,13 +506,10 @@ def _sync_get(url: str, want_json: bool):
 
 def fetch_quarterly_10q_texts_sync(ticker: str, quarter_end_iso: str):
     """Sync twin of fetch_quarterly_10q_texts_async."""
-    t = ticker.strip().upper()
-    tickers = _sync_get("https://www.sec.gov/files/company_tickers.json", True)
-    cik = None
-    for v in (tickers or {}).values():
-        if isinstance(v, dict) and v.get("ticker") == t:
-            cik = int(v["cik_str"])
-            break
+    # Shared isolate cache (P1-8); sync fetch stays _sync_get
+    # via the injected getter so behaviour is unchanged cold.
+    cik = cik_for_ticker_sync(
+        ticker, get_json=lambda url: _sync_get(url, True), use_cache=True)
     if not cik:
         return "", "", "", ""
     subs = _sync_get(f"https://data.sec.gov/submissions/CIK{cik:010d}.json", True)

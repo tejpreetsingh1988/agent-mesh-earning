@@ -51,7 +51,9 @@ interface Env {
 	DB: D1Database;
 }
 
+const BUILD = "20261219a";
 const MAX_RUN_ID = 64;
+const MAX_SEQ = 10000;
 const MAX_TICKER = 12;
 const MAX_QUARTER = 40;
 const STAGES = ["started", "scout", "analyst", "critic", "done"];
@@ -83,9 +85,33 @@ async function ensureTables(env: Env): Promise<void> {
 			run_id TEXT, seq INTEGER, event TEXT,
 			PRIMARY KEY (run_id, seq))`
 	).run();
+	// P1-7 run telemetry: one row per finished run, whitelisted
+	// fields only (no IP, no query text, no briefing content).
+	await env.DB.prepare(
+		`CREATE TABLE IF NOT EXISTS run_telemetry (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			run_id TEXT, ticker TEXT, stage TEXT,
+			durations_ms TEXT, withheld_count INTEGER,
+			story_model_class TEXT, error_code TEXT, build TEXT,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')))`
+	).run();
+	// P2-17: prune/resume lookups by age must not table-scan.
+	await env.DB.prepare(
+		`CREATE INDEX IF NOT EXISTS idx_stream_runs_updated
+			ON stream_runs (updated_at)`
+	).run();
+	await env.DB.prepare(
+		`CREATE INDEX IF NOT EXISTS idx_run_telemetry_created
+			ON run_telemetry (created_at)`
+	).run();
 }
 
 async function pruneOld(env: Env): Promise<void> {
+	// Telemetry retention: 90 days is plenty for run stats.
+	await env.DB.prepare(
+		`DELETE FROM run_telemetry
+			WHERE created_at < datetime('now', '-90 days')`
+	).run();
 	await env.DB.prepare(
 		`DELETE FROM stream_events WHERE run_id IN (
 			SELECT run_id FROM stream_runs
@@ -150,26 +176,46 @@ export default {
 				await ensureTables(env);
 				// COALESCE keeps the stored value when the body
 				// omits that field, so stages accumulate.
+				// Monotonic stage guard (P0-4a): a late/retried
+				// checkpoint from an earlier stage must never
+				// regress the stored stage (done stays done).
+				// Rank: started<scout<analyst<critic<done; unknown
+				// stored stage ranks -1 so any valid stage wins.
 				await env.DB.prepare(
 					`INSERT INTO stream_runs
 						(run_id, ticker, quarter, stage, pack, analysis, critique, briefing)
 						VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 						ON CONFLICT(run_id) DO UPDATE SET
 						ticker = excluded.ticker, quarter = excluded.quarter,
-						stage = excluded.stage,
+						stage = CASE
+							WHEN (CASE excluded.stage
+								WHEN 'started' THEN 0 WHEN 'scout' THEN 1
+								WHEN 'analyst' THEN 2 WHEN 'critic' THEN 3
+								WHEN 'done' THEN 4 ELSE -1 END)
+							>= (CASE stream_runs.stage
+								WHEN 'started' THEN 0 WHEN 'scout' THEN 1
+								WHEN 'analyst' THEN 2 WHEN 'critic' THEN 3
+								WHEN 'done' THEN 4 ELSE -1 END)
+							THEN excluded.stage ELSE stream_runs.stage END,
 						pack = COALESCE(excluded.pack, stream_runs.pack),
 						analysis = COALESCE(excluded.analysis, stream_runs.analysis),
 						critique = COALESCE(excluded.critique, stream_runs.critique),
 						briefing = COALESCE(excluded.briefing, stream_runs.briefing),
 						updated_at = datetime('now')`
 				).bind(runId, ticker, quarter, stage, pack, analysis, critique, briefing).run();
-				await pruneOld(env);
+				// Probabilistic prune (P2-17): retention still
+				// happens regularly, but most checkpoints skip
+				// the two DELETE scans.
+				if (Math.random() < 0.1) {
+					try { await pruneOld(env); } catch { /* retention is best-effort */ }
+				}
 				return json({ ok: true });
 			}
 			if (request.method === "POST" && url.pathname === "/event") {
 				const body = (await request.json()) as Record<string, unknown>;
 				const runId = asText(body.run_id, MAX_RUN_ID);
-				const seq = typeof body.seq === "number" && Number.isInteger(body.seq) && body.seq >= 0
+				const seq = typeof body.seq === "number" && Number.isInteger(body.seq)
+					&& body.seq >= 0 && body.seq <= MAX_SEQ
 					? body.seq : null;
 				const event = asJsonText(body.event, MAX_EVENT_CHARS);
 				if (!runId || seq === null || event === null) {
@@ -181,6 +227,60 @@ export default {
 						VALUES (?, ?, ?)`
 				).bind(runId, seq, event).run();
 				return json({ ok: true });
+			}
+			if (request.method === "GET" && url.pathname === "/health") {
+				return json({ status: "ok", service: "stream-log", build: BUILD });
+			}
+			if (request.method === "POST" && url.pathname === "/telemetry") {
+				// P1-7: whitelist-only insert. Unknown fields are
+				// dropped, never stored; every value is capped.
+				const body = (await request.json()) as Record<string, unknown>;
+				const runId = asText(body.run_id, MAX_RUN_ID);
+				const ticker = asText(body.ticker, MAX_TICKER);
+				const stage = body.stage === "done" || body.stage === "error"
+					? body.stage : null;
+				if (!runId || !ticker || !stage) {
+					return json({ error: "run_id, ticker, and stage done|error are required" }, 400);
+				}
+				const durations = (body.durations_ms && typeof body.durations_ms === "object"
+					&& !Array.isArray(body.durations_ms))
+					? JSON.stringify(Object.fromEntries(
+						Object.entries(body.durations_ms as Record<string, unknown>)
+							.filter(([, v]) => typeof v === "number" && Number.isFinite(v))
+							.slice(0, 16)
+							.map(([k, v]) => [k.slice(0, 32), Math.round(v as number)])))
+					: null;
+				const withheld = typeof body.withheld_count === "number"
+					&& Number.isInteger(body.withheld_count)
+					&& body.withheld_count >= 0 && body.withheld_count <= 1000
+					? body.withheld_count : null;
+				const modelClass = asText(body.story_model_class, 32);
+				const errorCode = asText(body.error_code, 64);
+				const build = asText(body.build, 32);
+				await ensureTables(env);
+				await env.DB.prepare(
+					`INSERT INTO run_telemetry
+						(run_id, ticker, stage, durations_ms, withheld_count,
+						 story_model_class, error_code, build)
+						VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+				).bind(runId, ticker, stage, durations, withheld,
+					modelClass, errorCode, build).run();
+				return json({ ok: true });
+			}
+			if (request.method === "GET" && url.pathname === "/telemetry/stats") {
+				await ensureTables(env);
+				const byStage = await env.DB.prepare(
+					`SELECT stage, error_code, COUNT(*) AS n FROM run_telemetry
+						WHERE created_at >= datetime('now', '-7 days')
+						GROUP BY stage, error_code ORDER BY n DESC LIMIT 50`
+				).all();
+				const total = await env.DB.prepare(
+					`SELECT COUNT(*) AS n, AVG(withheld_count) AS avg_withheld
+						FROM run_telemetry
+						WHERE created_at >= datetime('now', '-7 days')`
+				).all();
+				return json({ build: BUILD, last_7d: total.results[0] ?? null,
+					by_stage: byStage.results });
 			}
 			if (request.method === "GET" && url.pathname === "/resume") {
 				const runId = url.searchParams.get("run_id") || "";
@@ -223,13 +323,16 @@ export default {
 					`SELECT COUNT(*) AS n FROM stream_events`
 				).all();
 				return json({
+					build: BUILD,
 					runs: runs.results[0]?.n ?? 0,
 					events: events.results[0]?.n ?? 0,
 				});
 			}
 			return json({ error: "not found" }, 404);
 		} catch (e) {
-			return json({ error: e instanceof Error ? e.message : "failed" }, 500);
+			// Generic public error (P1-12); detail to Worker logs.
+			console.error("stream-log failed", e);
+			return json({ error: "internal error" }, 500);
 		}
 	},
 };

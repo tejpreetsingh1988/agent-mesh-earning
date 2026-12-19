@@ -25,15 +25,17 @@ AGENT_API_TOKEN set on the Workers), so no auth headers are
 sent — auth_headers() returns {} without a token.
 """
 import asyncio
+import hashlib
 import json
 import re
 import os
 import time
 import uuid
 
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import Request
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
-from mesh.agent_app import create_app
+from mesh.agent_app import create_app, validate_ticker_quarter
 from mesh.auth import auth_headers
 from mesh.filings import fetch_recent_filings_async
 from mesh.history import history_for_ticker
@@ -45,7 +47,7 @@ from mesh.news_rss import news_for_ticker
 from mesh.llm import deterministic_story
 from mesh.orchestrator_async import error_event, run_briefing_async
 from mesh.ownership import fetch_ownership_async
-from mesh.schemas import Analysis, EvidencePack
+from mesh.schemas import BUILD, Analysis, EvidencePack
 from mesh.writer import write_briefing
 from mesh.worker_http import fetch_json, post_json
 
@@ -152,6 +154,55 @@ async def _log_transcript(briefing: dict) -> None:
     except Exception:
         pass
 
+
+
+def _story_model_class(model) -> str:
+    """Coarse class only for telemetry — never the raw model id
+    string a provider returned."""
+    m = str(model or "").lower()
+    if not m:
+        return "none"
+    if "deterministic" in m:
+        return "deterministic"
+    if "workers-ai" in m or "workers ai" in m or "@cf/" in m:
+        return "workers_ai"
+    if "openrouter" in m or "/" in m:
+        return "openrouter"
+    return "other"
+
+
+async def _emit_telemetry(run_id: str, ticker: str, stage: str, *,
+                          durations_ms: dict | None = None,
+                          withheld_count=None, story_model=None,
+                          error_code=None) -> None:
+    """P1-7 run telemetry: one fail-open row per finished run
+    (done/error) in the stream-log Worker's run_telemetry
+    table. Whitelisted fields only — ticker, stage, stage
+    durations, withheld count, story model CLASS, error code,
+    build. No IP, no query text, no briefing content. A failed
+    or slow POST (2s cap) never affects the run."""
+    body = {"run_id": run_id, "ticker": (ticker or "")[:12],
+            "stage": stage, "build": BUILD}
+    if durations_ms:
+        body["durations_ms"] = {str(k)[:32]: int(v) for k, v in
+                                durations_ms.items()
+                                if isinstance(v, (int, float))}
+    if withheld_count is not None:
+        try:
+            body["withheld_count"] = int(withheld_count)
+        except (TypeError, ValueError):
+            pass
+    if story_model is not None:
+        body["story_model_class"] = _story_model_class(story_model)
+    if error_code:
+        body["error_code"] = str(error_code)[:64]
+    try:
+        await asyncio.wait_for(
+            post_json(f"{STREAM_LOG_URL.rstrip('/')}/telemetry", body,
+                      headers=auth_headers()),
+            timeout=2)
+    except Exception:
+        pass
 
 
 def _client_briefing(briefing):
@@ -333,6 +384,22 @@ async def _handler(payload: dict) -> dict:
     quarter = payload.get("quarter") or payload.get("params", {}).get("quarter", "")
     if not ticker:
         raise ValueError("Orchestrator task needs a ticker, e.g. {\"ticker\": \"GOOGL\"}")
+    _t0 = time.monotonic()
+    try:
+        briefing = await _run_handler_pipeline(ticker, quarter)
+    except Exception as e:
+        await _emit_telemetry(str(uuid.uuid4()), str(ticker), "error",
+                              durations_ms={"total": int((time.monotonic() - _t0) * 1000)},
+                              error_code=error_event(e).get("code"))
+        raise
+    await _emit_telemetry(str(uuid.uuid4()), str(ticker), "done",
+                          durations_ms={"total": int((time.monotonic() - _t0) * 1000)},
+                          withheld_count=briefing.get("withheld_count"),
+                          story_model=briefing.get("story_model"))
+    return briefing
+
+
+async def _run_handler_pipeline(ticker, quarter) -> dict:
     briefing = await run_briefing_async(
         ticker,
         scout_fn=lambda t: _agent_call("scout", _scout_payload(t, quarter),
@@ -362,7 +429,7 @@ async def _deep_health() -> dict:
     pairs = await asyncio.gather(
         *[_one(n, u) for n, u in URLS.items()])
     agents = dict(pairs)
-    agents["orchestrator"] = "20261218s"
+    agents["orchestrator"] = BUILD
     builds = set(agents.values())
     return {"agents": agents,
             "builds_match": len(builds) == 1 and None not in builds}
@@ -398,21 +465,49 @@ def _is_degraded(data) -> bool:
     return False
 
 
-def _cached(data, max_age_s: int):
+def _cached(data, max_age_s: int, request: Request | None = None):
     """Cache-Control for public GET data endpoints (staging-2235):
     shared-cache friendly with stale-while-revalidate. Degraded
     payloads (builder3) get max-age=30 instead of the long TTL
     so a transient failure retries soon; normal payloads keep
-    the caller's TTL unchanged."""
+    the caller's TTL unchanged.
+
+    P2-13: strong ETag over the canonical JSON body; a matching
+    If-None-Match gets a bodyless 304 (same Cache-Control/ETag),
+    so a revalidating browser/CDN skips the payload. HEAD
+    (explicit route, FastAPI GET does not imply it) returns
+    the same headers with no body."""
     if _is_degraded(data):
         max_age_s = min(max_age_s, 30)
+    cache_control = (f"public, max-age={max_age_s}, "
+                     f"stale-while-revalidate={max_age_s}")
+    try:
+        canonical = json.dumps(data, sort_keys=True, separators=(",", ":"),
+                               default=str).encode("utf-8")
+    except (TypeError, ValueError):
+        canonical = b""
+    etag = '"' + hashlib.sha256(canonical).hexdigest()[:32] + '"'
+    if request is not None:
+        inm = request.headers.get("if-none-match") or ""
+        candidates = [c.strip().removeprefix("W/") for c in inm.split(",")]
+        if etag in candidates or "*" in candidates:
+            return Response(status_code=304, headers={
+                "Cache-Control": cache_control, "ETag": etag})
+        if request.method == "HEAD":
+            # Bodyless, with the GET body's length/type (P2-13).
+            rendered = json.dumps(data, ensure_ascii=False,
+                                  separators=(",", ":"),
+                                  default=str).encode("utf-8")
+            return Response(status_code=200, headers={
+                "Cache-Control": cache_control, "ETag": etag,
+                "Content-Type": "application/json",
+                "Content-Length": str(len(rendered))})
     return JSONResponse(content=data, headers={
-        "Cache-Control": f"public, max-age={max_age_s}, "
-                         f"stale-while-revalidate={max_age_s}"})
+        "Cache-Control": cache_control, "ETag": etag})
 
 
-@app.get("/ownership")
-async def ownership(ticker: str = ""):
+@app.api_route("/ownership", methods=["GET", "HEAD"])
+async def ownership(ticker: str = "", request: Request = None):
     """Company-level trading activity (Batch 24): Nasdaq insider
     trades + institutional holdings, fetched Worker-side because
     Nasdaq sends no CORS headers for browser fetches. Each card
@@ -424,71 +519,71 @@ async def ownership(ticker: str = ""):
     No auth: the data is public, and the ticker is strictly
     validated inside fetch_ownership_async."""
     try:
-        return _cached(await fetch_ownership_async(ticker), 900)
+        return _cached(await fetch_ownership_async(ticker), 900, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.get("/filings")
-async def filings(ticker: str = ""):
+@app.api_route("/filings", methods=["GET", "HEAD"])
+async def filings(ticker: str = "", request: Request = None):
     """Recent filings card (Feature 12): newest 1x 10-K, 3x 10-Q,
     5x 8-K from the SEC submissions feed — metadata + links only,
     computed in mesh/filings.py. A failed fetch returns an error
     payload and the frontend hides the card."""
-    return _cached(await fetch_recent_filings_async(ticker), 900)
+    return _cached(await fetch_recent_filings_async(ticker), 900, request)
 
 
-@app.get("/history")
-async def history(ticker: str = "", metric: str = "total_revenue"):
+@app.api_route("/history", methods=["GET", "HEAD"])
+async def history(ticker: str = "", metric: str = "total_revenue", request: Request = None):
     """Long-history charts (Batch 26): up to 40 quarters of one
     XBRL series + total-return vs-chart data, computed in
     mesh/history.py. Data failures degrade to empty/null parts
     in the payload; only a bad ticker or metric is a 400."""
     try:
-        return _cached(await history_for_ticker(ticker, metric), 3600)
+        return _cached(await history_for_ticker(ticker, metric), 3600, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.get("/dividends")
-async def dividends(ticker: str = ""):
+@app.api_route("/dividends", methods=["GET", "HEAD"])
+async def dividends(ticker: str = "", request: Request = None):
     """Dividend card data (Feature 14): last 4 Cash dividends +
     trailing yield, computed in mesh/dividends.py. A failed fetch
     degrades to empty rows (the frontend hides the card); only a
     bad ticker is a 400."""
     try:
-        return _cached(await dividends_for_ticker(ticker), 900)
+        return _cached(await dividends_for_ticker(ticker), 900, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.get("/shareholder-yield")
-async def shareholder_yield(ticker: str = ""):
+@app.api_route("/shareholder-yield", methods=["GET", "HEAD"])
+async def shareholder_yield(ticker: str = "", request: Request = None):
     """Shareholder yield (Feature 15): (trailing buybacks +
     trailing dividends) / market cap, computed in
     mesh/shareholder_yield.py. A missing input degrades to null
     (the frontend hides the card); only a bad ticker is a 400."""
     try:
-        return _cached(await shareholder_yield_for_ticker(ticker), 900)
+        return _cached(await shareholder_yield_for_ticker(ticker), 900, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.get("/past-reactions")
-async def past_reactions(ticker: str = ""):
+@app.api_route("/past-reactions", methods=["GET", "HEAD"])
+async def past_reactions(ticker: str = "", request: Request = None):
     """Past earnings reactions (Feature 20): last 4 earnings
     moves, computed in mesh/past_reactions.py. A quarter whose
     earnings 8-K cannot be identified is omitted, never
     approximated; fewer than 2 rows hides the card. Only a bad
     ticker is a 400."""
     try:
-        return _cached(await past_reactions_for_ticker(ticker), 900)
+        return _cached(await past_reactions_for_ticker(ticker), 900, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
 
-@app.get("/calendar")
-async def calendar(month: str = "", week: str = ""):
+@app.api_route("/calendar", methods=["GET", "HEAD"])
+async def calendar(month: str = "", week: str = "", request: Request = None):
     """Earnings calendar (Feature 11, Batch 66/67): `?week=YYYY-MM-DD`
     returns the Monday–Sunday week containing that date (the
     week view); `?month=YYYY-MM` returns that month (the month
@@ -503,17 +598,17 @@ async def calendar(month: str = "", week: str = ""):
     if w:
         try:
             y, mo, d = (int(x) for x in w.split("-"))
-            return _cached(await calendar_for_week_of(_date(y, mo, d)), 300)
+            return _cached(await calendar_for_week_of(_date(y, mo, d)), 300, request)
         except (ValueError, TypeError):
             pass
     m = re.fullmatch(r"(\d{4})-(\d{2})", (month or "").strip())
     if m and 1 <= int(m.group(2)) <= 12:
-        return _cached(await calendar_for_month(int(m.group(1)), int(m.group(2))), 300)
-    return _cached(await calendar_for_month(today.year, today.month), 300)
+        return _cached(await calendar_for_month(int(m.group(1)), int(m.group(2))), 300, request)
+    return _cached(await calendar_for_month(today.year, today.month), 300, request)
 
 
-@app.get("/news")
-async def news(ticker: str = ""):
+@app.api_route("/news", methods=["GET", "HEAD"])
+async def news(ticker: str = "", request: Request = None):
     """News around earnings (Feature 24): headlines ±7 days
     around the briefing's report date, computed in
     mesh/news_rss.py from Google News RSS. A missing report
@@ -521,7 +616,7 @@ async def news(ticker: str = ""):
     an empty list (the frontend hides the card); only a bad
     ticker is a 400."""
     try:
-        return _cached(await news_for_ticker(ticker), 1800)
+        return _cached(await news_for_ticker(ticker), 1800, request)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -561,8 +656,8 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
     # frontend's stream reader handles it on the same path. An
     # empty ticker stays allowed here (resume fills it; the
     # missing-ticker error fires inside _run as before).
-    if (ticker and not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", ticker)) \
-            or len(quarter) > 40:
+    if not validate_ticker_quarter(ticker, quarter,
+                                   allow_empty_ticker=True):
         async def _gen_bad():
             msg = ("Invalid ticker or quarter; expected a ticker "
                    "like GOOGL and a short quarter label.")
@@ -610,9 +705,16 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
             pass
     queue: asyncio.Queue = asyncio.Queue()
 
+    durations_ms: dict = {}
+    run_started_at = time.monotonic()
+
     async def _on_event(event: dict):
         # Queue first, then log (staging-2235, 500ms cap in
         # _log_stream_event): stream latency never waits on D1.
+        # Stage durations are collected for the P1-7 telemetry
+        # row emitted when the run finishes.
+        if isinstance(event, dict) and isinstance(event.get("duration_ms"), (int, float)):
+            durations_ms[str(event.get("event") or "stage")] = int(event["duration_ms"])
         seq[0] += 1
         await queue.put(event)
         await _log_stream_event(run_id, seq[0], event)
@@ -713,8 +815,18 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                              "briefing": _client_briefing(dumped)})
             await _save_checkpoint(run_id, ticker, quarter, "done", briefing=dumped)
             await _log_transcript(dumped)
+            durations_ms["total"] = int((time.monotonic() - run_started_at) * 1000)
+            await _emit_telemetry(run_id, ticker, "done",
+                                  durations_ms=durations_ms,
+                                  withheld_count=dumped.get("withheld_count"),
+                                  story_model=dumped.get("story_model"))
         except Exception as e:
-            await queue.put(error_event(e))
+            ev = error_event(e)
+            await queue.put(ev)
+            durations_ms["total"] = int((time.monotonic() - run_started_at) * 1000)
+            await _emit_telemetry(run_id, ticker, "error",
+                                  durations_ms=durations_ms,
+                                  error_code=ev.get("code"))
         finally:
             await queue.put(None)
 

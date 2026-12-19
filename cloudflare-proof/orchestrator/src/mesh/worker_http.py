@@ -23,8 +23,11 @@ candidate loop treats a miss as "try the next URL", not data).
 import asyncio
 import gzip
 import json
+import random
 import urllib.error
 import urllib.request
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 
 __all__ = ["WorkerHTTPError", "fetch_bytes", "fetch_json", "fetch_text", "post_json"]
 
@@ -33,10 +36,13 @@ class WorkerHTTPError(Exception):
     """A non-200 HTTP response. Mirrors urllib.error.HTTPError's
     status-carrying shape closely enough for callers to branch on."""
 
-    def __init__(self, status: int, url: str):
+    def __init__(self, status: int, url: str, retry_after_s: float | None = None):
         super().__init__(f"HTTP {status} for {url}")
         self.code = status
         self.url = url
+        # Parsed Retry-After (P1-9), seconds, already capped;
+        # None when the upstream sent none/unparseable.
+        self.retry_after_s = retry_after_s
 
 
 # Batch 35 (Nov 5, 2026): retry policy for fetch_bytes. EDGAR
@@ -55,6 +61,58 @@ FETCH_ATTEMPT_TIMEOUT_S = 30
 # stops a truly hung POST eating a whole stream.
 POST_TIMEOUT_S = 300
 _RETRYABLE_STATUS = (429, 500, 502, 503, 504)
+# P1-9: honour Retry-After up to this cap — a hostile/buggy
+# upstream asking for an hour must not stall a briefing step
+# past its own deadline; the caller's wait_for still bounds it.
+RETRY_AFTER_CAP_S = 20.0
+
+
+def _parse_retry_after(value) -> float | None:
+    """Retry-After header -> seconds (capped), or None. Accepts
+    delta-seconds and HTTP-date forms; anything else is None
+    (fall back to the fixed backoff, never guess)."""
+    if value is None:
+        return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        return max(0.0, min(float(text), RETRY_AFTER_CAP_S))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if when is None:
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    delta = (when - datetime.now(timezone.utc)).total_seconds()
+    return max(0.0, min(delta, RETRY_AFTER_CAP_S))
+
+
+def _retry_after_from_headers(headers) -> float | None:
+    """Best-effort header read across transports: urllib
+    HTTPMessage, dict, or a JS Headers object (pyfetch) whose
+    .get may need the exact case. Any failure is None."""
+    if headers is None:
+        return None
+    try:
+        get = getattr(headers, "get", None)
+        if callable(get):
+            for key in ("Retry-After", "retry-after"):
+                value = get(key)
+                if value is not None:
+                    return _parse_retry_after(value)
+            return None
+        if isinstance(headers, dict):
+            for k, v in headers.items():
+                if str(k).lower() == "retry-after":
+                    return _parse_retry_after(v)
+    except Exception:
+        return None
+    return None
 
 
 def _pyfetch():
@@ -91,7 +149,10 @@ async def fetch_bytes(url: str, headers: dict | None = None,
         if pyfetch is not None:
             resp = await pyfetch(url, headers=headers or {})
             if resp.status != 200:
-                raise WorkerHTTPError(resp.status, url)
+                raise WorkerHTTPError(
+                    resp.status, url,
+                    retry_after_s=_retry_after_from_headers(
+                        getattr(resp, "headers", None)))
             return bytes(await resp.bytes())
         return await asyncio.to_thread(_sync_fetch_once, url, headers)
 
@@ -103,6 +164,14 @@ async def fetch_bytes(url: str, headers: dict | None = None,
             if not _retryable(e) or attempt == FETCH_RETRY_ATTEMPTS - 1:
                 raise
             delay = FETCH_RETRY_DELAYS_S[min(attempt, len(FETCH_RETRY_DELAYS_S) - 1)]
+            retry_after = getattr(e, "retry_after_s", None)
+            if retry_after is not None:
+                delay = max(delay, min(float(retry_after), RETRY_AFTER_CAP_S))
+            # Jitter (P1-9): de-synchronise the parallel legs
+            # that all just got 429'd by the same upstream.
+            # Proportional, so a 0 test delay stays 0.
+            if delay > 0:
+                delay += random.uniform(0, min(1.0, delay * 0.25))
             await asyncio.sleep(delay)
     raise last_exc  # pragma: no cover - the loop always raises or returns
 
@@ -132,7 +201,8 @@ def _sync_fetch_once(url: str, headers: dict | None) -> bytes:
             return raw
     except urllib.error.HTTPError as e:
         # Translate so callers see one error type on both paths.
-        raise WorkerHTTPError(e.code, url) from None
+        raise WorkerHTTPError(e.code, url,
+                              retry_after_s=_retry_after_from_headers(e.headers)) from None
 
 
 async def fetch_json(url: str, headers: dict | None = None):
@@ -158,7 +228,10 @@ async def post_json(url: str, payload: dict, headers: dict | None = None,
         async def _post():
             resp = await pyfetch(url, method="POST", headers=hdrs, body=body)
             if resp.status != 200:
-                raise WorkerHTTPError(resp.status, url)
+                raise WorkerHTTPError(
+                    resp.status, url,
+                    retry_after_s=_retry_after_from_headers(
+                        getattr(resp, "headers", None)))
             return await resp.json()
         return await asyncio.wait_for(_post(), timeout=timeout)
     def _sync():
@@ -170,5 +243,6 @@ async def post_json(url: str, payload: dict, headers: dict | None = None,
                     raw = gzip.decompress(raw)
                 return json.loads(raw)
         except urllib.error.HTTPError as e:
-            raise WorkerHTTPError(e.code, url) from None
+            raise WorkerHTTPError(e.code, url,
+                                  retry_after_s=_retry_after_from_headers(e.headers)) from None
     return await asyncio.wait_for(asyncio.to_thread(_sync), timeout=timeout)

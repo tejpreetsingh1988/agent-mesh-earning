@@ -27,7 +27,7 @@ import re
 import uuid
 from datetime import date, timedelta
 
-from .schemas import Analysis, Briefing, EvidencePack
+from .schemas import BUILD, SCHEMA_VERSION, Analysis, Briefing, EvidencePack
 from .writer import write_briefing
 
 
@@ -128,7 +128,7 @@ def _synthesize_missing_eps(repaired: dict, pack_data, reasons: list) -> list:
     entries = repaired.setdefault("beat_miss", [])
     claims = repaired.setdefault("claims", [])
 
-    def _add(reported, estimate, basis):
+    def _add(reported, estimate, basis, metric_id="eps", structured_basis=None):
         if reported is None or estimate is None:
             return
         reported, estimate = float(reported), float(estimate)
@@ -145,16 +145,27 @@ def _synthesize_missing_eps(repaired: dict, pack_data, reasons: list) -> list:
             claims.append({"text": text, "value": diff,
                            "derivation": f"({reported} - {estimate}) / {estimate} * 100, {basis}. "
                                          "Synthesized by prune-repair from pack.consensus.",
-                           "evidence_ids": []})
+                           "evidence_ids": [],
+                           # Structured identity (P0-3), same rules as
+                           # the Analyst: Nasdaq basis unstated -> None,
+                           # Alpha Vantage -> adjusted. Never guessed.
+                           "metric_id": metric_id, "kind": "consensus_diff",
+                           "unit": "pct",
+                           "period": (pack_data or {}).get("quarter_label"),
+                           "basis": structured_basis,
+                           "direction": ("up" if diff > 0 else
+                                         "down" if diff < 0 else "flat")})
         repairs.append({"text": f"beat_miss eps entry ({basis}): ${reported:.2f} vs ${estimate:.2f}",
                         "reasons": list(reasons), "repair": "synthesized"})
 
     if cons.get("status") in ("available", "available_range"):
         _add(cons.get("eps_reported"), cons.get("eps_estimate"),
-             "Nasdaq: GAAP reported vs consensus forecast (forecast basis unstated — not a clean adjusted miss)")
+             "Nasdaq: GAAP reported vs consensus forecast (forecast basis unstated — not a clean adjusted miss)",
+             metric_id="eps", structured_basis=None)
         av = cons.get("alpha_vantage_cross_check") or {}
         _add(av.get("eps_reported"), av.get("eps_estimate"),
-             "Alpha Vantage cross-check: adjusted reported vs Alpha Vantage estimate")
+             "Alpha Vantage cross-check: adjusted reported vs Alpha Vantage estimate",
+             metric_id="adjusted_eps", structured_basis="adjusted")
     return repairs
 
 
@@ -404,6 +415,16 @@ def _emit_withheld(briefing_data, withheld_count: int, withheld=None):
     count = withheld_count or len(items)
     briefing_data["withheld_count"] = count
     briefing_data["withheld"] = items
+    # Provenance (P2-16): fill only when the Writer omitted it
+    # (older Writer build during a rolling deploy); never
+    # overwrite the Writer's own generated_at/build.
+    if briefing_data.get("schema_version") is None:
+        briefing_data["schema_version"] = SCHEMA_VERSION
+    if not briefing_data.get("build"):
+        briefing_data["build"] = BUILD
+    if not briefing_data.get("generated_at"):
+        from datetime import datetime, timezone
+        briefing_data["generated_at"] = datetime.now(timezone.utc).isoformat()
     if briefing_data.get("guidance_and_watch") is not None:
         briefing_data["guidance_and_watch"] = _strip_withheld_tokens(
             briefing_data.get("guidance_and_watch"))

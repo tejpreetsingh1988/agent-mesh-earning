@@ -141,8 +141,36 @@ def analyse(pack: EvidencePack) -> Analysis:
     drivers: list[str] = []
     risks: list[str] = list(pack.missing)
 
-    def add_claim(text: str, value: float | None, derivation: str, ids: list[str]):
-        claims.append(Claim(text=text, value=value, derivation=derivation, evidence_ids=ids))
+    # Structured claim identity (P0-3): populated at every call
+    # site from what the claim actually is. basis is never
+    # guessed: "adjusted" only for adjusted_* series, "GAAP"
+    # only for filed GAAP series, None for segment series
+    # (cloud_revenue) and derived/non-GAAP series (ebitda,
+    # free_cash_flow, buybacks) whose basis is not stated.
+    _GAAP_SERIES = {"total_revenue", "operating_income", "net_income",
+                    "operating_cash_flow", "cash_and_equivalents",
+                    "short_term_investments", "cash_and_st_investments",
+                    "shares_outstanding", "gaap_eps"}
+
+    def _basis_for(metric: str):
+        if metric.startswith("adjusted_"):
+            return "adjusted"
+        if metric in _GAAP_SERIES:
+            return "GAAP"
+        return None
+
+    def _direction(value):
+        if value is None:
+            return None
+        return "up" if value > 0 else "down" if value < 0 else "flat"
+
+    def add_claim(text: str, value: float | None, derivation: str, ids: list[str],
+                  metric_id=None, kind=None, unit=None, period=None,
+                  basis=None, direction=None):
+        claims.append(Claim(text=text, value=value, derivation=derivation,
+                            evidence_ids=ids, metric_id=metric_id, kind=kind,
+                            unit=unit, period=period, basis=basis,
+                            direction=direction))
 
     growth: dict[str, dict[str, float]] = {}  # metric -> {"yoy": x, "qoq": y}
 
@@ -201,7 +229,9 @@ def analyse(pack: EvidencePack) -> Analysis:
                 add_claim(
                     f"{label} {kind} growth ({prev.period} -> {cur.period}): swung from {_fmt(prev.value, prev.unit)} to {_fmt(cur.value, cur.unit)}",
                     None, f"Sign-crossing change from facts {cur.id} and {prev.id}; percentage change across zero is not meaningful, so no % is claimed.",
-                    [cur.id, prev.id])
+                    [cur.id, prev.id], metric_id=metric, kind=f"growth_{kind.lower()}",
+                    unit=cur.unit, period=cur.period, basis=_basis_for(metric),
+                    direction="up" if cur.value > prev.value else "down")
                 continue
             pct = _pct(cur.value, prev.value)
             if pct is None:
@@ -210,7 +240,9 @@ def analyse(pack: EvidencePack) -> Analysis:
             add_claim(
                 f"{label} {kind} growth ({prev.period} -> {cur.period}): {pct:+.1f}% ({_fmt(prev.value, prev.unit)} -> {_fmt(cur.value, cur.unit)}){_base_effect_note(fs, prev, cur)}",
                 pct, f"({cur.value} - {prev.value}) / |{prev.value}| * 100, from facts {cur.id} and {prev.id}.",
-                [cur.id, prev.id])
+                [cur.id, prev.id], metric_id=metric, kind=f"growth_{kind.lower()}",
+                unit="pct", period=cur.period, basis=_basis_for(metric),
+                direction=_direction(pct))
 
     # If the pack's quarter_end has no fact at all, say so plainly.
     qe = pack.quarter_end
@@ -245,7 +277,9 @@ def analyse(pack: EvidencePack) -> Analysis:
             margin = cur_op.value / cur_rev.value * 100.0
             add_claim(f"Operating margin ({cur_rev.period}): {margin:.1f}% ({_fmt(cur_op.value, cur_op.unit)} / {_fmt(cur_rev.value, cur_rev.unit)})",
                       margin, f"{cur_op.value} / {cur_rev.value} * 100, from facts {cur_op.id} and {cur_rev.id}.",
-                      [cur_op.id, cur_rev.id])
+                      [cur_op.id, cur_rev.id], metric_id="operating_margin",
+                      kind="margin", unit="pct", period=cur_rev.period,
+                      basis="GAAP", direction=None)
     elif revs and opincs:
         risks.append("Revenue and operating income have no common filed period — no operating-margin claim (a margin across different periods would be meaningless).")
 
@@ -278,17 +312,21 @@ def analyse(pack: EvidencePack) -> Analysis:
                 beat_miss.append({"metric": "revenue", "actual": cur_rev.value, "estimate": est,
                                   "diff_pct": round(diff, 2), "basis": "single estimate from pack.consensus"})
                 add_claim(f"Revenue vs consensus: {diff:+.1f}% ({_fmt(cur_rev.value, cur_rev.unit)} vs ${_fmt(est, 'USD_B')[1:]})",
-                          diff, f"({cur_rev.value} - {est}) / {est} * 100, consensus from pack.consensus.", [cur_rev.id])
+                          diff, f"({cur_rev.value} - {est}) / {est} * 100, consensus from pack.consensus.", [cur_rev.id],
+                          metric_id="total_revenue", kind="consensus_diff", unit="pct",
+                          period=cur_rev.period, basis="GAAP", direction=_direction(diff))
         elif cons.get("revenue_estimate_low_b") is not None and cons.get("revenue_estimate_high_b") is not None:
             lo, hi = float(cons["revenue_estimate_low_b"]), float(cons["revenue_estimate_high_b"])
             pos = "within" if lo <= cur_rev.value <= hi else ("below" if cur_rev.value < lo else "above")
             beat_miss.append({"metric": "revenue", "actual": cur_rev.value, "estimate_range_b": [lo, hi],
                               "position": pos, "basis": "range, not a single estimate — do not quote a single beat/miss %"})
             add_claim(f"Revenue vs consensus range: {pos} the ${lo:.2f}B-${hi:.2f}B range ({_fmt(cur_rev.value, cur_rev.unit)})",
-                      None, f"Actual {cur_rev.value} compared to range [{lo}, {hi}] from pack.consensus.", [cur_rev.id])
+                      None, f"Actual {cur_rev.value} compared to range [{lo}, {hi}] from pack.consensus.", [cur_rev.id],
+                      metric_id="total_revenue", kind="consensus_range", unit="USD_B",
+                      period=cur_rev.period, basis="GAAP", direction=pos)
 
     # --- Beat/miss: EPS, per basis, only if reported is present ---
-    def eps_entry(reported, estimate, basis_label):
+    def eps_entry(reported, estimate, basis_label, metric_id="eps", basis=None):
         if reported is None or estimate is None:
             return
         diff = _pct(reported, estimate)
@@ -297,7 +335,9 @@ def analyse(pack: EvidencePack) -> Analysis:
         beat_miss.append({"metric": "eps", "actual": reported, "estimate": estimate,
                           "diff_pct": round(diff, 2), "basis": basis_label})
         add_claim(f"EPS vs consensus ({basis_label}): {diff:+.1f}% (${reported:.2f} vs ${estimate:.2f})",
-                  diff, f"({reported} - {estimate}) / {estimate} * 100, {basis_label}.", [])
+                  diff, f"({reported} - {estimate}) / {estimate} * 100, {basis_label}.", [],
+                  metric_id=metric_id, kind="consensus_diff", unit="pct",
+                  period=pack.quarter_label, basis=basis, direction=_direction(diff))
 
     if isinstance(cons, dict):
         if cons.get("status") == "forecast_only" and not any("forecast-only" in r for r in risks):
@@ -306,11 +346,13 @@ def analyse(pack: EvidencePack) -> Analysis:
                 "but reported EPS is not yet in the consensus source — beat/miss cannot be computed yet. Do not quote a miss.")
         if cons.get("eps_reported") is not None and cons.get("eps_estimate") is not None:
             eps_entry(float(cons["eps_reported"]), float(cons["eps_estimate"]),
-                      "Nasdaq: GAAP reported vs consensus forecast (forecast basis unstated — not a clean adjusted miss)")
+                      "Nasdaq: GAAP reported vs consensus forecast (forecast basis unstated — not a clean adjusted miss)",
+                      metric_id="eps", basis=None)
         av = cons.get("alpha_vantage_cross_check") or {}
         if av.get("eps_reported") is not None and av.get("eps_estimate") is not None:
             eps_entry(float(av["eps_reported"]), float(av["eps_estimate"]),
-                      "Alpha Vantage cross-check: adjusted reported vs Alpha Vantage estimate")
+                      "Alpha Vantage cross-check: adjusted reported vs Alpha Vantage estimate",
+                      metric_id="adjusted_eps", basis="adjusted")
         _gaaps_all = _by_metric(pack, "gaap_eps")
         _gaap_d = parse_period(_gaaps_all[-1][1].period) if _gaaps_all else None
         _gaap_stale = bool(pack.quarter_end and _gaap_d is not None
@@ -324,7 +366,8 @@ def analyse(pack: EvidencePack) -> Analysis:
         if cons.get("eps_usd") is not None and _gaaps_all and not _gaap_stale:
             if not any(b.get("metric") == "eps" for b in beat_miss):
                 eps_entry(float(_by_metric(pack, "gaap_eps")[-1][1].value), float(cons["eps_usd"]),
-                          "pack.consensus.eps_usd (basis as labelled in pack.consensus)")
+                          "pack.consensus.eps_usd (basis as labelled in pack.consensus)",
+                          metric_id="gaap_eps", basis=None)
         if cons.get("eps_estimate_low") is not None and cons.get("eps_estimate_high") is not None:
             gaaps = _by_metric(pack, "gaap_eps")
             if gaaps and not _gaap_stale:
@@ -334,7 +377,9 @@ def analyse(pack: EvidencePack) -> Analysis:
                 beat_miss.append({"metric": "eps", "actual": actual, "estimate_range": [lo, hi],
                                   "position": pos, "basis": "range — GAAP actual vs adjusted-leaning range, label the basis gap"})
                 add_claim(f"GAAP EPS vs consensus range: {pos} the {lo}-{hi} range (${actual:.2f}) — basis gap applies",
-                          None, f"Actual {actual} compared to range [{lo}, {hi}].", [gaaps[-1][1].id])
+                          None, f"Actual {actual} compared to range [{lo}, {hi}].", [gaaps[-1][1].id],
+                          metric_id="gaap_eps", kind="consensus_range", unit="USD",
+                          period=gaaps[-1][1].period, basis="GAAP", direction=pos)
 
     # --- Price reaction from closes only ---
     pr = pack.price_reaction or {}
@@ -355,7 +400,9 @@ def analyse(pack: EvidencePack) -> Analysis:
             if pct is not None:
                 add_claim(f"Regular-session close change ({prev['date']} -> {cur['date']}): {pct:+.1f}% (${float(prev['close']):.2f} -> ${float(cur['close']):.2f})",
                           pct, f"({cur['close']} - {prev['close']}) / {prev['close']} * 100, regular-session closes from price_reaction. NOT an after-hours move.",
-                          [])
+                          [], metric_id="price_close", kind="price_reaction",
+                          unit="pct", period=cur["date"], basis=None,
+                          direction=_direction(pct))
                 beat_miss.append({"metric": "price_reaction", "window": f"{prev['date']} -> {cur['date']}",
                                   "diff_pct": round(pct, 2), "basis": "regular-session closes only"})
         elif prev is not None and cur is None:

@@ -3100,3 +3100,25 @@ body[data-reader="2"] #sec-story,body[data-reader="2"] #sec-fineprint{font-size:
  body.tear-sheet .back-to-sections,body.tear-sheet #el2-launcher{display:none!important}
  .back-to-sections,.command-palette{display:none!important}}
 @media (forced-colors:active){.conc-seg,.ft-bar>span{forced-color-adjust:none}}
+
+/* Round 23:58 (Builder F2): macro/FX/reg context, period badges,
+   freshness, unused-evidence meter + mobile fixes. */
+.el3-freshness,.el3-period-strip{margin:6px 0 0}
+.el3-period-strip strong{color:var(--foreground)}
+.el3-macro{margin:10px 0 4px}
+.el3-strip-head{margin:0 0 8px;font-weight:600}
+.el3-chips{display:flex;flex-wrap:wrap;gap:8px}
+.el3-chip{border:1px solid var(--border,rgba(127,127,127,.25));border-radius:999px;padding:6px 12px;background:linear-gradient(160deg,rgba(96,165,250,.10),transparent 60%)}
+.el3-period-badge{display:inline-block;border:1px solid rgba(251,191,36,.55);color:#fbbf24;border-radius:999px;padding:0 7px;font-size:11px;font-weight:700;white-space:nowrap;vertical-align:middle}
+.el3-meter{height:12px;border-radius:6px;overflow:hidden;background:var(--muted,rgba(127,127,127,.18));border:1px solid var(--border);margin:8px 0}
+.el3-meter>span{display:block;height:100%;background:linear-gradient(90deg,#2dd4bf,#60a5fa)}
+.el3-unused summary{cursor:pointer;min-height:32px}
+@media (pointer:coarse){
+  #receipt-verify-input,.note-textarea{font-size:16px}
+  #palette-list li{min-height:44px;display:flex;align-items:center;box-sizing:border-box}
+  .el3-unused summary{min-height:44px;display:flex;align-items:center}
+}
+/* Evidence heatmap: keep metric names visible while scrolling periods */
+.heat-table th[scope="row"],.heat-table thead th:first-child{position:sticky;left:0;z-index:1;background:var(--card,var(--background,#111));text-align:left}
+@media print{#sec-el3 .el3-macro{break-inside:avoid}}
+@media (forced-colors:active){.el3-meter>span{forced-color-adjust:none}}
