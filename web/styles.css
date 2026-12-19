@@ -1077,3 +1077,7 @@ body.focus-mode .shell { padding-top: 12px; }
   #briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card {
     scroll-margin-top: 168px; }
 }
+
+/* Round 18:38: disabled focus-bar controls during a run must
+   read as locked, not broken. */
+.focus-back:disabled, #focus-search:disabled { opacity: 0.55; cursor: not-allowed; }

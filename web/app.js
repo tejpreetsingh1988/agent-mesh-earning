@@ -1667,7 +1667,13 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   ticker = String(ticker || "").trim().toUpperCase();
   quarter = String(quarter || "").trim();
   if (!/^Q[1-4] \d{4}$/.test(quarter) && !/^quarter ended \d{4}-\d{2}-\d{2}$/.test(quarter)) quarter = "";
-  if (!ticker || running) return;
+  if (!ticker) return;
+  if (running) {
+    // Never drop the action silently: say what is running and
+    // that the new pick was not started (aria-live announces it).
+    setText($("focus-status"), `${currentTicker || "A briefing"} is still running — wait for it to finish, then run ${ticker}.`);
+    return;
+  }
   enterFocusMode(`${ticker} briefing`, "Starting — Scout is first");
   collapseRunDetails(true);
   // A fresh run clears any broken run's id (a resume keeps it,
@@ -1708,6 +1714,14 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   running = true;
   $("company-go").disabled = true;
   $("compare-search").disabled = true;
+  // Focus-bar controls too: picking another ticker mid-run used
+  // to clear the input and silently do nothing, and "New search"
+  // hid the workspace while the run finished invisibly behind
+  // the launcher. Disable both for the run; placeholder says why.
+  const fs = $("focus-search");
+  if (fs) { fs.disabled = true; fs.placeholder = "Run in progress — search unlocks when it finishes"; }
+  const fb = $("focus-new-search");
+  if (fb) fb.disabled = true;
   setQuarterButtonsDisabled(true);
   show($("briefing"), false);
   show($("error"), false);
@@ -1768,6 +1782,10 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     stopElapsed($("conductor-time").textContent || undefined);
     $("company-go").disabled = false;
     $("compare-search").disabled = false;
+    const fs = $("focus-search");
+    if (fs) { fs.disabled = false; fs.placeholder = "Run another ticker\u2026  ( / )"; }
+    const fb = $("focus-new-search");
+    if (fb) fb.disabled = false;
     setQuarterButtonsDisabled(false);
     running = false;
     // The base run just finished (stream or post path); the
