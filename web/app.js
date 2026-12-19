@@ -34,6 +34,12 @@ function esc(s) {
 }
 
 function show(el, on) { if (el) el.hidden = !on; }
+// Upstream URLs (news publishers especially) are third-party data:
+// only http(s) may become a clickable href, never javascript:/data:.
+function safeHttpUrl(u) {
+  try { const x = new URL(String(u || "")); return (x.protocol === "http:" || x.protocol === "https:") ? x.href : ""; }
+  catch { return ""; }
+}
 
 // Hotfix (Nov 4, 2026): the frontend ships in pieces — app.js can
 // carry section renderers whose HTML sections land in a later
@@ -217,7 +223,7 @@ function pivotTablesHtml(facts) {
   const html = tables.map((t) => {
     const latest = t.periods.length - 1;
     const head = t.periods.map((p, i) =>
-      `<th class="num${i === latest ? " latest-col" : ""}">${esc(quarterLabel(p))}</th>`).join("");
+      `<th scope="col" class="num${i === latest ? " latest-col" : ""}">${esc(quarterLabel(p))}</th>`).join("");
     const row = t.cells.map((c, i) => {
       const val = Number.isFinite(c.value) ? round1(c.value) : "—";
       const derived = c.derived
@@ -228,7 +234,7 @@ function pivotTablesHtml(facts) {
     return `<details class="metric-table ${metricClass(t.metric)}" open>`
       + `<summary class="metric-head"><span class="metric-dot"></span><strong>${esc(prettyMetric(t.metric))}</strong>`
       + `<span class="metric-unit">${esc(t.unit)}</span></summary>`
-      + `<div class="table-wrap"><table><thead><tr><th class="metric-col-head">Value</th>${head}</tr></thead>`
+      + `<div class="table-wrap"><table><thead><tr><th scope="col" class="metric-col-head">Value</th>${head}</tr></thead>`
       + `<tbody><tr><td class="metric-row-label">Value</td>${row}</tr></tbody></table></div></details>`;
   }).join("");
   const foot = anyDerived
@@ -341,7 +347,7 @@ function analystTableHtml(key, claims) {
     + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
     + `<option value="metric"${st.sort === "metric" ? " selected" : ""}>Metric A–Z</option></select></div>`
     + `<div class="analyst-table-wrap"><table class="analyst-table"><thead><tr>`
-    + `<th>Metric</th><th>Period</th><th class="num">Result</th><th>Detail</th><th aria-label="Copy claim"></th></tr></thead>`
+    + `<th scope="col">Metric</th><th scope="col">Period</th><th scope="col" class="num">Result</th><th scope="col">Detail</th><th scope="col"><span class="visually-hidden">Copy claim</span></th></tr></thead>`
     + `<tbody>${rows}</tbody></table></div>`
     + `<p class="analyst-note">Select a metric (or click a row) to see its formula and source. Filters and sorting only reorder the Analyst&rsquo;s claims.</p>`;
 }
@@ -869,8 +875,16 @@ function makeChart(id, type, labels, datasets, opts) {
   const canvas = ensureChartCanvas(id);
   if (!canvas) return null;
   destroyChart(id);
+  // Values must not be hover-only: a text summary rides with the
+  // canvas for screen readers (and anyone who cannot hover).
+  try {
+    const parts = (datasets || []).map((ds) => `${ds.label || "Series"}: ` +
+      (labels || []).map((l, i) => `${l} ${ds.data && ds.data[i] != null ? ds.data[i] : "—"}`).join(", "));
+    canvas.setAttribute("aria-label", `${canvas.getAttribute("aria-label") || "Chart"}. ${parts.join(". ")}`);
+  } catch {}
   const chart = new Chart(canvas, { type, data: { labels, datasets },
     options: { responsive: true, maintainAspectRatio: false,
+      animation: reducedMotion() ? false : undefined,
       plugins: { legend: { labels: { font: { size: 11 } } },
         tooltip: { titleFont: { size: 12 }, bodyFont: { size: 12 } } },
       scales: type === "doughnut" ? {} : { y: { ticks: { font: { size: 11 } } }, x: { ticks: { font: { size: 11 } } } },
@@ -2229,6 +2243,7 @@ function renderQuarterPicker(label) {
   if (currentQuarter) {
     html += `<button type="button" class="btn-secondary quarter-btn" data-q="">Latest quarter</button>`;
   }
+  html = `<span class="tag tag-gray" aria-current="true">Viewing: ${esc(label || "latest quarter")}</span> ` + html;
   btns.innerHTML = html;
   btns.querySelectorAll(".quarter-btn").forEach((btn) => {
     btn.addEventListener("click", () => getBriefing(currentTicker, btn.dataset.q));
@@ -2299,7 +2314,7 @@ function headlineValue(claims, test) {
 }
 
 function compareTableHtml(tickers, rows) {
-  const head = `<tr><th>Metric</th>${tickers.map((t) => `<th class="num">${esc(t)}</th>`).join("")}</tr>`;
+  const head = `<tr><th scope="col">Metric</th>${tickers.map((t) => `<th scope="col" class="num">${esc(t)}</th>`).join("")}</tr>`;
   const body = rows.map((r) =>
     `<tr><td>${esc(r.metric)}</td>${r.values.map((v) => `<td class="num">${esc(v)}</td>`).join("")}</tr>`).join("");
   return `<table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
@@ -2803,8 +2818,8 @@ function renderKpis(kpis, sourceUrl) {
   }).join(""));
   const note = $("b-kpis-note");
   if (note) {
-    note.innerHTML = sourceUrl
-      ? `From the company's earnings release (<a href="${esc(sourceUrl)}" target="_blank" rel="noopener">exhibit 99.1</a>). Release-extracted, not Critic-verified.`
+    note.innerHTML = safeHttpUrl(sourceUrl)
+      ? `From the company's earnings release (<a href="${esc(safeHttpUrl(sourceUrl))}" target="_blank" rel="noopener">exhibit 99.1</a>). Release-extracted, not Critic-verified.`
       : "From the company's earnings release (exhibit 99.1). Release-extracted, not Critic-verified.";
   }
 }
@@ -2817,7 +2832,7 @@ function renderFinePrint(items) {
   if (!sec) return;
   show(sec, !!(items && items.length));
   setHTML($("b-fineprint"), (items || []).map((it) => {
-    const src = it.source_url ? ` <a href="${esc(it.source_url)}" target="_blank" rel="noopener">Source</a>` : "";
+    const src = safeHttpUrl(it.source_url) ? ` <a href="${esc(safeHttpUrl(it.source_url))}" target="_blank" rel="noopener">Source</a>` : "";
     return `<li>“${esc(it.quote)}” — ${esc(it.why_it_matters)} <span class="meta">(${esc(it.section)})${src}</span></li>`;
   }).join(""));
 }
@@ -3232,7 +3247,17 @@ async function renderFilings(ticker) {
       .sort((a, b) => String(b.filingDate || "").localeCompare(String(a.filingDate || "")));
     if (!all.length) return;
     setHTML($("b-filings"), all.map((f) =>
-      `<li><strong>${esc(f.form)}</strong> · report ${esc(f.reportDate || "—")} · filed ${esc(f.filingDate || "—")} · <a href="${esc(f.url)}" target="_blank" rel="noopener">Open filing</a></li>`).join(""));
+      `<li data-form="${esc(f.form)}"><strong>${esc(f.form)}</strong> · report ${esc(f.reportDate || "—")} · filed ${esc(f.filingDate || "—")} · ${safeHttpUrl(f.url) ? `<a href="${esc(safeHttpUrl(f.url))}" target="_blank" rel="noopener">Open filing</a>` : "Open filing"}</li>`).join(""));
+    const ff = $("filing-filters");
+    if (ff) {
+      const forms = [...new Set(all.map((f) => f.form).filter(Boolean))];
+      ff.innerHTML = ["All", ...forms].map((fm) =>
+        `<button type="button" class="analyst-filter${fm === "All" ? " is-on" : ""}" data-form-filter="${esc(fm)}" aria-pressed="${fm === "All"}">${esc(fm)} (${fm === "All" ? all.length : all.filter((f) => f.form === fm).length})</button>`).join("");
+      ff.querySelectorAll("[data-form-filter]").forEach((btn) => btn.addEventListener("click", () => {
+        ff.querySelectorAll("[data-form-filter]").forEach((b) => { b.classList.toggle("is-on", b === btn); b.setAttribute("aria-pressed", String(b === btn)); });
+        document.querySelectorAll("#b-filings li").forEach((li) => { li.hidden = btn.dataset.formFilter !== "All" && li.dataset.form !== btn.dataset.formFilter; });
+      }));
+    }
     show(sec, true);
   } catch { /* hide on failure */ }
 }
@@ -3255,7 +3280,7 @@ async function renderNews(ticker) {
     const rows = data.news || [];
     if (!rows.length) return;
     setHTML($("b-news"), rows.map((n) =>
-      `<li><a href="${esc(n.url)}" target="_blank" rel="noopener">${esc(n.title)}</a> — ${esc(n.publisher || "—")} · ${esc(n.published || "—")}</li>`).join(""));
+      `<li>${safeHttpUrl(n.url) ? `<a href="${esc(safeHttpUrl(n.url))}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)} — ${esc(n.publisher || "—")} · ${esc(n.published || "—")}</li>`).join(""));
     show(sec, true);
   } catch { /* hide on failure */ }
 }
@@ -3283,7 +3308,7 @@ async function renderTrendTable(ticker) {
   const fmtEps = (v) => (v == null ? "—" : `$${v.toFixed(2)}`);
   const fmtMargin = (v) => (v == null ? "—" : `${v.toFixed(1)}%`);
   setHTML($("b-trend-table"),
-    `<thead><tr><th>Quarter</th><th>Revenue</th><th>EPS</th><th>Operating margin</th><th>QoQ revenue</th></tr></thead><tbody>` +
+    `<thead><tr><th scope="col">Quarter</th><th scope="col">Revenue</th><th scope="col">EPS</th><th scope="col">Operating margin</th><th scope="col">QoQ revenue</th></tr></thead><tbody>` +
     rows.map((r) =>
       `<tr><td>Q ended ${esc(quarterShortLabel(r.period_end))}</td><td>${esc(fmtMoney(r.revenue))}</td><td>${esc(fmtEps(r.eps))}</td><td>${esc(fmtMargin(r.margin))}</td><td>${esc(fmtPct(r.qoq))}</td></tr>`).join("") +
     `</tbody>`);
@@ -3308,7 +3333,7 @@ async function renderDividends(ticker) {
     if (!rows.length) return;
     const fmtAmt = (v) => (Number.isFinite(Number(v)) ? `$${Number(v).toFixed(2)}` : "—");
     setHTML($("b-dividends"),
-      `<thead><tr><th>Ex-date</th><th>Amount</th><th>Pay date</th></tr></thead><tbody>` +
+      `<thead><tr><th scope="col">Ex-date</th><th scope="col">Amount</th><th scope="col">Pay date</th></tr></thead><tbody>` +
       rows.map((r) =>
         `<tr><td>${esc(r.ex_date || "—")}</td><td>${fmtAmt(r.amount)}</td><td>${esc(r.pay_date || "—")}</td></tr>`).join("") +
       `</tbody>`);
@@ -3370,10 +3395,20 @@ async function renderPastReactions(ticker) {
     const fmtClose = (v) => (v == null ? "—" : `$${Number(v).toFixed(2)}`);
     const fmtChg = (v) => (v == null ? "—" : `${v > 0 ? "+" : ""}${Number(v).toFixed(1)}%`);
     setHTML($("b-past-reactions"),
-      `<thead><tr><th>Quarter ended</th><th>Report date</th><th>Close before</th><th>Close after</th><th>Change %</th></tr></thead><tbody>` +
+      `<thead><tr><th scope="col">Quarter ended</th><th scope="col">Report date</th><th scope="col">Close before</th><th scope="col">Close after</th><th scope="col">Change %</th></tr></thead><tbody>` +
       rows.map((r) =>
         `<tr><td>${esc(r.quarter_end || "—")}</td><td>${esc(r.report_date || "—")}</td><td>${fmtClose(r.close_before)}</td><td>${fmtClose(r.close_after)}</td><td>${fmtChg(r.change_pct)}</td></tr>`).join("") +
       `</tbody>`);
+    const statsEl = $("b-past-reactions-stats");
+    if (statsEl) {
+      const chg = rows.map((r) => Number(r.change_pct)).filter(Number.isFinite);
+      if (chg.length >= 2) {
+        const pos = chg.filter((v) => v > 0).length;
+        const meanAbs = chg.reduce((s, v) => s + Math.abs(v), 0) / chg.length;
+        setText(statsEl, `From the ${chg.length} reactions shown: ${pos} of ${chg.length} positive (${Math.round(100 * pos / chg.length)}%), average move ${meanAbs.toFixed(1)}%, range ${Math.min(...chg).toFixed(1)}% to +${Math.max(...chg).toFixed(1)}%. Past reactions do not predict the next one.`);
+        statsEl.hidden = false;
+      } else statsEl.hidden = true;
+    }
     const f = $("b-past-reactions-footer");
     const omitted = data.omitted ? ` ${data.omitted} quarter${data.omitted === 1 ? "" : "s"} omitted (no earnings 8-K identified).` : "";
     setText(f, `Regular-session closes from Nasdaq (free, unadjusted — a split or large dividend between the two days can distort the move). Daily closes cannot show the after-hours move.${omitted}`);
@@ -3590,13 +3625,13 @@ function render(b) {
   show($("sec-market"), Boolean(b.market_reaction));
   setText($("b-reaction"), b.market_reaction || "");
   setHTML($("b-story"), storyHtml(b.story || ""));
-  setText($("b-model"), b.story_model || "—");
+  setText($("b-model"), b.story_model || ""); show($("b-model-line"), Boolean(b.story_model));
   setHTML($("b-sources"), (b.sources || []).map((s) => {
     const label = esc(s.publisher || "Source");
-    return s.url ? `<li><a href="${esc(s.url)}" target="_blank" rel="noopener">${label}</a></li>`
+    return safeHttpUrl(s.url) ? `<li><a href="${esc(safeHttpUrl(s.url))}" target="_blank" rel="noopener">${label}</a></li>`
                  : `<li>${label}</li>`;
   }).join(""));
-  setText($("b-trace"), b.trace_id || "—");
+  setText($("b-trace"), b.trace_id || ""); show($("b-trace-line"), Boolean(b.trace_id));
   // The Analyst copies pack.missing into risks, so tool notes (the
   // absent price feed, in the cloud build) arrive inside
   // guidance_and_watch. They are honest data notes, not guidance,
@@ -3725,9 +3760,7 @@ function monogramColor(ticker) {
 }
 function logoImg(ticker, cls) {
   const t = String(ticker || "").toUpperCase();
-  const isSmall = /logo-chip|logo-cal/.test(cls || "");
-  const loadAttr = isSmall ? "" : ' loading="lazy"';
-  return `<img src="${logoUrl(t)}" alt="" class="${cls}"${loadAttr} onload="logoCheckLoaded(this, '${esc(t)}')" onerror="logoFallback(this, '${esc(t)}')">`;
+  return `<img src="${logoUrl(t)}" alt="" class="${cls}" width="28" height="28" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-logo-ticker="${esc(t)}" onload="logoCheckLoaded(this, this.dataset.logoTicker)" onerror="logoFallback(this, this.dataset.logoTicker)">`;
 }
 function logoCheckLoaded(img, ticker) {
   if (!img || !img.complete || img.naturalWidth < 4 || img.naturalHeight < 4) {
@@ -3926,7 +3959,7 @@ function calTimePill(time) {
 function calEntryHtml(r, names) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
+  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})${r.time === "before" ? ", reports before market open" : r.time === "after" ? ", reports after market close" : ""}${isWatched(t) ? ", on your watchlist" : ""}" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
 }
 function setCalendarBadge(state, label) {
   const badge = $("calendar-status-badge");
@@ -4066,7 +4099,7 @@ function calWeekTitle(mondayIso) {
 function calWeekTileHtml(r, names) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
+  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})${typeof r !== "undefined" && r && r.time === "before" ? ", reports before market open" : typeof r !== "undefined" && r && r.time === "after" ? ", reports after market close" : ""}" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
 }
 function calWeekDayHtml(day, tickers, names, todayIso) {
   const d = new Date(`${day.date}T00:00:00`);
@@ -4511,21 +4544,21 @@ renderRecentBriefings();
 function currentTheme() {
   return document.documentElement.dataset.theme === "dark" ? "dark" : "light";
 }
-function applyTheme(theme) {
+function applyTheme(theme, persist) {
   document.documentElement.dataset.theme = theme;
-  try { localStorage.setItem("ame_theme", theme); } catch {}
+  if (persist) { try { localStorage.setItem("ame_theme", theme); } catch {} }
   const toggle = $("theme-toggle");
   if (toggle) { toggle.textContent = theme === "dark" ? "Light mode" : "Dark mode"; toggle.setAttribute("aria-pressed", String(theme === "dark")); }
-  const tc = $("theme-color"); if (tc) tc.setAttribute("content", theme === "dark" ? "#09090b" : "#ffffff");
+  const tc = $("theme-color"); if (tc) tc.setAttribute("content", theme === "dark" ? "#0a0a0c" : "#f7f7f5");
   if (typeof Chart !== "undefined") {
-    Chart.defaults.color = theme === "dark" ? "#a1a1aa" : "#71717a";
-    Chart.defaults.borderColor = theme === "dark" ? "#27272a" : "#e4e4e7";
+    Chart.defaults.color = theme === "dark" ? "#a8a8b3" : "#595961";
+    Chart.defaults.borderColor = theme === "dark" ? "#26262a" : "#e6e6e3";
   }
   if (lastScoutFacts.length || lastAnalystClaims.length) updateAllCharts();
 }
 const themeToggle = $("theme-toggle");
 if (themeToggle) themeToggle.addEventListener("click", () =>
-  applyTheme(currentTheme() === "dark" ? "light" : "dark"));
+  applyTheme(currentTheme() === "dark" ? "light" : "dark", true));
 applyTheme(currentTheme());
 
 // Shareable briefing links: ?ticker=INTC runs that briefing on load,
@@ -4780,7 +4813,7 @@ function openSampleBriefing(requestedTicker) {
   if ($("b-quarter")) $("b-quarter").textContent = SAMPLE_AAPL_BRIEFING.quarter;
   if ($("b-verdict")) $("b-verdict").textContent = SAMPLE_AAPL_BRIEFING.verdict;
   if ($("b-table")) {
-    $("b-table").innerHTML = `<div class="table-wrap"><table class="analyst-table"><thead><tr><th>Metric</th><th>Value</th><th>Change</th><th>Formula</th><th>Source</th></tr></thead><tbody>` +
+    $("b-table").innerHTML = `<div class="table-wrap"><table class="analyst-table"><thead><tr><th scope="col">Metric</th><th scope="col">Value</th><th scope="col">Change</th><th scope="col">Formula</th><th scope="col">Source</th></tr></thead><tbody>` +
       SAMPLE_AAPL_BRIEFING.claims.map((c) =>
         `<tr><td><strong>${esc(c.metric)}</strong></td><td>${esc(c.value)}</td><td>${esc(c.change)}</td><td><code>${esc(c.formula)}</code></td><td>${esc(c.source)}</td></tr>`
       ).join("") + `</tbody></table></div>`;
@@ -4881,3 +4914,96 @@ try {
     suppressFocusPush = false;
   }
 } catch {}
+
+// ---- Round 19:52 batch: watchlist, claims CSV, Markdown copy, glossary search ----
+// Watchlist (competitor pattern: every finance terminal has one).
+// Local only — no account, no server copy.
+function readWatchlist() {
+  try { const v = JSON.parse(localStorage.getItem("el:watchlist") || "[]"); return Array.isArray(v) ? v.filter((t) => /^[A-Z.\-]{1,12}$/.test(t)) : []; }
+  catch { return []; }
+}
+function isWatched(t) { return readWatchlist().includes(String(t || "").toUpperCase()); }
+function renderWatchlist() {
+  const card = $("watchlist-card"), chips = $("watchlist-chips"), count = $("watchlist-count");
+  const list = readWatchlist();
+  if (card) card.hidden = !list.length;
+  if (count) count.textContent = list.length ? String(list.length) : "";
+  if (chips) {
+    chips.innerHTML = list.map((t) =>
+      `<button type="button" class="chip" data-watch-ticker="${esc(t)}" aria-label="Run briefing for ${esc(t)}">${logoImg(t, "logo-img logo-chip")}<span>${esc(t)}</span></button>`).join("");
+    chips.querySelectorAll("[data-watch-ticker]").forEach((b) =>
+      b.addEventListener("click", () => getBriefing(b.dataset.watchTicker)));
+  }
+  const btn = $("briefing-watch");
+  if (btn && lastBriefing) {
+    const on = isWatched(lastBriefing.ticker);
+    btn.textContent = on ? "★ Watching" : "☆ Watch";
+    btn.setAttribute("aria-pressed", String(on));
+    btn.setAttribute("aria-label", on ? `Remove ${lastBriefing.ticker} from watchlist` : `Add ${lastBriefing.ticker} to watchlist`);
+  }
+}
+const watchBtn = $("briefing-watch");
+if (watchBtn) watchBtn.addEventListener("click", () => {
+  if (!lastBriefing || $("sample-preview-banner")) return;
+  const t = String(lastBriefing.ticker || "").toUpperCase();
+  let list = readWatchlist();
+  list = list.includes(t) ? list.filter((x) => x !== t) : [...list, t].slice(-50);
+  try { localStorage.setItem("el:watchlist", JSON.stringify(list)); } catch {}
+  renderWatchlist();
+  const st = $("briefing-copy-status");
+  if (st) st.textContent = list.includes(t) ? `${t} added to your watchlist.` : `${t} removed from your watchlist.`;
+});
+renderWatchlist();
+// Keep the star honest when a new briefing renders.
+const _renderWatchOrig = render;
+render = function (b) { _renderWatchOrig(b); renderWatchlist(); };
+
+// Claims CSV: the verified table, exportable, derivation included.
+const csvBtn = $("briefing-claims-csv");
+if (csvBtn) csvBtn.addEventListener("click", () => {
+  const st = $("briefing-copy-status");
+  if (!lastBriefing || $("sample-preview-banner") || !lastAnalystClaims.length) {
+    if (st) st.textContent = "Run a live briefing first — sample figures are never exported.";
+    return;
+  }
+  const cell = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const rows = [["ticker", "quarter", "metric", "period", "result", "detail", "derivation"],
+    ...lastAnalystClaims.map((c) => { const p = parseClaim(c);
+      return [lastBriefing.ticker, lastBriefing.quarter_label || currentQuarter || "", p.metric, p.period, p.value, p.detail, p.derivation]; })];
+  const blob = new Blob([rows.map((r) => r.map(cell).join(",")).join("\n")], { type: "text/csv" });
+  const aEl = document.createElement("a");
+  aEl.href = URL.createObjectURL(blob);
+  aEl.download = `${lastBriefing.ticker}-${(lastBriefing.quarter_label || "latest").replace(/\s+/g, "-")}-claims.csv`;
+  document.body.appendChild(aEl); aEl.click(); aEl.remove();
+  setTimeout(() => URL.revokeObjectURL(aEl.href), 4000);
+  if (st) st.textContent = "Claims CSV downloaded.";
+});
+
+// Copy as Markdown: verdict + top claims + canonical link, for notes.
+const mdBtn = $("briefing-copy-md");
+if (mdBtn) mdBtn.addEventListener("click", async () => {
+  const st = $("briefing-copy-status");
+  if (!lastBriefing || $("sample-preview-banner")) { if (st) st.textContent = "Run a live briefing to copy it."; return; }
+  const link = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
+    + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+  const top = lastAnalystClaims.slice(0, 5).map((c) => { const p = parseClaim(c); return `- ${p.metric}: ${p.value}${p.detail ? ` (${p.detail})` : ""}`; });
+  const text = [`## ${lastBriefing.ticker} — ${lastBriefing.quarter_label || "latest quarter"}`, "",
+    lastBriefing.verdict || "", "", ...top, "", `Verified briefing: ${link}`,
+    "Every figure traces to an SEC filing. Not investment advice."].join("\n");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+  if (st) st.textContent = ok ? "Briefing copied as Markdown." : "Copy failed in this browser.";
+});
+
+// Glossary search: filter the existing definitions, live count.
+const glossSearch = $("glossary-search");
+if (glossSearch) glossSearch.addEventListener("input", () => {
+  const q = glossSearch.value.trim().toLowerCase();
+  let shown = 0;
+  document.querySelectorAll("#glossary-items > div").forEach((d) => {
+    const hit = !q || d.textContent.toLowerCase().includes(q);
+    d.hidden = !hit; if (hit) shown++;
+  });
+  const c = $("glossary-count");
+  if (c) c.textContent = q ? `${shown} term${shown === 1 ? "" : "s"} match “${glossSearch.value.trim()}”.` : "";
+});

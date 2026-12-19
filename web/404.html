@@ -10,8 +10,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#09090b":"#ffffff");}catch(e){}</script>
-<link rel="stylesheet" href="/styles.css?v=20261218h">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
+<link rel="stylesheet" href="/styles.css?v=20261218i">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=820f2337">
 </head>
 <body>
@@ -34,7 +34,7 @@
     <p class="body-text">That page does not exist — it may have moved, or the ticker may be mistyped (tickers are uppercase, e.g. MSFT). Search for a company or browse the directory.</p>
     <form action="/" method="get" role="search">
       <label for="ticker-search">Company ticker</label>
-      <input id="ticker-search" class="dir-search" type="search" name="ticker" placeholder="e.g. MSFT" pattern="[A-Za-z.\-]{1,10}" title="1–10 letters, dots, or hyphens (e.g. MSFT)" autocomplete="off" required>
+      <input id="ticker-search" class="dir-search" type="search" name="ticker" placeholder="e.g. MSFT" pattern="[A-Za-z.\-]{1,10}" title="1–10 letters, dots, or hyphens (e.g. MSFT)" autocomplete="off" required enterkeyhint="search" autocapitalize="characters" spellcheck="false">
       <button type="submit" class="btn-primary">Run briefing</button>
     </form>
     <div class="company-actions">

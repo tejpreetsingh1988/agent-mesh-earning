@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#09090b":"#ffffff");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218h">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218i">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"}]}</script>
 </head>
@@ -44,8 +44,8 @@
     <p class="body-text">US large-cap companies available for verified earnings briefings. Filter by name or ticker, or switch between alphabetical and largest-first directory order.</p>
 
     <div class="dir-toolbar">
-      <label for="dir-filter" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter companies by name or ticker</label>
-      <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off">
+      <label for="dir-filter" class="visually-hidden">Filter companies by name or ticker</label>
+      <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off" enterkeyhint="search" autocapitalize="off">
       <div class="dir-sort-group" role="group" aria-label="Sort companies">
         <button type="button" class="btn-secondary dir-sort-btn" data-sort="alpha" aria-pressed="false">A–Z</button>
         <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="mcap" aria-pressed="true">Largest first (directory order)</button>

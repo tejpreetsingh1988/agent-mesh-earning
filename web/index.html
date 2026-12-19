@@ -10,15 +10,15 @@
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<meta name="theme-color" id="theme-color" content="#ffffff">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing."}</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#09090b":"#ffffff";}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218h">
+<script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=20261218i">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
@@ -66,7 +66,7 @@
   <section class="card search-card launcher-block" id="search-card" tabindex="-1">
     <label class="label" for="company-search">Search by company name or ticker</label>
     <div class="search-row">
-      <input id="company-search" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
+      <input id="company-search" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
       <button id="company-go" type="button" class="btn-primary">Search</button>
     </div>
     <div id="company-results" class="search-results" role="status" aria-live="polite" aria-label="Company search results" hidden></div>
@@ -88,7 +88,12 @@
         <div id="most-chips" class="vol-list" aria-hidden="true"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
       </section>
     </div>
+    <section class="discover-card" id="watchlist-card" hidden>
+        <header class="discover-head"><span class="discover-icon disc-teal" aria-hidden="true"></span><h2>Watchlist</h2><span class="tag tag-gray" id="watchlist-count"></span></header>
+        <div id="watchlist-chips" class="disc-chips"></div>
+      </section>
     <p class="hint">Search <a href="companies/">169 large-cap companies</a> by name or ticker — pick a match and its briefing runs. Every number traces to a filing.</p>
+    <p class="hint">Recent and most-searched lists are shared across all visitors; only the search query and picked ticker are stored. Your watchlist and saved briefings stay in this browser.</p>
   <section class="card workspace-empty" id="workspace-empty-state">
     <div class="workspace-empty-head">
       <span class="tag tag-blue">Quick start</span>
@@ -137,7 +142,7 @@
     </ol>
     <span class="focus-time" id="focus-time" aria-hidden="true"></span>
     <div class="focus-search-wrap">
-      <input id="focus-search" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
+      <input id="focus-search" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
       <div id="focus-search-results" class="search-results focus-results" role="status" aria-live="polite" aria-label="Company search results" hidden></div>
     </div>
   </div>
@@ -275,7 +280,7 @@
              story only — never KPIs, diagram, fine print,
              ownership or comparison. -->
         <div id="briefing-find" hidden>
-          <input id="briefing-find-input" type="search" aria-label="Find in this briefing" autocomplete="off" spellcheck="false" placeholder="Find in this briefing…">
+          <input id="briefing-find-input" type="search" aria-label="Find in this briefing" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Find in this briefing…">
           <span id="briefing-find-count" class="meta" role="status" aria-live="polite"></span>
           <button type="button" class="btn-secondary" id="briefing-find-prev">Prev</button>
           <button type="button" class="btn-secondary" id="briefing-find-next">Next</button>
@@ -313,17 +318,20 @@
           <button id="briefing-download" type="button" class="btn-secondary">Download briefing (.md)</button>
           <button id="briefing-copy-link" type="button" class="btn-secondary">Copy briefing link</button>
           <button id="briefing-share" type="button" class="btn-secondary" hidden>Share briefing</button>
+          <button id="briefing-watch" type="button" class="btn-secondary" aria-pressed="false">☆ Watch</button>
+          <button id="briefing-claims-csv" type="button" class="btn-secondary">Claims CSV</button>
+          <button id="briefing-copy-md" type="button" class="btn-secondary">Copy as Markdown</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
-        <div id="quarter-picker" class="quarter-picker" hidden>
-          <span class="label">Earlier quarters</span>
+        <div id="quarter-picker" class="quarter-picker" hidden role="group" aria-label="Earlier quarters">
+          <span class="label" aria-hidden="true">Earlier quarters</span>
           <span id="quarter-buttons"></span>
         </div>
         <p class="meta" id="fiscal-note" hidden></p>
         <section class="card" id="sec-story" tabindex="-1">
           <h3>Story</h3>
           <div id="b-story" class="story"></div>
-          <p class="meta">Story written via: <span id="b-model"></span></p>
+          <p class="meta" id="b-model-line" hidden>Story written via: <span id="b-model"></span></p>
           <p class="meta" id="b-checked" hidden></p>
         </section>
         <section class="card" id="sec-claims" tabindex="-1">
@@ -332,14 +340,14 @@
         </section>
         <div id="compare-box" class="compare-box" tabindex="-1">
           <label class="label" for="compare-search">Compare with</label>
-          <input id="compare-search" type="search" aria-controls="compare-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
+          <input id="compare-search" type="search" aria-controls="compare-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. Nvidia, Costco, or NVDA">
           <div id="compare-results" class="search-results" role="status" aria-live="polite" aria-label="Compare company results" hidden></div>
           <p id="compare-note" class="hint" hidden></p>
           <div id="compare-third-box" hidden>
             <button type="button" class="btn-secondary" id="compare-add-third" aria-expanded="false" aria-controls="compare-third-picker">Add a third company</button>
             <div id="compare-third-picker" hidden>
               <label class="label" for="compare-search-3">Third company</label>
-              <input id="compare-search-3" type="search" aria-controls="compare-results-3" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
+              <input id="compare-search-3" type="search" aria-controls="compare-results-3" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. Nvidia, Costco, or NVDA">
               <div id="compare-results-3" class="search-results" role="status" aria-live="polite" aria-label="Third company results" hidden></div>
             </div>
           </div>
@@ -355,7 +363,7 @@
           <div class="table-wrap">
             <table class="critic-log-table" id="b-critic-log">
               <thead>
-                <tr><th>Check</th><th>Reported</th><th>Recomputed</th><th>Delta</th><th>Status</th></tr>
+                <tr><th scope="col">Check</th><th scope="col">Reported</th><th scope="col">Recomputed</th><th scope="col">Delta</th><th scope="col">Status</th></tr>
               </thead>
               <tbody id="b-critic-log-body"></tbody>
             </table>
@@ -394,6 +402,7 @@
         <section class="card" id="sec-past-reactions" hidden>
           <h3>Past earnings reactions</h3>
           <p class="rail-hint">How the close moved around each of the last four earnings reports. Closes only — not proof earnings caused the move, and past moves don't predict the next one.</p>
+          <p class="meta" id="b-past-reactions-stats" hidden></p>
           <div class="table-wrap"><table id="b-past-reactions"></table></div>
           <p class="meta" id="b-past-reactions-footer" hidden></p>
         </section>
@@ -406,11 +415,12 @@
         <section class="card" id="sec-sources" tabindex="-1">
           <h3>Sources</h3>
           <ul id="b-sources" class="sources"></ul>
-          <p class="meta">Trace: <span id="b-trace"></span></p>
+          <p class="meta" id="b-trace-line" hidden>Run reference: <span id="b-trace"></span></p>
         </section>
 
         <section class="card" id="sec-filings" hidden>
           <h3>Recent filings</h3>
+          <div id="filing-filters" class="analyst-controls" role="group" aria-label="Filter filings by form"></div>
           <ul id="b-filings" class="list"></ul>
         </section>
 
@@ -473,7 +483,7 @@
       </section>
       <section class="card chart-card" id="chart-trend-card">
         <h3>Quarter trend</h3>
-        <p class="rail-hint">Quarterly totals from Scout facts. Hover for exact values.</p>
+        <p class="rail-hint">Quarterly totals from Scout facts. Exact values are listed with each chart for screen readers; hover or tap for tooltips.</p>
         <div class="chart-switch" role="group" aria-label="Trend metric">
           <button type="button" class="chart-switch-btn is-active" data-trend-metric="total_revenue" aria-pressed="true">Revenue</button>
           <button type="button" class="chart-switch-btn" data-trend-metric="operating_income" aria-pressed="false">Operating income</button>
@@ -551,7 +561,7 @@
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Background: <a href="https://github.com/tsparticles/tsparticles">tsParticles</a> (MIT, slim bundle).
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
-    <a href="companies/">Browse the company directory</a> · Updated Dec 2026 · Built for educational verification demos.</p>
+    <a href="companies/">Browse the company directory</a> · Built for educational verification demos.</p>
     <p class="meta">Shortcuts: `/` or `Ctrl/⌘ K` focuses search · `Esc` closes overlays, then exits the briefing.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
@@ -562,11 +572,14 @@
        no new page. -->
   <section class="card" id="glossary-list" hidden>
     <h2 id="glossary-heading" tabindex="-1">Glossary</h2>
+    <label class="label" for="glossary-search">Search glossary</label>
+    <input id="glossary-search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. margin, EPS, free cash flow" style="width:100%;height:44px;padding:0 12px;font:inherit;color:var(--foreground);background:var(--muted);border:1px solid var(--input);border-radius:12px;margin-bottom:8px">
+    <p class="meta" id="glossary-count" role="status" aria-live="polite"></p>
     <dl class="glossary" id="glossary-items"></dl>
   </section>
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218h"></script>
+<script defer src="app.js?v=20261218i"></script>
 </body>
 </html>
