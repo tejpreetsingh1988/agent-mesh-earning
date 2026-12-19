@@ -2887,3 +2887,29 @@ body.page-company main.card,body.page-directory main.card,body.page-404 main.car
 .is-dimmed{opacity:.55;filter:saturate(.6)}
 @media (prefers-reduced-motion:reduce){.tray-add-btn{transition:none}}
 @media print{.tray-add-btn{display:none}}
+
+/* Round 23:08 novel trust layer */
+.receipt-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:12px 0}
+.receipt-grid>div{background:var(--surface-muted,rgba(127,127,127,.08));border:1px solid var(--border,rgba(127,127,127,.25));border-radius:12px;padding:10px 12px}
+.receipt-grid dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
+.receipt-grid dd{font-size:1.05rem;font-weight:700;margin:4px 0 0}
+.novel-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.novel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
+.novel-card{border:1px solid var(--border,rgba(127,127,127,.25));border-radius:14px;padding:14px;background:linear-gradient(160deg,rgba(45,212,191,.07),transparent 55%)}
+.novel-card h4{margin:0 0 8px}
+.leader-list,.flag-list,.screen-list{margin:0;padding-left:18px}
+.ask-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.ask-form{display:flex;gap:8px}.ask-form input{flex:1;min-width:0;min-height:44px}
+.ask-answer{font-weight:600}
+.period-map{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.period-chip{font-size:.75rem;border:1px solid var(--border,rgba(127,127,127,.3));border-radius:999px;padding:3px 8px}
+.xray-chain{margin:6px 0;padding-left:18px;font-size:.9rem}
+.xray-value{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.xray-value:focus-visible{outline:2px solid var(--accent,#2dd4bf);outline-offset:2px}
+.trust-tier{vertical-align:middle;font-size:.68rem}
+.cal-legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;vertical-align:middle}
+.formula-row{display:flex;flex-wrap:wrap;gap:8px}.formula-row select{max-width:100%;min-height:44px}
+body[data-reader="1"] #sec-story,body[data-reader="1"] #sec-fineprint{font-size:1.12rem;line-height:1.75}
+body[data-reader="2"] #sec-story,body[data-reader="2"] #sec-fineprint{font-size:1.25rem;line-height:1.85}
+@media(max-width:560px){.novel-grid{grid-template-columns:1fr}.receipt-grid{grid-template-columns:1fr 1fr}}
+@media print{#sec-novel .ask-form,#sec-novel .ask-chips{display:none}}

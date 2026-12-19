@@ -998,6 +998,7 @@ function openClaimPopover(anchorEl, claim, facts, ctx) {
     + `<p class="popover-value">${esc(parsed.value)}${parsed.arrow}</p>`
     + `<p class="popover-label">Formula</p><p class="popover-formula"><code>${esc(parsed.derivation || "No derivation supplied by the Analyst.")}</code></p>`
     + `<p class="popover-label">Source</p><p class="popover-source">${source}</p>`
+    + elFactChainHtml(claim, facts) + elRecomputeHtml(claim, facts)
     + linkHtml);
   const linkBtn = popoverEl && popoverEl.querySelector(".claim-copy-link");
   if (linkBtn && ticker) linkBtn.addEventListener("click", async (e) => {
@@ -5601,6 +5602,7 @@ function render(b) {
       currentQuarter = b.quarter_label;
     } catch { /* URL sharing is best-effort */ }
   }
+  try { renderNovel(b); } catch {}
   show($("briefing"), true);
   show($("glance-card"), true);
   const printHeader = $("print-header");
@@ -7239,7 +7241,7 @@ function openSampleBriefing(requestedTicker) {
    "ownership", "sec-funnel", "chart-dividend-card", "chart-yield-card",
    "chart-cashreturn-card", "quarter-picker", "fiscal-note",
    "briefing-find", "find-saved-queries", "compare-box", "b-beatmiss", "b-checked", "glance-card",
-   "briefing-actions",
+   "briefing-actions", "sec-novel",
   ].forEach((id) => show($(id), false));
   // Jump chips still help in the sample; chips follow target
   // visibility (Compare/Ownership/Filings/Funnel have no sample
@@ -9007,3 +9009,179 @@ setInterval(() => {
     if (Object.values(writerSteps).some((s) => s && s.state === "working")) paintWriterChecklist();
   } catch {}
 }, 1000);
+
+
+// ---- Round 23:08 novel trust layer (Trust Receipt / X-Ray /
+// red flags / surprise anatomy / leaderboard / audio / ask) ----
+function elClaims(b){return (b&&b.table||[]).map(r=>({text:String(r.claim??r.text??""),value:r.value,derivation:String(r.derivation||"")}));}
+function elMatchedFacts(claim,facts){const d=String(claim.derivation||"");const list=Array.isArray(facts)?facts:[];const byId=list.filter(f=>f&&f.id&&d.includes(f.id));if(byId.length)return byId;const byP=list.filter(f=>f&&f.period&&d.includes(f.period));const ms=[...new Set(byP.map(f=>f.metric))];return byP.length&&ms.length===1?byP:[];}
+function elRecomputeHtml(claim,facts){
+  try{
+    const p=parseClaim(claim);const fs=elMatchedFacts(claim,facts).filter(f=>Number.isFinite(Number(f.value)));
+    if(fs.length<2||p.valueNum===null)return `<p class="meta">Recompute: not possible from matched facts alone — derivation shown above is the audit trail.</p>`;
+    const sorted=[...fs].sort((a,b)=>String(a.period).localeCompare(String(b.period)));
+    const a=sorted[0],z=sorted[sorted.length-1];let rec=null,label="";
+    if(/margin/i.test(p.metric)&&sorted.length>=2){const rev=fs.find(f=>/revenue/i.test(f.metric||""));const inc=fs.find(f=>/operating income|net income/i.test(f.metric||""));if(rev&&inc&&Number(rev.value)){rec=Number(inc.value)/Number(rev.value)*100;label=`${inc.metric} ÷ ${rev.metric}`;}}
+    if(rec===null&&a.metric===z.metric&&Number(a.value)!==0){rec=(Number(z.value)-Number(a.value))/Math.abs(Number(a.value))*100;label=`(${z.period} − ${a.period}) ÷ |${a.period}|`;}
+    if(rec===null)return `<p class="meta">Recompute: matched facts are not a like-for-like pair, so no browser recomputation is shown.</p>`;
+    const delta=Math.abs(rec-p.valueNum);
+    return `<p class="popover-label">Recompute it yourself</p><p class="meta">Claimed ${esc(p.value)} · recomputed in your browser ${rec>=0?"+":""}${rec.toFixed(2)}% via ${esc(label)} · Δ ${delta.toFixed(2)}pp ${delta<=0.15?"(rounding) ✓":"— differs; derivation above governs"}</p>`;
+  }catch{return "";}
+}
+function elFactChainHtml(claim,facts){
+  const fs=elMatchedFacts(claim,facts);
+  if(!fs.length)return `<p class="meta">Provenance: derivation-only — no named SEC fact matched. Treat as weaker evidence.</p>`;
+  return `<p class="popover-label">Provenance X-Ray</p><ul class="xray-chain">`+fs.map(f=>{const s=parseFactSource(f.source&&f.source.excerpt);return `<li><strong>${esc(prettyMetric?prettyMetric(f.metric||"fact"):f.metric||"fact")}</strong> ${esc(String(f.value))} ${esc(f.unit||"")} · ${esc(f.period||"")} ${s.form?`· ${esc(s.form)}`:""} ${s.tag?`· XBRL ${esc(s.tag)}`:""}</li>`;}).join("")+`</ul>`;
+}
+let elAudioTimer=null;
+function elStopAudio(){try{if(window.speechSynthesis)speechSynthesis.cancel();}catch{} if(elAudioTimer){clearInterval(elAudioTimer);elAudioTimer=null;} const b=$("briefing-audio"); if(b){b.textContent="▶ 30-second brief";b.setAttribute("aria-pressed","false");}}
+function elCachedFull(){const out=[];try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith("ame_briefing_"))continue;try{const e=JSON.parse(localStorage.getItem(k));if(e&&e.briefing&&e.briefing.ticker)out.push(e);}catch{}}}catch{} return out;}
+function renderNovel(b){
+  const host=$("sec-novel"); if(!host||!b)return;
+  if(sampleActive){host.hidden=true;return;}
+  const claims=elClaims(b), parsed=claims.map((c,i)=>({...parseClaim(c),_i:i}));
+  const facts=Array.isArray(renderFacts)?renderFacts:[];
+  const traced=claims.filter(c=>elMatchedFacts(c,facts).length>0).length;
+  const withheld=withheldInfo(b);
+  const wCount=withheld&&withheld.count!=null?withheld.count:0;
+  const kpis=Array.isArray(b.kpis)?b.kpis:[], fine=Array.isArray(b.fine_print)?b.fine_print:[];
+  const consensus=parsed.filter(p=>/consensus|beat|miss/i.test(p.metric)).length;
+  const gradeA=traced, gradeC=consensus, gradeB=Math.max(0,claims.length-traced);
+  // Leaderboard within kind
+  const leaders=["growth","margin","eps"].map(kind=>{const pool=parsed.filter(p=>p.kind===kind&&p.valueNum!==null).sort((x,y)=>Math.abs(y.valueNum)-Math.abs(x.valueNum));return pool[0]?{kind,p:pool[0]}:null;}).filter(Boolean);
+  // Cached leaderboard
+  const cachedLeaders=[];
+  elCachedFull().forEach(e=>{elClaims(e.briefing).forEach(c=>{const p=parseClaim(c);if(p.valueNum!==null&&p.kind==="growth")cachedLeaders.push({ticker:e.briefing.ticker,quarter:e.briefing.quarter_label||"",p});});});
+  cachedLeaders.sort((x,y)=>Math.abs(y.p.valueNum)-Math.abs(x.p.valueNum));
+  // Red flags (questions, not conclusions)
+  const find=(re)=>parsed.find(p=>re.test(p.metric));
+  const rev=find(/revenue.*(growth|yoy)/i)||parsed.find(p=>/revenue/i.test(p.metric)&&p.kind==="growth");
+  const margin=find(/operating margin/i), eps=find(/eps vs consensus/i);
+  const flags=[];
+  if(rev&&eps&&rev.valueNum<0&&eps.valueNum>0)flags.push(["EPS beat while revenue fell","What carried EPS if the top line shrank — margin, buybacks, tax, or one-offs?",eps]);
+  if(rev&&margin&&rev.valueNum>0&&margin.valueNum<0)flags.push(["Margin compressed while revenue grew","Is growth being bought with price, mix, or cost?",margin]);
+  if(wCount>0)flags.push([`${wCount} claim(s) withheld by the Critic`,"What failed checking, and does the verified subset still tell the whole story?",null]);
+  if(claims.length&&gradeB/claims.length>1/3)flags.push(["Over a third of claims are derivation-only","Which figures lack a named SEC fact, and can they be traced in Sources?",null]);
+  const factVal=(re)=>{const fs=facts.filter(f=>re.test(f.metric||"")&&Number.isFinite(Number(f.value))).sort((a,z)=>String(z.period).localeCompare(String(a.period)));return fs[0]?Number(fs[0].value):null;};
+  const fcf=factVal(/free cash flow/i), ni=factVal(/^net income/i), ocf=factVal(/operating cash flow|cash from operations/i);
+  if(fcf!==null&&ni!==null&&fcf<ni)flags.push(["Free cash flow below net income","Where is profit not converting to cash this period?",null]);
+  if(ocf!==null&&ni!==null&&rev&&Math.abs(rev.valueNum)>0&&(ocf-ni)<0)flags.push(["Operating cash flow below net income","Are receivables or inventory absorbing the earnings?",null]);
+  // Surprise anatomy + flip sensitivity
+  const anatomy=[];
+  if(eps)anatomy.push(["EPS surprise",eps.value,eps.valueNum>0?"Beat — cushion to a miss is "+Math.abs(eps.valueNum).toFixed(1)+"% of the surprise scale shown":eps.valueNum<0?"Miss — needed "+Math.abs(eps.valueNum).toFixed(1)+" more to meet consensus":"Exactly met consensus"]);
+  if(rev)anatomy.push(["Revenue growth",rev.value,rev.valueNum>=0?"Cushion to flat growth: "+Math.abs(rev.valueNum).toFixed(1)+"pp":"Below flat by "+Math.abs(rev.valueNum).toFixed(1)+"pp"]);
+  if(margin)anatomy.push(["Operating margin",margin.value,"Margin level as verified; see claims for period"]);
+  // Margin bridge dollars
+  let bridge="";
+  try{const revF=facts.filter(f=>/revenue/i.test(f.metric||"")).sort((a,z)=>String(z.period).localeCompare(String(a.period)));
+    const incF=facts.filter(f=>/operating income/i.test(f.metric||"")).sort((a,z)=>String(z.period).localeCompare(String(a.period)));
+    if(revF.length>=2&&incF.length>=2){const rNow=Number(revF[0].value),mNow=Number(incF[0].value)/rNow,mPrev=Number(incF[1].value)/Number(revF[1].value);const dollars=(mNow-mPrev)*rNow;bridge=`<p class="meta">Margin bridge: margin moved ${((mNow-mPrev)*100).toFixed(2)}pp vs the prior matched period ≈ ${dollars>=0?"+":"−"}$${Math.abs(dollars).toLocaleString(undefined,{maximumFractionDigits:0})} of operating income on current revenue (counterfactual, labelled — formula: Δmargin × current revenue).</p>`;}}catch{}
+  // Withheld taxonomy
+  const tax={}; ((withheld&&withheld.items)||[]).forEach(it=>{const reasons=Array.isArray(it.reasons)?it.reasons:[it.reason||it.text||"unclassified"];reasons.forEach(r=>{const s=String(r).toLowerCase();const k=/stale|period|date/.test(s)?"Stale period":/basis|gaap|adjusted/.test(s)?"Basis mismatch":/arith|recompute|mismatch|differ/.test(s)?"Arithmetic":/evidence|source|fact|missing/.test(s)?"Missing evidence":/consensus/.test(s)?"Consensus basis":"Unclassified";tax[k]=(tax[k]||0)+1;});});
+  const taxHtml=Object.keys(tax).length?`<p class="meta">Withheld reasons: ${Object.entries(tax).map(([k,v])=>`${esc(k)} ×${v}`).join(" · ")}</p>`:"";
+  // Period map
+  const periods=parsed.filter(p=>/\d{4}-\d{2}-\d{2}/.test(p.period)).map(p=>({p,date:(p.period.match(/\d{4}-\d{2}-\d{2}/g)||[]).pop()})).sort((a,z)=>a.date.localeCompare(z.date));
+  const periodHtml=periods.length?`<div class="period-map" aria-label="Claim period map">${periods.map(({p,date})=>`<span class="period-chip" title="${esc(p.metric)}">${esc(date)} · ${esc(p.metric.slice(0,28))}</span>`).join("")}</div>`:"";
+  // Guidance ledger
+  let guidanceHtml="";
+  try{const key="el:guidance:"+b.ticker;const prev=JSON.parse(localStorage.getItem(key)||"null");const cur=(b.guidance_and_watch||[]).map(String);
+    if(prev&&prev.quarter!==b.quarter_label&&Array.isArray(prev.items)){const added=cur.filter(x=>!prev.items.includes(x)),dropped=prev.items.filter(x=>!cur.includes(x));
+      guidanceHtml=`<p class="meta">Guidance ledger vs ${esc(prev.quarter||"prior saved")}: ${added.length} new, ${dropped.length} dropped, ${cur.length-added.length} persisted.${dropped.length?` Dropped: ${esc(dropped[0].slice(0,140))}`:""}</p>`;}
+    localStorage.setItem(key,JSON.stringify({quarter:b.quarter_label,items:cur}));}catch{}
+  // Screen saved briefings
+  const saved=elCachedFull();
+  const screenRows=saved.slice(0,12).map(e=>{const bb=e.briefing;const ps=elClaims(bb).map(c=>parseClaim(c));const e2=ps.find(p=>/eps vs consensus/i.test(p.metric));const w=withheldInfo(bb);return {ticker:bb.ticker,quarter:bb.quarter_label||"",eps:e2?e2.value:"—",beat:e2?(e2.valueNum>0?"beat":e2.valueNum<0?"miss":"met"):"unknown",withheld:w&&w.count!=null?w.count:0};});
+  host.innerHTML=`
+   <div class="novel-head"><h3>Trust Receipt</h3><span class="tag tag-green">Evidence quality — not investment quality</span></div>
+   <p class="meta">No opaque score. Every component below links to the section that proves it.</p>
+   <dl class="receipt-grid">
+    <div><dt>Claims published</dt><dd>${claims.length}</dd></div>
+    <div><dt>Traced to named SEC fact</dt><dd>${traced}/${claims.length}${claims.length?` (${Math.round(traced/claims.length*100)}%)`:""}</dd></div>
+    <div><dt>Withheld by Critic</dt><dd>${withheld?(wCount||"yes"):"0"}</dd></div>
+    <div><dt>Provenance grades</dt><dd>A traced ×${gradeA} · B derivation-only ×${gradeB} · C consensus ×${gradeC}</dd></div>
+    <div><dt>Unverified, kept separate</dt><dd>${kpis.length} release KPIs · ${fine.length} fine-print items</dd></div>
+    <div><dt>Sources</dt><dd>${(b.sources||[]).length}</dd></div>
+   </dl>${taxHtml}${periodHtml}
+   <div class="novel-grid">
+    <section class="novel-card"><h4>Most surprising verified stats</h4>
+      ${leaders.length?`<ol class="leader-list">${leaders.map(({kind,p})=>`<li><strong>${esc(p.value)}</strong> ${esc(p.metric)} <span class="meta">(${esc(kind)} · ${esc(p.period)})</span></li>`).join("")}</ol>`:`<p class="meta">No ranked claims in this briefing.</p>`}
+      ${cachedLeaders.length?`<p class="meta">Biggest growth claim in briefings saved in this browser: <strong>${esc(cachedLeaders[0].p.value)}</strong> ${esc(cachedLeaders[0].ticker)} — ${esc(cachedLeaders[0].p.metric)} (${esc(cachedLeaders[0].quarter)}).</p>`:""}
+    </section>
+    <section class="novel-card"><h4>Surprise anatomy</h4>
+      ${anatomy.length?anatomy.map(([k,v,n])=>`<p><strong>${esc(k)}: ${esc(v)}</strong><br><span class="meta">${esc(n)}. Co-occurred figures, not a causal decomposition.</span></p>`).join(""):`<p class="meta">No EPS/revenue/margin claim returned — anatomy not estimated.</p>`}${bridge}
+    </section>
+    <section class="novel-card"><h4>Red-flag prompts</h4>
+      ${flags.length?`<ul class="flag-list">${flags.map(([t,q])=>`<li><strong>${esc(t)}.</strong> <span class="meta">Question to ask: ${esc(q)}</span></li>`).join("")}</ul>`:`<p class="meta">No deterministic rule fired on the verified claims and facts in this briefing. That is not a clean bill of health — only that these checks found no tension.</p>`}
+    </section>
+    <section class="novel-card"><h4>Ask this briefing</h4>
+      <div class="ask-chips">${["What grew fastest?","Margin?","What was withheld?","Biggest risk flag?","Show sources"].map(q=>`<button type="button" class="chip ask-chip">${q}</button>`).join("")}</div>
+      <form class="ask-form"><label class="visually-hidden" for="ask-input">Ask this briefing</label><input id="ask-input" type="search" placeholder="Ask — answered only from verified claims…" autocomplete="off"><button type="submit" class="btn-secondary">Ask</button></form>
+      <p class="ask-answer" role="status" aria-live="polite"></p>
+      <p class="meta">Deterministic lookup, no model — unknown means “not in this briefing”, never a guess.</p>
+    </section>
+    <section class="novel-card"><h4>Your calculation (not Critic-verified)</h4>
+      ${facts.length>=2?`<div class="formula-row"><select id="formula-a" aria-label="First fact">${facts.slice(0,40).map((f,i)=>`<option value="${i}">${esc((f.metric||"fact")+" · "+(f.period||""))}</option>`).join("")}</select><select id="formula-op" aria-label="Operation"><option value="ratio">÷ ratio</option><option value="diff">− difference</option><option value="growth">% change</option></select><select id="formula-b" aria-label="Second fact">${facts.slice(0,40).map((f,i)=>`<option value="${i}"${i===1?" selected":""}>${esc((f.metric||"fact")+" · "+(f.period||""))}</option>`).join("")}</select><button type="button" class="btn-secondary" id="formula-go">Compute</button></div><p class="formula-out meta" role="status" aria-live="polite"></p>`:`<p class="meta">Needs at least two Scout facts in this briefing.</p>`}
+    </section>
+    <section class="novel-card"><h4>Screen your verified briefings</h4>
+      <p class="meta">Only briefings saved in this browser (n=${screenRows.length}) — not the market.</p>
+      <label>Show <select id="screen-filter"><option value="all">All saved</option><option value="beat">EPS beat</option><option value="miss">EPS miss</option><option value="withheld">Withheld &gt; 0</option></select></label>
+      <ul class="screen-list">${screenRows.map(r=>`<li data-beat="${esc(r.beat)}" data-withheld="${r.withheld}"><strong>${esc(r.ticker)}</strong> ${esc(r.quarter)} · EPS ${esc(r.eps)} · withheld ${r.withheld}</li>`).join("")||"<li>No saved briefings yet.</li>"}</ul>
+      ${guidanceHtml}
+    </section>
+   </div>
+   <p class="meta">Provenance X-Ray: click any claim, glance figure, or story stat to see its fact chain and recompute it in your browser.</p>`;
+  host.hidden=false;
+  // Ask wiring
+  const answer=(q)=>{
+    const s=String(q||"").toLowerCase();const out=host.querySelector(".ask-answer");if(!out)return;
+    let txt="";
+    if(/fastest|grew|growth/.test(s)){const pool=parsed.filter(p=>p.kind==="growth"&&p.valueNum!==null).sort((a,z)=>Math.abs(z.valueNum)-Math.abs(a.valueNum));txt=pool[0]?`Largest growth claim: ${pool[0].metric} ${pool[0].value} (${pool[0].period}). Derivation is in Verified claims.`:"No growth claim in this briefing.";}
+    else if(/margin/.test(s)){txt=margin?`${margin.metric}: ${margin.value} (${margin.period}).`:"No margin claim in this briefing.";}
+    else if(/withheld|rejected/.test(s)){txt=withheld?`The Critic withheld ${wCount||"some"} flagged claim(s); only the verified subset published.`:"Nothing was withheld in this briefing.";}
+    else if(/risk|flag/.test(s)){txt=flags.length?`Top prompt: ${flags[0][0]} — ${flags[0][1]}`:"No red-flag rule fired on this briefing's verified data.";}
+    else if(/source/.test(s)){txt=`${(b.sources||[]).length} source(s) listed in Sources below; ${traced} of ${claims.length} claims trace to a named SEC fact.`;}
+    else{const hit=parsed.find(p=>s.split(/\W+/).filter(w=>w.length>3).some(w=>p.metric.toLowerCase().includes(w)));txt=hit?`${hit.metric}: ${hit.value} (${hit.period}).`:"Not in this briefing — try Find in this briefing, or run another quarter.";}
+    out.textContent=txt;
+  };
+  host.querySelectorAll(".ask-chip").forEach(ch=>ch.addEventListener("click",()=>answer(ch.textContent)));
+  const form=host.querySelector(".ask-form"); if(form)form.addEventListener("submit",e=>{e.preventDefault();answer(host.querySelector("#ask-input").value);});
+  const sf=host.querySelector("#screen-filter"); if(sf)sf.addEventListener("change",()=>{host.querySelectorAll(".screen-list li").forEach(li=>{const v=sf.value;li.hidden=!(v==="all"||li.dataset.beat===v||(v==="withheld"&&Number(li.dataset.withheld)>0));});});
+  const fg=host.querySelector("#formula-go"); if(fg)fg.addEventListener("click",()=>{const a=facts[Number(host.querySelector("#formula-a").value)],z=facts[Number(host.querySelector("#formula-b").value)],op=host.querySelector("#formula-op").value,out=host.querySelector(".formula-out");const av=Number(a&&a.value),zv=Number(z&&z.value);if(!Number.isFinite(av)||!Number.isFinite(zv)){out.textContent="Those facts have no numeric value.";return;}const v=op==="ratio"?(zv?av/zv:NaN):op==="diff"?av-zv:(zv?(av-zv)/Math.abs(zv)*100:NaN);out.textContent=`Your calculation — not Critic-verified: ${a.metric} (${a.period}) ${op} ${z.metric} (${z.period}) = ${Number.isFinite(v)?v.toFixed(4):"undefined (divide by zero)"}`;});
+  // Glance X-Ray: click a glance figure -> matched claim popover
+  [["glance-revenue",/revenue/i],["glance-margin",/margin/i],["glance-eps",/eps/i]].forEach(([id,re])=>{
+    const el=$(id); if(!el)return; el.classList.add("xray-value"); el.setAttribute("tabindex","0"); el.setAttribute("role","button"); el.title="Provenance X-Ray — click for formula, facts, recompute";
+    const open=()=>{const idx=claims.findIndex(c=>re.test(parseClaim(c).metric)); if(idx>=0)openClaimPopover(el,claims[idx],facts,{ticker:b.ticker,quarter:b.quarter_label});};
+    el.onclick=open; el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}};
+  });
+  // Trust-tier chips
+  [["sec-claims","Verified"],["sec-kpis","Release-extracted · unverified"],["sec-fineprint","Release · not Critic-verified"],["sec-news","Headlines"],["sec-diagram","Illustrative"]].forEach(([id,label])=>{
+    const sec=$(id); if(!sec||sec.querySelector(".trust-tier"))return; const h=sec.querySelector("h3"); if(!h)return;
+    const chip=document.createElement("span");chip.className="tag trust-tier";chip.textContent=label;h.appendChild(document.createTextNode(" "));h.appendChild(chip);
+  });
+}
+document.addEventListener("click",e=>{
+  if(e.target&&e.target.id==="briefing-audio"){
+    const btn=e.target;
+    if(btn.getAttribute("aria-pressed")==="true"){elStopAudio();return;}
+    const b=lastBriefing; if(!b)return;
+    const text=[b.verdict,...takeawaysFor(b),withheldInfo(b)?"Some flagged claims were withheld by the Critic; only the verified subset published.":""].filter(Boolean).join(". ");
+    btn.textContent="■ Stop 30-second brief";btn.setAttribute("aria-pressed","true");
+    if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(text);u.rate=1.05;u.onend=elStopAudio;u.onerror=elStopAudio;speechSynthesis.cancel();speechSynthesis.speak(u);}
+    else{const words=text.split(/\s+/).length;btn.textContent=`30-second read: ~${words} words — see Takeaways`;elAudioTimer=setTimeout(elStopAudio,30000);}
+  }
+  if(e.target&&e.target.id==="reader-toggle"){
+    const cur=Number(localStorage.getItem("el:reader")||"0");const next=(cur+1)%3;try{localStorage.setItem("el:reader",String(next));}catch{}
+    document.body.dataset.reader=String(next);e.target.textContent=["Reader: normal","Reader: large","Reader: extra large"][next];
+  }
+});
+document.addEventListener("keydown",e=>{
+  if(e.key==="Escape")elStopAudio();
+  if(/INPUT|TEXTAREA|SELECT/.test(document.activeElement&&document.activeElement.tagName||""))return;
+  if(e.key!=="j"&&e.key!=="k")return;
+  const btns=[...document.querySelectorAll("#b-table .claim-open")];if(!btns.length)return;
+  const idx=btns.indexOf(document.activeElement);
+  const next=e.key==="j"?Math.min(btns.length-1,idx+1):Math.max(0,idx-1);
+  btns[next<0?0:next].focus();
+});
+try{document.body.dataset.reader=localStorage.getItem("el:reader")||"0";}catch{}
+

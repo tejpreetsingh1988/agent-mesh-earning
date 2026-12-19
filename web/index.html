@@ -10,7 +10,9 @@
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Earnings Ledger">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:title" content="Earnings Ledger — Verified Earnings Briefings">
 <meta name="twitter:description" content="Pick a company. Four agents find the filing, compute the numbers, re-check every one, and only then write the story.">
 <meta property="og:locale" content="en_CA">
@@ -22,8 +24,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261218q">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218q">
+<link rel="stylesheet" href="styles.css?v=20261218r">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218r">
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
@@ -153,7 +155,7 @@
   <section class="card launcher-block" id="calendar-grid-card">
     <div class="card-head"><h2>Reporting calendar</h2><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
     <div id="calendar-grid"><div class="cal-skeleton" role="status" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
-    <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
+    <p class="meta cal-legend">Timing: <span class="cal-legend-dot cal-bmo"></span> before market open · <span class="cal-legend-dot cal-amc"></span> after market close (ET). Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
 
   </section>
@@ -329,6 +331,7 @@
              sections. Buttons, not anchors: an anchor would push a
              null-state history entry and Back would exit focus mode. -->
         <nav id="briefing-jump" class="briefing-jump" aria-label="Briefing sections" hidden>
+          <button type="button" class="chip" data-jump-target="sec-novel">Trust receipt</button>
           <button type="button" class="chip" data-jump-target="sec-story">Story</button>
           <button type="button" class="chip" data-jump-target="sec-claims">Verified claims</button>
           <button type="button" class="chip" data-jump-target="compare-box">Compare</button>
@@ -338,6 +341,7 @@
           <button type="button" class="chip" data-jump-target="sec-filings" hidden>Filings</button>
           <button type="button" class="chip" data-jump-target="sec-sources">Sources</button>
         </nav>
+        <section class="card novel-card-wrap" id="sec-novel" tabindex="-1" hidden></section>
         <section class="card" id="sec-takeaways" hidden>
           <h3>Takeaways</h3>
           <ul id="b-takeaways" class="list"></ul>
@@ -367,6 +371,8 @@
           <button id="briefing-claims-csv" type="button" class="btn-secondary action-export">Claims CSV</button>
           <button id="briefing-copy-md" type="button" class="btn-secondary action-export">Copy as Markdown</button>
           <button id="briefing-copy-summary" type="button" class="btn-secondary action-export">Copy 5-line summary</button>
+          <button id="briefing-audio" type="button" class="btn-secondary action-export" aria-pressed="false">▶ 30-second brief</button>
+          <button id="reader-toggle" type="button" class="btn-secondary action-export">Reader: normal</button>
           <button id="density-toggle" type="button" class="btn-secondary action-export" aria-pressed="false">Compact</button>
           <button id="action-print" type="button" class="btn-secondary action-export" onclick="window.print()">Print briefing</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
@@ -705,6 +711,6 @@
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218q"></script>
+<script defer src="app.js?v=20261218r"></script>
 </body>
 </html>
