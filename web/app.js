@@ -46,6 +46,79 @@ function show(el, on) { if (el) el.hidden = !on; }
 function setHTML(el, html) { if (el) el.innerHTML = html; }
 function setText(el, text) { if (el) el.textContent = text; }
 
+// ---- Focus mode (2026-12-18 redesign) ----
+// Running a briefing makes the workspace the page: launcher
+// blocks hide, a sticky command bar shows ticker + pipeline
+// stepper + elapsed, and the viewport moves to the top in the
+// same tick as the click. State mirrors existing conductor /
+// agent-card state; nothing here owns run state.
+function reducedMotion() {
+  return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+let focusHistoryPushed = false;
+let suppressFocusPush = false;
+function enterFocusMode(title, status) {
+  const wasFocus = document.body.classList.contains("focus-mode");
+  document.body.classList.add("focus-mode");
+  const bar = $("focus-bar");
+  if (bar) bar.hidden = false;
+  if (title) setText($("focus-title"), title);
+  if (status !== undefined) setText($("focus-status"), status);
+  // One history entry per focus session: Back exits to the
+  // launcher. Deep-link landings suppress the push (the entry
+  // already exists); a later distinct run from a deep link
+  // pushes once. getBriefing's replaceState then names the
+  // ticker on this entry without adding another.
+  if (!focusHistoryPushed && !suppressFocusPush) {
+    try { history.pushState({ focus: true }, "", location.href); focusHistoryPushed = true; } catch {}
+  }
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  // No focus move on run start: aria-live focus-status announces
+  // the transition; focus goes to the verdict on completion.
+}
+function exitFocusMode(fromPopstate) {
+  if (focusHistoryPushed && !fromPopstate) { history.back(); return; }
+  focusHistoryPushed = false;
+  document.body.classList.remove("focus-mode");
+  const bar = $("focus-bar");
+  if (bar) bar.hidden = true;
+  show($("workspace-empty-state"), true);
+  try {
+    const url = new URL(location.href);
+    url.searchParams.delete("ticker");
+    url.searchParams.delete("quarter");
+    url.searchParams.delete("sample");
+    url.searchParams.delete("compare");
+    history.replaceState(null, "", url);
+  } catch { /* best-effort */ }
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  const search = $("company-search");
+  if (search) search.focus({ preventScroll: true });
+}
+window.addEventListener("popstate", (e) => {
+  const inFocus = document.body.classList.contains("focus-mode");
+  if (inFocus && !(e.state && e.state.focus)) exitFocusMode(true);
+  else if (!inFocus && e.state && e.state.focus) {
+    suppressFocusPush = true;
+    enterFocusMode();
+    suppressFocusPush = false;
+    focusHistoryPushed = true;
+  }
+});
+function syncFocusSteps() {
+  document.querySelectorAll("[data-focus-step]").forEach((li) => {
+    const c = card(li.dataset.focusStep);
+    const state = c ? c.dataset.state : "";
+    li.classList.toggle("is-working", state === "working" || state === "revising");
+    li.classList.toggle("is-done", state === "done");
+    li.classList.toggle("is-failed", state === "failed" || state === "gate");
+  });
+}
+function collapseRunDetails(open) {
+  const d = $("run-details");
+  if (d) d.open = !!open;
+}
+
 function prettyMetric(m) {
   return String(m || "").replace(/_/g, " ").replace(/\b\w+/g, (w) => {
     const up = w.toUpperCase();
@@ -963,6 +1036,7 @@ function setStatus(agent, state, timeText) {
     : "Waiting";
   const t = el.querySelector("[data-time]");
   if (t) t.textContent = timeText || "";
+  syncFocusSteps();
 }
 
 function setBody(agent, html) {
@@ -1017,6 +1091,7 @@ function setConductorState(state) {
 
 function setConductor(text, detail, state) {
   $("conductor-status").textContent = text;
+  setText($("focus-status"), detail ? `${text} — ${detail}` : text);
   if (detail !== undefined) $("conductor-detail").textContent = detail;
   if (state) setConductorState(state);
 }
@@ -1025,15 +1100,18 @@ function startElapsed() {
   stopElapsed();
   runStartedAt = Date.now();
   $("conductor-time").textContent = "0.0s";
+  setText($("focus-time"), "0.0s");
   elapsedTimer = setInterval(() => {
-    $("conductor-time").textContent = `${((Date.now() - runStartedAt) / 1000).toFixed(1)}s`;
+    const t = `${((Date.now() - runStartedAt) / 1000).toFixed(1)}s`;
+    $("conductor-time").textContent = t;
+    setText($("focus-time"), t);
   }, 500);
 }
 
 function stopElapsed(finalText) {
   if (elapsedTimer) clearInterval(elapsedTimer);
   elapsedTimer = null;
-  if (finalText !== undefined) $("conductor-time").textContent = finalText;
+  if (finalText !== undefined) { $("conductor-time").textContent = finalText; setText($("focus-time"), finalText); }
 }
 
 function issueText(issue) {
@@ -1251,8 +1329,16 @@ function showCriticFail(ticker, issues) {
     + `in the numbers (listed on the Critic card) and refused to approve them. That refusal is `
     + `the gate working, not a crash. Try another company, or try this one again later.`;
   show($("error"), true);
+  revealError();
 }
 
+function revealError() {
+  const err = $("error");
+  if (!err) return;
+  setText($("focus-status"), "Briefing failed — see the error below");
+  err.scrollIntoView({ block: "start", behavior: reducedMotion() ? "auto" : "smooth" });
+  err.focus({ preventScroll: true });
+}
 function showBriefingError(ticker, message, opts = {}) {
   // Batch 61: an upstream rate limit (SEC 429) is not a
   // not-reported verdict — say so, and offer the retry, because
@@ -1288,6 +1374,7 @@ function showBriefingError(ticker, message, opts = {}) {
       showCacheBanner(ticker, cached, currentQuarter);
     }
   } catch { /* restore is best-effort; the error itself already shows */ }
+  revealError();
 }
 
 // Returns true when the stream spoke (briefing rendered or an
@@ -1581,6 +1668,8 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   quarter = String(quarter || "").trim();
   if (!/^Q[1-4] \d{4}$/.test(quarter) && !/^quarter ended \d{4}-\d{2}-\d{2}$/.test(quarter)) quarter = "";
   if (!ticker || running) return;
+  enterFocusMode(`${ticker} briefing`, "Starting — Scout is first");
+  collapseRunDetails(true);
   // A fresh run clears any broken run's id (a resume keeps it,
   // so a second break resumes the same run again).
   if (!resumeRunId) lastRunId = "";
@@ -3220,6 +3309,15 @@ function render(b) {
     } catch { /* URL sharing is best-effort */ }
   }
   show($("briefing"), true);
+  show($("glance-card"), true);
+  collapseRunDetails(false);
+  setText($("focus-title"), `${b.ticker} — ${b.quarter_label}`);
+  setText($("focus-status"), "Briefing ready — Critic approved");
+  if (document.body.classList.contains("focus-mode")) {
+    window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+    const v = $("b-verdict");
+    if (v) v.focus({ preventScroll: true });
+  }
 }
 
 
@@ -4093,7 +4191,9 @@ try {
     // path must not pre-filter to calendar labels only, or a
     // shared fiscal link reloads as the latest quarter instead
     // of restoring its saved briefing (Batch 20 fix).
+    suppressFocusPush = true;
     getBriefing(baseTicker, quarter);
+    suppressFocusPush = false;
   }
 } catch { /* a bad share link never breaks the page */ }
 
@@ -4128,18 +4228,25 @@ if (findNext) findNext.addEventListener("click", () => stepFind(1));
 document.addEventListener("keydown", (e) => {
   const tag = (e.target && e.target.tagName) || "";
   const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable);
-  if (e.key === "/" && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
-    e.preventDefault();
-    const s = $("company-search");
+  const focusSearchBox = () => {
+    const s = document.body.classList.contains("focus-mode") ? $("focus-search") : $("company-search");
     if (s) { s.focus(); s.select(); }
-    return;
+  };
+  if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) {
+    e.preventDefault(); focusSearchBox(); return;
+  }
+  if (e.key === "/" && !inField && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    e.preventDefault(); focusSearchBox(); return;
   }
   if (e.key === "Escape") {
     if (popoverOpen()) { closePopover(); return; }
+    const fr = $("focus-search-results");
+    if (fr && !fr.hidden) { show(fr, false); return; }
     const cr = $("company-results");
     if (cr && !cr.hidden) { show(cr, false); return; }
     const cpr = $("compare-results");
     if (cpr && !cpr.hidden) { show(cpr, false); return; }
+    if (!inField && document.body.classList.contains("focus-mode")) exitFocusMode();
   }
 });
 // Click-outside closes the popover (openers stopPropagation, so
@@ -4209,6 +4316,8 @@ const SAMPLE_AAPL_BRIEFING = {
 };
 
 function openSampleBriefing() {
+  enterFocusMode("AAPL — sample briefing", "Sample preview — illustrative figures only");
+  collapseRunDetails(false);
   show($("workspace-empty-state"), false);
   show($("agents"), false);
   show($("error"), false);
@@ -4223,7 +4332,7 @@ function openSampleBriefing() {
    "sec-notes", "sec-filings", "sec-news", "sec-trend-table",
    "ownership", "chart-dividend-card", "chart-yield-card",
    "chart-cashreturn-card", "quarter-picker", "fiscal-note",
-   "briefing-find", "compare-box", "b-beatmiss", "b-checked",
+   "briefing-find", "compare-box", "b-beatmiss", "b-checked", "glance-card",
   ].forEach((id) => show($(id), false));
   clearCharts();
   document.title = "AAPL — Sample preview | Earnings Ledger";
@@ -4267,9 +4376,54 @@ function openSampleBriefing() {
   if ($("b-sources")) $("b-sources").innerHTML = `<li>Illustrative preview data — run a live briefing for real SEC filing links.</li>`;
   if ($("b-trace")) $("b-trace").textContent = "sample-preview-local";
   show(article, true);
-  article.scrollIntoView({ behavior: "smooth", block: "start" });
+  window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+  const v = $("b-verdict");
+  if (v) v.focus({ preventScroll: true });
 }
 
+// Focus-bar search: run a second ticker without leaving focus
+// mode. Same directory + localMatches + getBriefing path as the
+// launcher search; Enter runs exact ticker, else first match.
+const focusSearch = $("focus-search");
+if (focusSearch) {
+  let focusSuggestTimer = null;
+  const runFocusPick = (ticker, query) => {
+    show($("focus-search-results"), false);
+    focusSearch.value = "";
+    if (query) logSearch(query, ticker);
+    getBriefing(ticker);
+  };
+  focusSearch.addEventListener("input", (e) => {
+    const q = e.target.value.trim();
+    const box = $("focus-search-results");
+    if (q.length < 2) { show(box, false); return; }
+    clearTimeout(focusSuggestTimer);
+    focusSuggestTimer = setTimeout(async () => {
+      const dir = await loadDirectory();
+      if (focusSearch.value.trim() !== q) return;
+      const matches = localMatches(q, dir);
+      if (!matches.length) { show(box, false); return; }
+      box.innerHTML = matches.map((m) =>
+        `<button type="button" class="chip search-match" data-ticker="${esc(m.ticker)}">`
+        + `${logoImg(m.ticker, "logo-img logo-chip")}${esc(m.name)} (${esc(m.ticker)})</button>`).join("");
+      box.querySelectorAll(".search-match").forEach((btn) =>
+        btn.addEventListener("click", () => runFocusPick(btn.dataset.ticker, q)));
+      show(box, true);
+    }, 120);
+  });
+  focusSearch.addEventListener("keydown", async (e) => {
+    if (e.key !== "Enter") return;
+    const q = focusSearch.value.trim();
+    if (!q) return;
+    const dir = await loadDirectory();
+    const exact = (dir || []).find((c) => c.ticker.toUpperCase() === q.toUpperCase());
+    const first = exact || localMatches(q, dir)[0];
+    if (first) runFocusPick(first.ticker, q);
+    else if (/^[A-Za-z.]{1,10}$/.test(q)) runFocusPick(q.toUpperCase(), q);
+  });
+}
+const focusBack = $("focus-new-search");
+if (focusBack) focusBack.addEventListener("click", () => exitFocusMode());
 const sampleBtn = $("sample-briefing-btn");
 if (sampleBtn) sampleBtn.addEventListener("click", openSampleBriefing);
 document.querySelectorAll(".quick-ticker-btn").forEach((btn) => {
@@ -4294,6 +4448,8 @@ if (location.hash === "#glossary-list" && glossaryList) {
 try {
   const sp = new URLSearchParams(location.search);
   if (sp.get("sample") && !sp.get("ticker")) {
+    suppressFocusPush = true;
     openSampleBriefing();
+    suppressFocusPush = false;
   }
 } catch {}

@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218a">
+<link rel="stylesheet" href="styles.css?v=20261218b">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
@@ -34,7 +34,7 @@
     </div>
   </nav>
 
-  <header class="page-head">
+  <header class="page-head launcher-block">
     <div class="page-head-top">
       <p class="eyebrow">SCOUT → ANALYST → CRITIC → WRITER</p>
       <span class="brand-domain-tag" title="Canonical URL">earningsbrief.pages.dev</span>
@@ -43,18 +43,12 @@
     <p class="page-sub">Pick a company. Four agents find the filing, compute the
     numbers, re-check every one, and only then write the story. Nothing
     publishes without the Critic&rsquo;s pass.</p>
-    <ol class="hero-steps">
-      <li><strong>Scout</strong> finds the filing</li>
-      <li><strong>Analyst</strong> computes growth and margins</li>
-      <li><strong>Critic</strong> re-checks every number</li>
-      <li><strong>Writer</strong> writes only what passed</li>
-    </ol>
   </header>
 
   <!-- Phase 1, Feature 4: first-visit explainer card. Shown on
        load only when localStorage.ame_explainer_dismissed is
        unset; "Got it" dismisses it for good. -->
-  <section class="card" id="explainer-card" hidden>
+  <section class="card launcher-block" id="explainer-card" hidden>
     <h3>How to read this briefing</h3>
     <p class="body-text">Four agents do the work: Scout finds the filing, Analyst computes the numbers, Critic re-checks every one, and Writer writes only what passed.</p>
     <p class="body-text">Every number traces to a filing — click any claim to see its formula and source.</p>
@@ -62,10 +56,10 @@
     <button type="button" class="btn-primary" id="explainer-gotit">Got it</button>
   </section>
 
-  <section class="card search-card">
+  <section class="card search-card launcher-block" id="search-card">
     <label class="label" for="company-search">Search by company name or ticker</label>
     <div class="search-row">
-      <input id="company-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL">
+      <input id="company-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
       <button id="company-go" type="button" class="btn-primary">Search</button>
     </div>
     <div id="company-results" class="search-results" hidden></div>
@@ -88,15 +82,58 @@
       </section>
     </div>
     <p class="hint">Search <a href="companies/">169 large-cap companies</a> by name or ticker — pick a match and its briefing runs. Every number traces to a filing.</p>
+  <section class="card workspace-empty" id="workspace-empty-state">
+    <div class="workspace-empty-head">
+      <span class="tag tag-blue">Quick start</span>
+      <h3>Ready to run a verified briefing</h3>
+    </div>
+    <p class="body-text">Pick a company above, launch a popular ticker below, or inspect a static sample briefing to see how the Critic agent checks every figure before anything publishes.</p>
+    <div class="quick-start-row">
+      <button type="button" class="btn-primary" id="sample-briefing-btn">Preview sample briefing (AAPL)</button>
+      <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="AAPL">Run AAPL</button>
+      <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="MSFT">Run MSFT</button>
+      <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="NVDA">Run NVDA</button>
+    </div>
+    <div class="critic-stub-preview">
+      <div class="critic-stub-head">
+        <span class="critic-pass-pill">Critic Gate</span>
+        <span class="meta" style="margin:0">Example verification checks run on every briefing</span>
+      </div>
+      <ul class="critic-stub-list">
+        <li><span class="critic-check-ok" aria-hidden="true">✓</span> Revenue YoY growth recomputed directly from SEC 10-Q period totals</li>
+        <li><span class="critic-check-ok" aria-hidden="true">✓</span> Operating margin reconciled against operating income &divide; total revenue</li>
+        <li><span class="critic-check-ok" aria-hidden="true">✓</span> EPS vs. consensus rounded consistently with source release precision</li>
+      </ul>
+    </div>
+  </section>
   </section>
 
-  <section class="card" id="calendar-grid-card">
+  <section class="card launcher-block" id="calendar-grid-card">
     <div class="card-head"><h3>Reporting calendar</h3><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
     <div id="calendar-grid"><div class="cal-skeleton" aria-busy="true" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
     <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
 
-  <div class="layout">
+  <div class="focus-bar" id="focus-bar" hidden>
+    <button type="button" class="btn-secondary focus-back" id="focus-new-search">&larr; New search</button>
+    <div class="focus-bar-main">
+      <strong class="focus-title" id="focus-title" tabindex="-1">Briefing</strong>
+      <span class="focus-status" id="focus-status" role="status" aria-live="polite"></span>
+    </div>
+    <ol class="focus-steps" aria-label="Pipeline progress">
+      <li data-focus-step="scout">Scout</li>
+      <li data-focus-step="analyst">Analyst</li>
+      <li data-focus-step="critic">Critic</li>
+      <li data-focus-step="writer">Writer</li>
+    </ol>
+    <span class="focus-time" id="focus-time" aria-hidden="true"></span>
+    <div class="focus-search-wrap">
+      <input id="focus-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
+      <div id="focus-search-results" class="search-results focus-results" hidden></div>
+    </div>
+  </div>
+
+  <div class="layout" id="workspace">
     <!-- LEFT RAIL: the handover rail, a straight line, not a loop.
          Work moves Scout -> Analyst -> Critic -> Writer exactly once;
          the filled segments are handovers that already happened. -->
@@ -123,45 +160,12 @@
         <p class="loop-status" id="loop-status">No run yet. Pick a company to start the pipeline.</p>
         <ul class="handover-feed" id="handover-feed"></ul>
       </section>
-
-      <section class="card rail-card">
-        <h3>How to read this page</h3>
-        <ul class="list">
-          <li><strong>Left:</strong> who has the baton right now.</li>
-          <li><strong>Center:</strong> the run ledger — one row per agent, in order — then the full briefing.</li>
-          <li><strong>Right:</strong> charts drawn from the same Scout facts and Analyst claims — no new numbers.</li>
-        </ul>
-        <p class="meta">Click any Analyst row to see its formula and source. Filter and sort the table without losing the derivation.</p>
-      </section>
     </aside>
 
     <!-- CENTER: agents + briefing (IDs unchanged for app.js) -->
     <main class="main-col">
-      <section class="card workspace-empty" id="workspace-empty-state">
-        <div class="workspace-empty-head">
-          <span class="tag tag-blue">Quick start</span>
-          <h3>Ready to run a verified briefing</h3>
-        </div>
-        <p class="body-text">Pick a company above, launch a popular ticker below, or inspect a static sample briefing to see how the Critic agent checks every figure before anything publishes.</p>
-        <div class="quick-start-row">
-          <button type="button" class="btn-primary" id="sample-briefing-btn">Preview sample briefing (AAPL)</button>
-          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="AAPL">Run AAPL</button>
-          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="MSFT">Run MSFT</button>
-          <button type="button" class="btn-secondary quick-ticker-btn" data-ticker="NVDA">Run NVDA</button>
-        </div>
-        <div class="critic-stub-preview">
-          <div class="critic-stub-head">
-            <span class="critic-pass-pill">Critic Gate</span>
-            <span class="meta" style="margin:0">Example verification checks run on every briefing</span>
-          </div>
-          <ul class="critic-stub-list">
-            <li><span class="critic-check-ok" aria-hidden="true">✓</span> Revenue YoY growth recomputed directly from SEC 10-Q period totals</li>
-            <li><span class="critic-check-ok" aria-hidden="true">✓</span> Operating margin reconciled against operating income &divide; total revenue</li>
-            <li><span class="critic-check-ok" aria-hidden="true">✓</span> EPS vs. consensus rounded consistently with source release precision</li>
-          </ul>
-        </div>
-      </section>
-
+      <details class="run-details" id="run-details">
+        <summary class="run-details-summary">Agent run — Scout, Analyst, Critic, Writer</summary>
       <section id="agents" hidden>
         <div class="conductor card" id="conductor-strip">
           <span class="conductor-dot" id="conductor-dot"></span>
@@ -240,7 +244,9 @@
         <button id="log-download" type="button" class="btn-secondary">Download log</button>
       </section>
 
-      <section id="error" class="alert-error" hidden>
+      </details>
+
+      <section id="error" class="alert-error" tabindex="-1" hidden>
         <p class="alert-title">Could not build a briefing</p>
         <p id="error-msg" class="alert-msg"></p>
         <button id="error-retry" type="button" class="btn-secondary" hidden>Run again</button>
@@ -254,7 +260,7 @@
           <span class="badge badge-secondary" id="b-critic-badge">Critic approved</span>
           <span class="badge" id="b-beatmiss" hidden></span>
         </div>
-        <h2 id="b-verdict" class="verdict">Briefing verdict</h2>
+        <h2 id="b-verdict" class="verdict" tabindex="-1">Briefing verdict</h2>
         <!-- Phase 1, Feature 3: find in this briefing. Shown by
              render() with the article; searches claims, facts and
              story only — never KPIs, diagram, fine print,
@@ -268,6 +274,16 @@
         <section class="card" id="sec-takeaways" hidden>
           <h3>Takeaways</h3>
           <ul id="b-takeaways" class="list"></ul>
+        </section>
+        <section class="card rail-card" id="glance-card">
+          <h3>At a glance</h3>
+          <dl class="glance" id="glance-list">
+            <div><dt>Latest quarter</dt><dd id="glance-quarter">—</dd></div>
+            <div><dt>Revenue</dt><dd id="glance-revenue">—</dd></div>
+            <div><dt>Operating margin</dt><dd id="glance-margin">—</dd></div>
+            <div><dt>EPS vs consensus</dt><dd id="glance-eps">—</dd></div>
+          </dl>
+          <p class="meta">Every figure here is copied from the Analyst table — it is a shortcut, not a second calculation.</p>
         </section>
         <section class="card" id="sec-diagram" hidden>
           <h3>How it makes money</h3>
@@ -299,6 +315,12 @@
           <p class="hint">Picks from the company directory. The second briefing runs for its latest quarter; the comparison names both quarters.</p>
         </div>
 
+        <section class="card">
+          <h3>Story</h3>
+          <div id="b-story" class="story"></div>
+          <p class="meta">Story written via: <span id="b-model"></span></p>
+          <p class="meta" id="b-checked" hidden></p>
+        </section>
         <section class="card">
           <h3>Verified claims</h3>
           <div id="b-table"></div>
@@ -358,13 +380,6 @@
         <section class="card" id="sec-watch" hidden>
           <h3>Guidance and what to watch</h3>
           <ul id="b-watch" class="list"></ul>
-        </section>
-
-        <section class="card">
-          <h3>Story</h3>
-          <div id="b-story" class="story"></div>
-          <p class="meta">Story written via: <span id="b-model"></span></p>
-          <p class="meta" id="b-checked" hidden></p>
         </section>
 
         <section class="card">
@@ -503,16 +518,6 @@
         <p class="meta" id="b-cashreturn-footer" hidden></p>
       </section>
 
-      <section class="card rail-card" id="glance-card">
-        <h3>At a glance</h3>
-        <dl class="glance" id="glance-list">
-          <div><dt>Latest quarter</dt><dd id="glance-quarter">—</dd></div>
-          <div><dt>Revenue</dt><dd id="glance-revenue">—</dd></div>
-          <div><dt>Operating margin</dt><dd id="glance-margin">—</dd></div>
-          <div><dt>EPS vs consensus</dt><dd id="glance-eps">—</dd></div>
-        </dl>
-        <p class="meta">Every figure here is copied from the Analyst table — it is a shortcut, not a second calculation.</p>
-      </section>
     </aside>
   </div>
 
@@ -526,7 +531,7 @@
     Background: <a href="https://github.com/tsparticles/tsparticles">tsParticles</a> (MIT, slim bundle).
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
     <a href="companies/">Browse the company directory</a> · Updated Dec 2026 · Built for educational verification demos.</p>
-    <p class="meta">Shortcuts: `/` focuses search · `Esc` closes overlays.
+    <p class="meta">Shortcuts: `/` or `Ctrl/⌘ K` focuses search · `Esc` closes overlays, then exits the briefing.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link">Glossary</button></p>
   </footer>
@@ -541,6 +546,6 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=20261218a"></script>
+<script src="app.js?v=20261218b"></script>
 </body>
 </html>
