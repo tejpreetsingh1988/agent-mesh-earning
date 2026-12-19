@@ -12,13 +12,16 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Earnings Ledger">
 <meta name="twitter:card" content="summary">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218r">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218r">
+<link rel="stylesheet" href="../styles.css?v=20261218t">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218t">
 <link rel="manifest" href="../manifest.webmanifest">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"GS","item":"https://earningsbrief.pages.dev/companies/GS"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/GOOGL">
@@ -177,10 +180,13 @@ syncThemeBtn();
   var cmpBtn = document.getElementById("company-compare-btn");
   var cmpInput = document.getElementById("company-compare-input");
   var cmpStatus = document.getElementById("company-compare-status");
+  var EL_TICKERS = ["AAL", "AAPL", "ABBV", "ABNB", "ABT", "ACN", "ADBE", "AFRM", "AMAT", "AMD", "AMGN", "AMZN", "APH", "APO", "APP", "ARES", "AVGO", "AXON", "AXP", "BA", "BAC", "BK", "BLK", "BMY", "BROS", "BX", "CAT", "CAVA", "CDNS", "CEG", "CL", "CME", "CMG", "COF", "COIN", "COST", "CRDO", "CRM", "CROX", "CRWD", "CRWV", "CSCO", "CVNA", "CVX", "DAL", "DASH", "DDOG", "DE", "DECK", "DHR", "DIS", "DKNG", "DOCU", "DUK", "DUOL", "ELF", "F", "FICO", "FTNT", "GD", "GE", "GILD", "GIS", "GM", "GOOGL", "GS", "H", "HD", "HIMS", "HLT", "HON", "HOOD", "HSY", "HUBS", "ICE", "INTC", "INTU", "IREN", "ISRG", "JNJ", "JPM", "KDP", "KKR", "KLAC", "KMB", "KO", "KR", "LCID", "LLY", "LMT", "LOW", "LRCX", "LUV", "LYFT", "MA", "MAR", "MCD", "MCO", "MDLZ", "MELI", "META", "MO", "MRK", "MS", "MSCI", "MSFT", "MU", "NBIS", "NEE", "NET", "NFLX", "NKE", "NOC", "NOW", "NVDA", "ORCL", "PANW", "PEP", "PFE", "PG", "PLTR", "PNC", "PYPL", "QCOM", "RBLX", "RDDT", "REGN", "RIVN", "ROKU", "RTX", "SBUX", "SCHW", "SEZL", "SG", "SHAK", "SIRI", "SNAP", "SNOW", "SNPS", "SO", "SOFI", "SPGI", "SPOT", "SYK", "SYY", "TGT", "TMO", "TOST", "TSLA", "TXN", "TYL", "U", "UAL", "UBER", "UNH", "UNP", "UPST", "USB", "V", "VEEV", "VRTX", "VST", "WFC", "WING", "WMT", "XOM", "XYZ", "ZM", "ZTS"];
+  try { var dl = document.createElement('datalist'); dl.id = 'el-ticker-list'; dl.innerHTML = EL_TICKERS.map(function(x){return '<option value="'+x+'">';}).join(''); document.body.appendChild(dl); cmpInput.setAttribute('list','el-ticker-list'); } catch(e) {}
   function goCompare() {
     var v = (cmpInput.value || "").trim().toUpperCase();
     if (!/^[A-Z.\-]{1,12}$/.test(v)) { cmpStatus.textContent = "Enter a valid ticker (letters, dot or hyphen, up to 12 characters)."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
     if (v === T) { cmpStatus.textContent = "That is " + T + " itself — pick a different ticker to compare."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
+    if (EL_TICKERS.indexOf(v) < 0) { cmpStatus.textContent = v + " isn't in the 169-company directory — try MSFT, AAPL or NVDA."; cmpInput.setAttribute("aria-invalid", "true"); cmpInput.focus(); return; }
     cmpInput.removeAttribute("aria-invalid");
     location.href = "../?ticker=" + encodeURIComponent(T) + "&compare=" + encodeURIComponent(v);
   }

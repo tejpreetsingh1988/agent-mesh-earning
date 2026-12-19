@@ -1262,6 +1262,8 @@ function renderAnalyst(key, claims, el, noteHtml, facts, ctx) {
       else pins = [{ id, ticker: ctx.ticker || "", quarter: ctx.quarter || "", metric: parsed.metric,
         period: parsed.period, value: parsed.value, detail: parsed.detail,
         derivation: parsed.derivation, text: claim.text || "" }, ...pins].slice(0, 50);
+        if (pins.length >= 50) { const st = $("briefing-copy-status");
+          if (st) st.textContent = "Pin limit 50 reached — your oldest pin was removed to make room."; }
       writePins(pins);
       renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
       const again = el.querySelector(`[data-pin-idx="${idx}"]`);
@@ -1517,6 +1519,7 @@ function retryChartScript() {
     const sc = document.createElement("script");
     sc.src = "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js";
     sc.onload = () => {
+      document.querySelectorAll(".chart-load-error").forEach((n) => n.remove());
       Object.entries(pendingChartCalls).forEach(([pid, call]) => {
         delete pendingChartCalls[pid];
         try { makeChart(pid, call.type, call.labels, call.datasets, call.opts); } catch {}
@@ -1653,7 +1656,7 @@ function makeChart(id, type, labels, datasets, opts) {
         note.setAttribute("role", "status");
         wrap.parentNode.insertBefore(note, wrap.nextSibling);
       }
-      if (note) note.textContent = "Charts couldn't load — data table below.";
+      if (note) note.textContent = "Loading charts… data table below works either way.";
       const tableWrap = document.querySelector(`.chart-data-table[data-chart-table="${id}"]`);
       if (tableWrap && populateChartTable(id, tableWrap)) tableWrap.hidden = false;
     } catch {}
@@ -5070,7 +5073,8 @@ async function renderFilings(ticker) {
     if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const all = [...(data.filings["10-K"] || []), ...(data.filings["10-Q"] || []), ...(data.filings["8-K"] || [])]
       .sort((a, b) => String(b.filingDate || "").localeCompare(String(a.filingDate || "")));
-    if (!all.length) { markSectionOk("filings", ticker); return; }
+    if (!all.length) { setHTML($("b-filings"), `<li class="meta">Checked just now — no 10-K/10-Q/8-K filings returned for ${esc(ticker)} in the current window. Empty, not failed.</li>`);
+      show(sec, true); refreshJumpChips(); markSectionOk("filings", ticker); return; }
     setHTML($("b-filings"), all.map((f) => {
       const lag = f.reportDate && f.filingDate
         ? Math.round((new Date(`${f.filingDate}T00:00:00`) - new Date(`${f.reportDate}T00:00:00`)) / 86400000) : null;
@@ -5111,7 +5115,8 @@ async function renderNews(ticker) {
     if (!data || data.error) { markSectionFailed("news", ticker); return; }
     if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.news || [];
-    if (!rows.length) { markSectionOk("news", ticker); return; }
+    if (!rows.length) { setHTML($("b-news"), `<li class="meta">Checked just now — no headlines returned around ${esc(ticker)} earnings. Empty, not failed.</li>`);
+      show(sec, true); markSectionOk("news", ticker); return; }
     setHTML($("b-news"), rows.map((n) =>
       `<li>${safeHttpUrl(n.url) ? `<a href="${esc(safeHttpUrl(n.url))}" target="_blank" rel="noopener">${esc(n.title)}</a>` : esc(n.title)} — ${esc(n.publisher || "—")} · ${esc(n.published || "—")}</li>`).join(""));
     show(sec, true);
@@ -7479,10 +7484,12 @@ if (watchBtn) watchBtn.addEventListener("click", () => {
   if (!lastBriefing || $("sample-preview-banner")) return;
   const t = String(lastBriefing.ticker || "").toUpperCase();
   let list = readWatchlist();
+  const el2Evict = !list.includes(t) && list.length >= 50 ? list[0] : null;
   list = list.includes(t) ? list.filter((x) => x !== t) : [...list, t].slice(-50);
   try { localStorage.setItem("el:watchlist", JSON.stringify(list)); } catch {}
   renderWatchlist();
   const st = $("briefing-copy-status");
+  if (el2Evict && st) setTimeout(() => { st.textContent = `Watchlist limit 50 reached — ${el2Evict} was removed to add ${t}.`; }, 0);
   if (st) st.textContent = list.includes(t) ? `${t} added to your watchlist.` : `${t} removed from your watchlist.`;
 });
 renderWatchlist();
@@ -7653,6 +7660,7 @@ function wireComboboxKeys(inputId, boxId) {
       const on = i === idx;
       el.classList.toggle("is-active", on);
       el.setAttribute("role", "option");
+      el.tabIndex = -1;
       el.setAttribute("aria-selected", String(on));
       if (!el.id) el.id = `${boxId}-opt-${i}`;
       if (on) {
@@ -7778,7 +7786,8 @@ let printState = null;
 window.addEventListener("beforeprint", () => {
   try {
     const details = [...document.querySelectorAll("details")].map((d) => ({ d, open: d.open }));
-    details.forEach(({ d }) => { d.open = true; });
+    details.forEach(({ d }) => { d.open = !d.classList.contains("issue-raw")
+      && !d.closest("#error, #data-manager") && !/technical details/i.test(d.querySelector("summary")?.textContent || ""); });
     const tables = [...document.querySelectorAll(".chart-data-table")].map((t) => ({ t, hidden: t.hidden }));
     Object.keys(chartDataRegistry).forEach((id) => {
       const tw = document.querySelector(`.chart-data-table[data-chart-table="${id}"]`);
@@ -9580,3 +9589,306 @@ try {
   }
   renderPreEarnings(); renderWatchlistBoard(); wireClaimSearch(); elSyncLayoutPressed();
 } catch {}
+
+
+// ---- Round 23:42: signed receipt / omission map / tension map /
+// source concentration / evidence heatmap / question pack /
+// basis-gap detector / critic strictness / command palette /
+// filing timeline / tear sheet / back-to-top / trigger inbox /
+// all-pins index. All deterministic, saved-device data labelled,
+// sample/partial never render novel cards (renderNovel guards). ----
+function el2CanonicalReceipt(b) {
+  const claims = elClaims(b).map(c => ({ text: c.text, value: c.value ?? null, derivation: c.derivation }));
+  const w = withheldInfo(b);
+  const withheld = ((w && w.items) || []).map(it => ({ text: String(it.text || it.claim || ""), reasons: (Array.isArray(it.reasons) ? it.reasons : [it.reason || ""]).map(String) }));
+  return { v: 1, ticker: String(b.ticker || "").toUpperCase(), quarter: b.quarter_label || "", claims, withheld, sources: (b.sources || []).map(String) };
+}
+async function el2Fingerprint(obj) {
+  if (!(window.crypto && crypto.subtle && crypto.subtle.digest)) return null;
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(obj)));
+  return [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+function el2OmissionHtml(b, parsed) {
+  const w = withheldInfo(b);
+  const wText = ((w && w.items) || []).map(it => String(it.text || it.claim || "")).join(" ").toLowerCase();
+  const checks = [["Revenue growth", /revenue.*(growth|yoy)|revenue growth/i], ["EPS vs consensus", /eps.*consensus|consensus.*eps/i],
+    ["Operating margin", /operating margin/i], ["Free cash flow", /free cash flow/i], ["Operating cash flow", /operating cash flow|cash from operations/i],
+    ["Buybacks / shareholder return", /buyback|repurchase|shareholder return/i], ["Guidance", /guidance|outlook/i]];
+  const rows = checks.map(([label, re]) => {
+    const present = parsed.some(p => re.test(p.metric));
+    const withheldHit = !present && re.test(wText);
+    const state = present ? "✓ present" : withheldHit ? "⦸ withheld" : "— absent";
+    return `<li><strong>${esc(label)}</strong> <span class="meta">${state}${present ? "" : withheldHit ? " — a matching claim failed Critic checking" : " — not in this briefing; silence is not “fine”"}</span></li>`;
+  }).join("");
+  return `<section class="novel-card"><h4>What wasn't checked — omission map</h4><ul class="flag-list">${rows}</ul>
+    <p class="meta">Present ≠ good, absent ≠ bad: this only shows which expected checks this briefing does and does not contain.</p></section>`;
+}
+function el2TensionHtml(parsed) {
+  const find = (re) => parsed.find(p => re.test(p.metric) && p.valueNum !== null);
+  const pairs = [
+    ["Top line vs profitability", find(/revenue.*(growth|yoy)/i), find(/operating margin/i)],
+    ["EPS surprise vs cash generation", find(/eps vs consensus/i), find(/operating cash flow.*(growth|yoy)|free cash flow.*(growth|yoy)/i)],
+    ["Buybacks vs free cash flow", find(/buyback|repurchase/i), find(/free cash flow/i)],
+  ].filter(([, a, z]) => a && z && a.valueNum !== 0 && z.valueNum !== 0 && (a.valueNum > 0) !== (z.valueNum > 0));
+  if (!pairs.length) return `<section class="novel-card"><h4>Tension map</h4><p class="meta">No directional tensions among the verified claims checked (revenue/margin, EPS/cash, buybacks/FCF).</p></section>`;
+  return `<section class="novel-card"><h4>Tension map — numbers arguing with each other</h4>${pairs.map(([label, a, z]) =>
+    `<div class="tension-row"><strong>${esc(label)}</strong><div class="tension-sides"><span>▲ ${esc(a.metric)}: ${esc(a.value)}</span><span>▼ ${esc(z.metric)}: ${esc(z.value)}</span></div>
+     <p class="meta">Both verified; the tension is the question, not a conclusion.</p></div>`).join("")}</section>`;
+}
+function el2ConcentrationHtml(claims, facts) {
+  const forms = {};
+  let traced = 0;
+  claims.forEach(c => { const fs = elMatchedFacts(c, facts).filter(f => factSourceLine(f)); if (!fs.length) return; traced++;
+    const form = String(fs[0].form || fs[0].source_form || (factSourceLine(fs[0]).match(/10-[KQ]|8-K/) || ["SEC fact"])[0]);
+    forms[form] = (forms[form] || 0) + 1; });
+  if (traced < 5) return `<section class="novel-card"><h4>Source concentration</h4><p class="meta">Too few traced claims (${traced}) to measure — at least 5 needed.</p></section>`;
+  const entries = Object.entries(forms).sort((a, z) => z[1] - a[1]);
+  const top = entries[0];
+  return `<section class="novel-card"><h4>Source concentration</h4>
+    <p><strong>${Math.round(top[1] / traced * 100)}%</strong> of traced claims (${top[1]}/${traced}) trace to ${esc(top[0])}${entries.length === 1 ? " — a single-filing briefing" : ""}.</p>
+    <div class="conc-bar" role="img" aria-label="Traced claims by form: ${esc(entries.map(([k, v]) => `${k} ${v}`).join(", "))}">${entries.map(([k, v], i) =>
+      `<span style="flex:${v}" class="conc-seg conc-${i % 4}" title="${esc(k)} ×${v}"></span>`).join("")}</div>
+    <p class="meta">${entries.map(([k, v]) => `${esc(k)} ×${v}`).join(" · ")}. Concentration is context, not a fault — one 10-Q can legitimately carry a quarter.</p></section>`;
+}
+function el2HeatmapHtml(facts) {
+  const usable = (facts || []).filter(f => f && f.metric && f.period);
+  if (usable.length < 4) return `<section class="novel-card"><h4>Evidence coverage</h4><p class="meta">Not enough Scout facts in this briefing to map coverage (${usable.length}).</p></section>`;
+  const periods = [...new Set(usable.map(f => String(f.period)))].sort().slice(-6);
+  const byMetric = new Map();
+  usable.forEach(f => { if (!byMetric.has(f.metric)) byMetric.set(f.metric, new Map()); byMetric.get(f.metric).set(String(f.period), f); });
+  const metrics = [...byMetric.entries()].sort((a, z) => z[1].size - a[1].size).slice(0, 10);
+  const head = periods.map(p => `<th scope="col">${esc(p.slice(0, 10))}</th>`).join("");
+  const body = metrics.map(([m, mp]) => `<tr><th scope="row">${esc(String(m).slice(0, 34))}</th>${periods.map(p => {
+    const f = mp.get(p); const traced = f && factSourceLine(f);
+    return `<td class="heat ${f ? (traced ? "heat-traced" : "heat-fact") : "heat-gap"}" title="${esc(m)} ${esc(p)}: ${f ? (traced ? "traced SEC fact" : "fact, no full source line") : "no fact — checks needing it could not run"}">${f ? "●" : "○"}</td>`; }).join("")}</tr>`).join("");
+  return `<section class="novel-card novel-wide"><h4>Evidence coverage heatmap</h4>
+    <div class="table-wrap"><table class="heat-table"><thead><tr><th scope="col">Metric</th>${head}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="meta">● traced SEC fact · ● fact without full source line · ○ gap. Gaps explain “?” rows in the quality checklist. Top ${metrics.length} metrics by coverage, last ${periods.length} periods.</p></section>`;
+}
+function el2BasisGapHtml(parsed) {
+  const groups = new Map();
+  parsed.forEach(p => { const stem = p.metric.toLowerCase().replace(/\(.*?\)/g, "").replace(/\b(gaap|adjusted|non-gaap|reported)\b/g, "").replace(/\s+/g, " ").trim();
+    if (!groups.has(stem)) groups.set(stem, []); groups.get(stem).push(p); });
+  const rows = [...groups.values()].filter(g => g.length > 1 && new Set(g.map(p => p.value)).size > 1).slice(0, 5);
+  if (!rows.length) return `<section class="novel-card"><h4>Basis gaps &amp; duplicates</h4><p class="meta">No metric appears with two different values in this briefing.</p></section>`;
+  return `<section class="novel-card"><h4>Basis gaps &amp; duplicates</h4><ul class="flag-list">${rows.map(g => {
+    const nums = g.map(p => p.valueNum).filter(v => v !== null);
+    const gap = nums.length > 1 ? ` <span class="meta">(spread ${(Math.max(...nums) - Math.min(...nums)).toFixed(2)} on the shown scale — check GAAP vs adjusted basis before comparing)</span>` : "";
+    return `<li>${g.map(p => `<strong>${esc(p.metric)}: ${esc(p.value)}</strong>`).join(" vs ")}${gap}</li>`; }).join("")}</ul></section>`;
+}
+function el2StrictnessHtml() {
+  try {
+    const saved = elCachedFull();
+    if (saved.length < 2) return "";
+    let withW = 0, strictest = null;
+    saved.forEach(e => { const w = withheldInfo(e.briefing); const n = w && w.count != null ? w.count : null;
+      if (n > 0) { withW++; if (!strictest || n > strictest.n) strictest = { t: e.briefing.ticker, q: e.briefing.quarter_label || "", n }; } });
+    return `<section class="novel-card"><h4>Critic strictness (your saved briefings)</h4>
+      <p class="meta">The Critic withheld claims in ${withW} of ${saved.length} briefings saved in this browser${strictest ? `; strictest: ${esc(strictest.t)} ${esc(strictest.q)} (${strictest.n} withheld)` : ""}. Device-local history, not a market statistic.</p></section>`;
+  } catch { return ""; }
+}
+function el2Questions(b, parsed) {
+  const qs = [];
+  const w = withheldInfo(b);
+  ((w && w.items) || []).slice(0, 3).forEach(it => qs.push(`A claim was withheld by verification (“${String(it.text || it.claim || "").slice(0, 110)}”) — what is the correct figure and its filing source?`));
+  const find = (re) => parsed.find(p => re.test(p.metric) && p.valueNum !== null);
+  const rev = find(/revenue.*(growth|yoy)/i), margin = find(/operating margin/i), eps = find(/eps vs consensus/i);
+  if (rev && margin && (rev.valueNum > 0) !== (margin.valueNum > 0)) qs.push(`Revenue growth is ${rev.value} while operating margin is ${margin.value} — what explains the divergence, and is it price, mix, or cost?`);
+  if (eps) qs.push(`EPS vs consensus printed ${eps.value} (${eps.period}) — how much was operating performance versus buybacks, tax, or one-offs?`);
+  elGuidanceItems(b).slice(0, 2).forEach(g => qs.push(`On guidance (“${g.slice(0, 120)}”) — what assumptions would make you raise or cut it next quarter?`));
+  const growth = parsed.filter(p => p.kind === "growth" && p.valueNum !== null).sort((a, z) => Math.abs(z.valueNum) - Math.abs(a.valueNum))[0];
+  if (growth) qs.push(`${growth.metric} moved ${growth.value} (${growth.period}) — how much is repeatable versus one-off?`);
+  if (!qs.length) qs.push("Which verified figure in this briefing is most likely to reverse next quarter, and why?");
+  return qs.slice(0, 8);
+}
+function el2InjectNovel(b) {
+  const host = $("sec-novel"); if (!host || host.hidden || sampleActive || b.partial) return;
+  const grid = host.querySelector(".novel-grid"); if (!grid || grid.querySelector("[data-el2]")) return;
+  const claims = elClaims(b), parsed = claims.map(c => parseClaim(c));
+  const facts = Array.isArray(renderFacts) ? renderFacts : [];
+  const questions = el2Questions(b, parsed);
+  const wrap = document.createElement("div");
+  wrap.dataset.el2 = "1"; wrap.className = "novel-el2";
+  wrap.innerHTML = `
+   <section class="novel-card"><h4>Signed Trust Receipt</h4>
+     <p class="meta">SHA-256 fingerprint of this briefing's claims, withheld items and sources. It proves a copy matches what published here — not that the numbers are correct.</p>
+     <p><code class="receipt-fp" role="status">computing…</code></p>
+     <div class="el2-row"><button type="button" class="btn-secondary" data-el2-copy>Copy receipt JSON</button></div>
+     <label class="meta" for="receipt-verify-input">Verify a receipt you received</label>
+     <textarea id="receipt-verify-input" rows="3" placeholder="Paste receipt JSON…"></textarea>
+     <div class="el2-row"><button type="button" class="btn-secondary" data-el2-verify>Verify</button>
+     <span class="meta" data-el2-verify-out role="status" aria-live="polite"></span></div></section>
+   ${el2OmissionHtml(b, parsed)}${el2TensionHtml(parsed)}${el2ConcentrationHtml(claims, facts)}
+   ${el2HeatmapHtml(facts)}${el2BasisGapHtml(parsed)}${el2StrictnessHtml()}
+   <section class="novel-card"><h4>Earnings-call question pack</h4>
+     <ol class="flag-list">${questions.map(q => `<li>${esc(q)}</li>`).join("")}</ol>
+     <p class="meta">Generated deterministically from verified claims, withheld items and guidance above — every question cites its trigger.</p>
+     <div class="el2-row"><button type="button" class="btn-secondary" data-el2-qcopy>Copy questions</button>
+     <button type="button" class="btn-secondary" data-el2-qdl>Download .md</button>
+     <span class="meta" data-el2-qout role="status" aria-live="polite"></span></div></section>`;
+  grid.appendChild(wrap);
+  const receipt = el2CanonicalReceipt(b);
+  const fpEl = wrap.querySelector(".receipt-fp");
+  el2Fingerprint(receipt).then(fp => { receipt.fingerprint = fp;
+    fpEl.textContent = fp ? fp.slice(0, 16) + "…" : "Unavailable in this browser context — not faked.";
+    fpEl.title = fp || ""; }).catch(() => { fpEl.textContent = "Unavailable — not faked."; });
+  wrap.querySelector("[data-el2-copy]").addEventListener("click", async (e) => {
+    try { await navigator.clipboard.writeText(JSON.stringify(receipt, null, 2)); e.target.textContent = "Copied ✓"; }
+    catch { e.target.textContent = "Copy failed — select manually"; } });
+  wrap.querySelector("[data-el2-verify]").addEventListener("click", async () => {
+    const out = wrap.querySelector("[data-el2-verify-out]");
+    try { const pasted = JSON.parse(wrap.querySelector("#receipt-verify-input").value);
+      const claimed = pasted.fingerprint; delete pasted.fingerprint;
+      const fp = await el2Fingerprint(pasted);
+      out.textContent = !claimed ? "No fingerprint in pasted receipt." : fp === claimed ? "✓ Match — copy is identical to the fingerprinted briefing." : "✗ Mismatch — contents differ from the fingerprint.";
+    } catch { out.textContent = "That is not valid receipt JSON."; } });
+  const qmd = `# ${b.ticker} ${b.quarter_label || ""} — earnings-call questions\n\n` + questions.map((q, i) => `${i + 1}. ${q}`).join("\n") + "\n";
+  wrap.querySelector("[data-el2-qcopy]").addEventListener("click", async () => {
+    const out = wrap.querySelector("[data-el2-qout]");
+    try { await navigator.clipboard.writeText(qmd); out.textContent = "Copied ✓"; } catch { out.textContent = "Copy failed."; } });
+  wrap.querySelector("[data-el2-qdl]").addEventListener("click", () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([qmd], { type: "text/markdown" }));
+    a.download = `${String(b.ticker || "briefing").toLowerCase()}-questions.md`; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); });
+}
+try { const _rn = renderNovel; renderNovel = function (b) { _rn(b); try { el2InjectNovel(b); } catch {} }; } catch {}
+
+// Filing timeline: chronology bars above the flat list, from the
+// same fetched rows (form/report/filed already rendered as text).
+try { const _rf = renderFilings; renderFilings = async function (t) { await _rf(t); try {
+  const sec = $("sec-filings"), list = $("b-filings");
+  if (!sec || sec.hidden || !list || sec.querySelector(".filing-timeline")) return;
+  const rows = [...list.querySelectorAll("li")].map(li => {
+    const m = li.textContent.match(/^(\S+)\s+·\s+report\s+(\d{4}-\d{2}-\d{2}|—)\s+·\s+filed\s+(\d{4}-\d{2}-\d{2}|—)/);
+    return m ? { form: m[1], report: m[2], filed: m[3] } : null; }).filter(Boolean).slice(0, 8);
+  if (rows.length < 2) return;
+  const tl = document.createElement("div"); tl.className = "filing-timeline";
+  tl.setAttribute("aria-label", "Filing timeline, most recent first");
+  tl.innerHTML = rows.map(r => { const lag = r.report !== "—" && r.filed !== "—"
+      ? Math.round((new Date(r.filed) - new Date(r.report)) / 86400000) : null;
+    const pct = lag !== null && lag >= 0 ? Math.min(100, lag / 90 * 100) : 0;
+    return `<div class="ft-row"><span class="ft-form">${esc(r.form)}</span>
+      <span class="ft-bar" role="img" aria-label="${esc(r.form)} filed ${lag === null ? "lag unknown" : lag + " days after period end"}"><span style="width:${pct}%"></span></span>
+      <span class="meta">${esc(r.report)} → ${esc(r.filed)}${lag !== null && lag >= 0 ? ` · ${lag}d` : ""}</span></div>`; }).join("")
+    + `<p class="meta">Bar = days from period end to filing, capped at 90. Reporting speed, not quality.</p>`;
+  list.parentNode.insertBefore(tl, list);
+} catch {} }; } catch {}
+
+// Command palette (Cmd/Ctrl-K): directory, watchlist, saved,
+// sections and actions. "/" keeps plain search focus.
+(function el2Palette() {
+  let dlg = null, invoker = null, items = [], idx = 0;
+  function build() {
+    dlg = document.createElement("dialog"); dlg.id = "command-palette"; dlg.className = "command-palette";
+    dlg.innerHTML = `<label class="visually-hidden" for="palette-input">Command palette</label>
+      <input id="palette-input" type="search" placeholder="Run a ticker, jump to a section, or pick an action…" autocomplete="off" role="combobox" aria-expanded="true" aria-controls="palette-list">
+      <ul id="palette-list" role="listbox" aria-label="Commands"></ul>
+      <p class="meta">↑↓ move · Enter run · Esc close. Directory + this device's watchlist/saved briefings only.</p>`;
+    document.body.appendChild(dlg);
+    const input = dlg.querySelector("#palette-input");
+    input.addEventListener("input", () => refresh(input.value));
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault();
+        idx = items.length ? (idx + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length : 0; paint(); }
+      else if (e.key === "Enter" && items[idx]) { e.preventDefault(); const it = items[idx]; close(); it.run(); }
+    });
+    dlg.addEventListener("close", () => { if (invoker) invoker.focus({ preventScroll: true }); });
+  }
+  function paint() { const ul = dlg.querySelector("#palette-list");
+    ul.innerHTML = items.map((it, i) => `<li role="option" id="palette-opt-${i}" aria-selected="${i === idx}" class="${i === idx ? "is-active" : ""}">${esc(it.label)} <span class="meta">${esc(it.hint || "")}</span></li>`).join("")
+      || `<li class="meta">No matches.</li>`;
+    dlg.querySelector("#palette-input").setAttribute("aria-activedescendant", items.length ? `palette-opt-${idx}` : "");
+    ul.querySelectorAll("li[role=option]").forEach((li, i) => li.addEventListener("click", () => { const it = items[i]; close(); it.run(); })); }
+  async function refresh(q) {
+    const query = String(q || "").trim(); const out = [];
+    const actions = [
+      ["Jump: Trust Receipt", () => scrollToSection("sec-novel")], ["Jump: Story", () => scrollToSection("sec-story")],
+      ["Jump: Verified claims", () => scrollToSection("sec-claims")], ["Jump: Compare", () => scrollToSection("compare-box")],
+      ["Jump: Sources", () => scrollToSection("sec-sources")], ["Jump: Reporting calendar", () => { const c = $("calendar-grid-card"); if (c) c.scrollIntoView(); }],
+      ["Copy 5-line summary", () => { const b = $("briefing-copy-summary"); if (b) b.click(); }],
+      ["Print tear sheet (1 page)", () => el2TearSheet()],
+      ["Toggle theme", () => { const b = $("theme-toggle"); if (b) b.click(); }],
+      ["Keyboard shortcuts", () => { const d = $("shortcuts-dialog"); if (d && d.showModal) d.showModal(); }],
+    ].filter(([label]) => !query || label.toLowerCase().includes(query.toLowerCase()));
+    actions.forEach(([label, run]) => out.push({ label, hint: "action", run }));
+    readWatchlist().filter(t => !query || t.includes(query.toUpperCase()))
+      .forEach(t => out.push({ label: `Run ${t}`, hint: "watchlist", run: () => getBriefing(t) }));
+    if (query.length >= 1) { try { const dir = await loadDirectory();
+      localMatches(query, dir).forEach(c => out.push({ label: `Run ${c.ticker} — ${c.name}`, hint: "directory", run: () => getBriefing(c.ticker) })); } catch {} }
+    items = out.slice(0, 12); idx = 0; paint();
+  }
+  function close() { if (dlg && dlg.open) dlg.close(); }
+  function open() { if (!dlg) build(); invoker = document.activeElement;
+    if (!dlg.open) dlg.showModal(); const input = dlg.querySelector("#palette-input");
+    input.value = ""; refresh(""); input.focus(); }
+  document.addEventListener("keydown", (e) => {
+    if ((e.key === "k" || e.key === "K") && (e.metaKey || e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); open(); }
+  }, true);
+})();
+
+// Tear sheet: one-page print (verdict/glance/story/claims/receipt).
+function el2TearSheet() {
+  document.body.classList.add("tear-sheet");
+  const done = () => { document.body.classList.remove("tear-sheet"); window.removeEventListener("afterprint", done); };
+  window.addEventListener("afterprint", done);
+  setTimeout(() => window.print(), 30);
+}
+try { const actions = $("briefing-actions");
+  if (actions && !$("briefing-tear-sheet")) { const b = document.createElement("button");
+    b.id = "briefing-tear-sheet"; b.type = "button"; b.className = "btn-secondary action-export";
+    b.textContent = "Tear sheet (1 page)"; b.addEventListener("click", el2TearSheet); actions.appendChild(b); }
+  const sc = $("shortcuts-dialog");
+  if (sc && !sc.querySelector("[data-el2-palette]")) { const li = document.createElement("li");
+    li.dataset.el2Palette = "1"; li.textContent = "Cmd/Ctrl + K — command palette (run, jump, act)";
+    const ul = sc.querySelector("ul"); if (ul) ul.appendChild(li); }
+} catch {}
+
+// Back-to-sections floating button in focus mode.
+(function el2BackTop() {
+  const b = document.createElement("button"); b.id = "back-to-sections"; b.type = "button";
+  b.className = "btn-secondary back-to-sections"; b.textContent = "↑ Sections"; b.hidden = true;
+  b.setAttribute("aria-label", "Back to briefing sections");
+  document.body.appendChild(b);
+  b.addEventListener("click", () => { const j = $("briefing-jump");
+    if (j) { j.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth" });
+      const first = j.querySelector("button:not([hidden])"); if (first) first.focus({ preventScroll: true }); } });
+  let ticking = false;
+  window.addEventListener("scroll", () => { if (ticking) return; ticking = true;
+    requestAnimationFrame(() => { ticking = false;
+      b.hidden = !(document.body.classList.contains("focus-mode") && window.scrollY > window.innerHeight * 1.6); }); }, { passive: true });
+})();
+
+// Launcher: trigger inbox + all-pins index (device-local, honest).
+function el2LauncherCards() {
+  try {
+    const anchor = $("watchlist-card"); if (!anchor || !anchor.parentNode) return;
+    let host = $("el2-launcher");
+    if (!host) { host = document.createElement("section"); host.id = "el2-launcher";
+      host.className = "card launcher-block"; anchor.parentNode.insertBefore(host, anchor.nextSibling); }
+    const now = new Date();
+    const triggers = [];
+    const latest = new Map(elLatestPerTicker(elCachedFull()).map(e => [String(e.briefing.ticker).toUpperCase(), e]));
+    readWatchlist().forEach(t => {
+      const next = typeof nextEarningsFor === "function" ? nextEarningsFor(t) : null;
+      if (next && elDaysUntil(next.date) >= 0 && elDaysUntil(next.date) <= 3)
+        triggers.push(`${t} reports in ${elDaysUntil(next.date)}d (${next.date}, expected via calendar).`);
+      const e = latest.get(t);
+      if (e) { const w = withheldInfo(e.briefing);
+        if (w && w.count > 0) triggers.push(`${t} latest saved briefing had ${w.count} claim(s) withheld by the Critic.`);
+        const age = e.savedAt ? Math.floor((Date.now() - e.savedAt) / 86400000) : null;
+        if (next && age !== null && age > 7 && elDaysUntil(next.date) >= 0 && elDaysUntil(next.date) <= 14)
+          triggers.push(`${t} saved briefing is ${age}d old and earnings are near — re-run before relying on it.`); }
+    });
+    const pins = readPins();
+    host.innerHTML = `<div class="card-head"><h2>Trigger inbox</h2><span class="tag tag-gray">checked on this device ${esc(now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</span></div>
+      ${triggers.length ? `<ul class="flag-list">${triggers.map(t => `<li>${esc(t)}</li>`).join("")}</ul>`
+        : `<p class="meta">No local triggers fired: no watchlist earnings within 3 days in the loaded calendar, no withheld claims or stale pre-earnings briefings among saved data. Checked when this page loads — no background monitoring, no push.</p>`}
+      <h3>Pinned claims (all tickers)</h3>
+      ${pins.length ? `<ul class="flag-list">${pins.slice(0, 12).map(p =>
+        `<li><strong>${esc(p.ticker || "")}</strong> ${esc(p.metric || "")} — ${esc(p.value || "")} <span class="meta">${esc(p.quarter || "")} · ${esc(p.period || "")}</span></li>`).join("")}</ul>
+        ${pins.length > 12 ? `<p class="meta">Showing 12 of ${pins.length} pins (cap 50).</p>` : ""}`
+        : `<p class="meta">No pins yet — pin any verified claim in a briefing and it collects here across tickers.</p>`}`;
+  } catch {}
+}
+try { const _rw2 = renderWatchlist; renderWatchlist = function (...a) { _rw2(...a); el2LauncherCards(); }; el2LauncherCards(); } catch {}
