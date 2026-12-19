@@ -3275,6 +3275,12 @@ function render(b) {
   const criticBadge = $("b-critic-badge");
   if (criticBadge) criticBadge.textContent = "Critic approved";
   show($("compare-box"), true);
+  // Round 19:06: sample hides the actions row (its Download/Copy
+  // would act on the previous live briefing) and the Compare
+  // jump chip; a live render restores both.
+  show($("briefing-actions"), true);
+  show($("briefing-jump"), true);
+  document.querySelectorAll("[data-jump-target]").forEach((chip) => { chip.hidden = false; });
   renderFacts = lastScoutFacts;
   renderQuarterPicker(b.quarter_label);
   // Feature 7: the tab names the company and quarter it shows.
@@ -3980,6 +3986,52 @@ if (shareBtn) shareBtn.addEventListener("click", async () => {
   setTimeout(() => { shareBtn.textContent = orig; }, 2000);
 });
 
+// Copy briefing link (Round 19:06, backlog #3): the shareable
+// URL existed (?ticker=, plus ?quarter= for older quarters) but
+// nothing surfaced it. Built from the briefing on screen, not
+// location.href, so compare/sample params never leak into it.
+// currentQuarter is "" for the latest quarter and is corrected
+// in render() when a run falls back, so it names what is shown.
+const copyLinkBtn = $("briefing-copy-link");
+if (copyLinkBtn) copyLinkBtn.addEventListener("click", async () => {
+  const status = $("briefing-copy-status");
+  if (!lastBriefing || $("sample-preview-banner")) {
+    if (status) status.textContent = "Run a live briefing to copy its link.";
+    return;
+  }
+  const link = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
+    + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+  let ok = false;
+  try { await navigator.clipboard.writeText(link); ok = true; }
+  catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = link; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch { ok = false; }
+  }
+  const msg = ok ? "Link copied" : "Copy failed";
+  if (status) status.textContent = ok ? "Briefing link copied." : "Copy failed — copy the address bar URL instead.";
+  const orig = copyLinkBtn.textContent;
+  copyLinkBtn.textContent = msg;
+  setTimeout(() => { copyLinkBtn.textContent = orig; }, 2000);
+});
+
+// Briefing jump chips (Round 19:06): buttons, not anchors — an
+// anchor pushes a null-state history entry and the popstate
+// handler would exit focus mode on Back. Focus lands on the
+// section so keyboard/SR users continue from there.
+document.querySelectorAll("[data-jump-target]").forEach((chip) => {
+  chip.addEventListener("click", () => {
+    const target = $(chip.dataset.jumpTarget);
+    if (!target || target.hidden) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+  });
+});
+
 // Trend metric switcher (Batch 15): re-renders only the trend
 // chart from the facts already held — no new pipeline call.
 document.querySelectorAll("[data-trend-metric]").forEach((btn) => {
@@ -4397,7 +4449,13 @@ function openSampleBriefing() {
    "ownership", "chart-dividend-card", "chart-yield-card",
    "chart-cashreturn-card", "quarter-picker", "fiscal-note",
    "briefing-find", "compare-box", "b-beatmiss", "b-checked", "glance-card",
+   "briefing-actions",
   ].forEach((id) => show($(id), false));
+  // Jump chips still help in the sample; Compare has no target there.
+  show($("briefing-jump"), true);
+  document.querySelectorAll("[data-jump-target]").forEach((chip) => {
+    chip.hidden = chip.dataset.jumpTarget === "compare-box";
+  });
   clearCharts();
   document.title = "AAPL — Sample preview | Earnings Ledger";
   const badge = $("b-critic-badge");

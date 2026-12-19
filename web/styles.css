@@ -292,7 +292,8 @@ table.analyst-table td.detail-cell { color: #3f3f46; font-size: 13px; }
 .rail-right.has-facts #chart-trend-card, .rail-right.has-facts #chart-vs-card, .rail-right.has-facts #chart-long-card { display: block; }
 .rail-right.has-claims #chart-growth-card, .rail-right.has-claims #chart-eps-card, .rail-right.has-claims #glance-card { display: block; }
 .rail-right.has-facts #charts-empty-state, .rail-right.has-claims #charts-empty-state { display: none; }
-.briefing-actions { margin-bottom: 1rem; }
+.briefing-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1rem; }
+.briefing-actions[hidden] { display: none; }
 .briefing-actions .btn-secondary { margin-top: 0; }
 .quarter-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-bottom: 1rem; }
 .quarter-picker .label { font-size: 13px; color: var(--muted-foreground); }
@@ -404,7 +405,8 @@ footer .btn-secondary { margin-top: 0; }
   }
   #bg-particles, .search-card, .compare-box, .rail, #agents, #log, #error,
   .briefing-actions, #quarter-picker, .theme-toggle, .cache-banner,
-  #briefing-find, .claim-popover, #explainer-card, #glossary-list { display: none !important; }
+  #briefing-find, .claim-popover, #explainer-card, #glossary-list,
+  .briefing-jump { display: none !important; }
   .shell { padding: 0; max-width: none; }
   .layout { display: block; margin-top: 0; }
   .page-head .page-sub, .hero-steps { display: none; }
@@ -1069,7 +1071,8 @@ body.focus-mode .shell { padding-top: 12px; }
   box-shadow: var(--shadow-md); padding: 10px; z-index: 60; }
 .focus-steps li.is-done::before { content: "\2713 "; font-weight: 800; }
 .focus-steps li.is-failed::before { content: "\2717 "; font-weight: 800; }
-#briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card {
+#briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card,
+#compare-box {
   scroll-margin-top: 92px; }
 .glance dd, #sec-kpis, table.analyst-table td, .critic-log-table td {
   font-variant-numeric: tabular-nums; }
@@ -1110,7 +1113,8 @@ body.focus-mode .shell { padding-top: 12px; }
   .focus-time { grid-area: time; align-self: center; min-width: 0; font-size: 12px; }
   .focus-search-wrap { grid-area: search; width: auto; }
   #focus-search { width: 100%; min-height: 44px; }
-  #briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card {
+  #briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card,
+  #compare-box {
     scroll-margin-top: 144px; }
 }
 @media (max-width: 720px), (pointer: coarse) {
@@ -1118,4 +1122,16 @@ body.focus-mode .shell { padding-top: 12px; }
   input, select, textarea,
   .search-row input, #focus-search, #briefing-find input,
   .compare-box input, .dir-search, .analyst-sort { font-size: 16px; }
+}
+
+/* Round 19:06 (backlog #3): briefing jump chips + copy link.
+   Chips reuse .chip; the nav is not sticky (the focus bar
+   already holds ~140px on mobile). visually-hidden carries
+   the copy result to screen readers. */
+.briefing-jump { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 1rem; }
+.briefing-jump[hidden], .briefing-jump .chip[hidden] { display: none; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px;
+  padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+@media (max-width: 720px) {
+  .briefing-jump .chip { min-height: 44px; }
 }

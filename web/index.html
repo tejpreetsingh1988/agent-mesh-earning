@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218e">
+<link rel="stylesheet" href="styles.css?v=20261218f">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
@@ -271,6 +271,15 @@
           <button type="button" class="btn-secondary" id="briefing-find-prev">Prev</button>
           <button type="button" class="btn-secondary" id="briefing-find-next">Next</button>
         </div>
+        <!-- Round 19:06 (backlog #3): jump chips to the always-present
+             sections. Buttons, not anchors: an anchor would push a
+             null-state history entry and Back would exit focus mode. -->
+        <nav id="briefing-jump" class="briefing-jump" aria-label="Briefing sections" hidden>
+          <button type="button" class="chip" data-jump-target="sec-story">Story</button>
+          <button type="button" class="chip" data-jump-target="sec-claims">Verified claims</button>
+          <button type="button" class="chip" data-jump-target="compare-box">Compare</button>
+          <button type="button" class="chip" data-jump-target="sec-sources">Sources</button>
+        </nav>
         <section class="card" id="sec-takeaways" hidden>
           <h3>Takeaways</h3>
           <ul id="b-takeaways" class="list"></ul>
@@ -291,15 +300,27 @@
           <div id="b-diagram"></div>
           <p class="meta">Simplified model — illustrative, from the company's earnings release.</p>
         </section>
-        <div class="briefing-actions">
+        <div class="briefing-actions" id="briefing-actions">
           <button id="briefing-download" type="button" class="btn-secondary">Download briefing (.md)</button>
+          <button id="briefing-copy-link" type="button" class="btn-secondary">Copy briefing link</button>
+          <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
         <div id="quarter-picker" class="quarter-picker" hidden>
           <span class="label">Earlier quarters</span>
           <span id="quarter-buttons"></span>
         </div>
         <p class="meta" id="fiscal-note" hidden></p>
-        <div id="compare-box" class="compare-box">
+        <section class="card" id="sec-story" tabindex="-1">
+          <h3>Story</h3>
+          <div id="b-story" class="story"></div>
+          <p class="meta">Story written via: <span id="b-model"></span></p>
+          <p class="meta" id="b-checked" hidden></p>
+        </section>
+        <section class="card" id="sec-claims" tabindex="-1">
+          <h3>Verified claims</h3>
+          <div id="b-table"></div>
+        </section>
+        <div id="compare-box" class="compare-box" tabindex="-1">
           <span class="label">Compare with</span>
           <input id="compare-search" type="text" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Nvidia, Costco, or NVDA">
           <div id="compare-results" class="search-results" hidden></div>
@@ -315,16 +336,6 @@
           <p class="hint">Picks from the company directory. The second briefing runs for its latest quarter; the comparison names both quarters.</p>
         </div>
 
-        <section class="card">
-          <h3>Story</h3>
-          <div id="b-story" class="story"></div>
-          <p class="meta">Story written via: <span id="b-model"></span></p>
-          <p class="meta" id="b-checked" hidden></p>
-        </section>
-        <section class="card">
-          <h3>Verified claims</h3>
-          <div id="b-table"></div>
-        </section>
         <section class="card" id="sec-critic-log" hidden>
           <div class="card-head">
             <h3>Critic verification log</h3>
@@ -382,7 +393,7 @@
           <ul id="b-watch" class="list"></ul>
         </section>
 
-        <section class="card">
+        <section class="card" id="sec-sources" tabindex="-1">
           <h3>Sources</h3>
           <ul id="b-sources" class="sources"></ul>
           <p class="meta">Trace: <span id="b-trace"></span></p>
@@ -546,6 +557,6 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=20261218e"></script>
+<script src="app.js?v=20261218f"></script>
 </body>
 </html>
