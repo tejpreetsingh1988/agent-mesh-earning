@@ -70,7 +70,7 @@ def create_app(agent_name: str, handler=None, async_handler=None, cors=False,
     async def health(deep: int = 0):
         # writer_timeouts_s mirrors mesh/worker_ai.py constants
         # (not vendored to every proof, so literals here).
-        body = {"status": "ok", "agent": agent_name, "build": "20261218q",
+        body = {"status": "ok", "agent": agent_name, "build": "20261218s",
                 "version": "0.1.0-day3" if (handler or async_handler) else "0.1.0-day1",
                 "writer_timeouts_s": {"story": 45, "kpi": 40, "fineprint": 30,
                                       "global": 120, "model_leg": 25}}

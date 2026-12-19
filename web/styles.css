@@ -2913,3 +2913,155 @@ body[data-reader="1"] #sec-story,body[data-reader="1"] #sec-fineprint{font-size:
 body[data-reader="2"] #sec-story,body[data-reader="2"] #sec-fineprint{font-size:1.25rem;line-height:1.85}
 @media(max-width:560px){.novel-grid{grid-template-columns:1fr}.receipt-grid{grid-template-columns:1fr 1fr}}
 @media print{#sec-novel .ask-form,#sec-novel .ask-chips{display:none}}
+
+/* ============================================================
+   Round 23:15 (builder 2: index + styles only) — containers for
+   pre-earnings pack, watchlist board, claim search, layout
+   templates; novel-card styles (quality checklist, consensus,
+   sign-flips, bubble compare); mobile novel density; print
+   hiding for interactive novel cards. Theme-aware via existing
+   variables (--card/--muted/--border/--accent/--success/
+   --warning/--destructive); JS fills the containers.
+   ============================================================ */
+
+/* ---- Pre-earnings pack + watchlist board ---- */
+.pre-earnings[hidden]{display:none}
+.pre-earnings{margin-top:16px}
+.pre-earnings h2,.pre-earnings h3{margin:0 0 8px}
+.pre-earnings .meta{margin-top:8px}
+.watchlist-board{margin-top:12px;overflow-x:auto}
+.watchlist-board:empty{display:none}
+.watchlist-board table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+.watchlist-board caption{text-align:left;font-weight:600;padding:0 0 8px}
+.watchlist-board th,.watchlist-board td{padding:8px 10px;border-bottom:1px solid var(--border);text-align:left;vertical-align:top}
+.watchlist-board thead th{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground)}
+.watchlist-board tbody tr:hover{background:var(--muted)}
+.watchlist-board td:first-child{font-weight:700;white-space:nowrap}
+.watchlist-board button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-align:left}
+.watchlist-board button:hover{color:var(--accent);text-decoration:underline}
+.watchlist-board button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+@media(max-width:560px){
+  /* Collapse to ticker / next report / status; traced + age go. */
+  .watchlist-board th:nth-child(4),.watchlist-board td:nth-child(4),
+  .watchlist-board th:nth-child(5),.watchlist-board td:nth-child(5),
+  .watchlist-board .wb-traced,.watchlist-board .wb-age{display:none}
+  .watchlist-board th,.watchlist-board td{padding:8px 6px}
+}
+
+/* ---- Claim search (launcher) ---- */
+.claim-search-block{margin-top:16px;padding:14px 16px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-2,var(--muted))}
+.claim-search-block h2{font-size:15px;font-weight:700;letter-spacing:-.01em;margin:0 0 4px}
+.claim-search-block .label{margin-bottom:6px;color:var(--muted-foreground);font-size:13px}
+#claim-search-input{width:100%;min-height:44px;padding:0 12px;font:inherit;font-size:14px;color:var(--foreground);background:var(--card);border:1px solid var(--input);border-radius:calc(var(--radius) - 4px)}
+#claim-search-input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 2px var(--background),0 0 0 4px var(--accent)}
+#claim-search-meta{margin:8px 0 0}
+#claim-search-meta:empty{display:none}
+.claim-search-results{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.claim-search-results:empty{display:none}
+.claim-search-results li{margin:0}
+.claim-search-results button,.claim-search-results .claim-search-row{
+  display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;width:100%;
+  padding:10px 12px;font:inherit;font-size:13.5px;text-align:left;color:var(--foreground);
+  background:var(--card);border:1px solid var(--border);border-radius:calc(var(--radius) - 4px);cursor:pointer}
+.claim-search-results button:hover{border-color:var(--accent)}
+.claim-search-results button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.claim-search-results .csr-ticker{font-weight:700;white-space:nowrap}
+.claim-search-results .csr-value{font-weight:700;font-variant-numeric:tabular-nums}
+.claim-search-results .csr-meta{color:var(--muted-foreground);font-size:12.5px}
+
+/* ---- Layout template buttons ---- */
+.layout-templates{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px}
+.layout-templates .label{margin:0 2px 0 0;font-size:13px;color:var(--muted-foreground)}
+.layout-template-btn{margin-top:0}
+.layout-template-btn[aria-pressed="true"]{
+  background:var(--accent);border-color:var(--accent);color:var(--accent-foreground);font-weight:700}
+.layout-template-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* ---- Novel cards: quality checklist / consensus / sign-flips /
+   bubble compare. Status is text + marker shape, never colour
+   alone (JS writes Pass/Fail/Unknown wording). ---- */
+.quality-checklist{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.quality-checklist li{display:flex;gap:8px;align-items:baseline;padding:8px 10px;
+  border:1px solid var(--border);border-radius:calc(var(--radius) - 4px);background:var(--card)}
+.quality-checklist .qc-mark{flex:0 0 auto;font-weight:800;font-size:12px;white-space:nowrap}
+.quality-checklist .is-pass .qc-mark,.quality-checklist li[data-state="pass"] .qc-mark{color:var(--success)}
+.quality-checklist .is-fail .qc-mark,.quality-checklist li[data-state="fail"] .qc-mark{color:var(--destructive)}
+.quality-checklist .is-unknown .qc-mark,.quality-checklist li[data-state="unknown"] .qc-mark{color:var(--warning)}
+.quality-checklist .is-pass,.quality-checklist li[data-state="pass"]{border-left:3px solid var(--success)}
+.quality-checklist .is-fail,.quality-checklist li[data-state="fail"]{border-left:3px solid var(--destructive)}
+.quality-checklist .is-unknown,.quality-checklist li[data-state="unknown"]{border-left:3px solid var(--warning)}
+.quality-checklist .qc-detail{color:var(--muted-foreground)}
+.consensus-card{border:1px solid var(--border);border-radius:14px;padding:14px;
+  background:linear-gradient(160deg,rgba(45,212,191,.07),transparent 55%)}
+.consensus-card h4{margin:0 0 8px}
+.consensus-card .consensus-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:10px 0}
+.consensus-card .consensus-figures>div{background:var(--surface-2,var(--muted));border:1px solid var(--border);border-radius:12px;padding:10px 12px}
+.consensus-card dt{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground)}
+.consensus-card dd{font-size:1.05rem;font-weight:700;margin:4px 0 0;font-variant-numeric:tabular-nums}
+.signflip-list{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:13.5px}
+.signflip-list li{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;
+  padding:8px 10px;border:1px solid var(--border);border-radius:calc(var(--radius) - 4px);background:var(--card)}
+.signflip-list .sf-from{color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.signflip-list .sf-to{font-weight:700;font-variant-numeric:tabular-nums}
+.signflip-list .sf-arrow{color:var(--warning);font-weight:800}
+.bubble-compare{max-width:100%;overflow-x:auto}
+.bubble-compare svg{display:block;width:100%;height:auto;max-width:640px}
+.bubble-compare svg text{fill:var(--muted-foreground);font-size:11px;font-family:var(--font-sans)}
+.bubble-compare svg .bubble-label{fill:var(--foreground);font-weight:700}
+.bubble-compare svg .bubble-axis{stroke:var(--border)}
+.bubble-compare svg circle{fill:var(--accent);fill-opacity:.35;stroke:var(--accent)}
+
+/* ---- Glance x-ray: pointer affordance only when JS wired it
+   (role/tabindex/data-xray set); plain values stay plain. ---- */
+.glance .xray-value{cursor:auto;text-decoration:none}
+.glance .xray-value[role="button"],.glance .xray-value[tabindex],
+.glance .xray-value[data-xray]{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}
+.glance .xray-value:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
+
+/* ---- Receipt dt: muted colour, not opacity (contrast) ---- */
+.receipt-grid dt{opacity:1;color:var(--muted-foreground)}
+
+/* ---- Mobile novel density (<=560px): kill double padding ---- */
+@media(max-width:560px){
+  #sec-novel{padding:14px}
+  #sec-novel .novel-card,.consensus-card{padding:12px}
+  .novel-grid{gap:10px}
+  .receipt-grid{gap:8px}
+  .receipt-grid>div{padding:8px 10px}
+  #sec-novel .formula-row select{flex:1 1 140px;min-width:0}
+  .claim-search-block{padding:12px}
+  .quality-checklist li,.signflip-list li{padding:8px}
+}
+
+/* ---- Touch targets + iOS zoom guard for the new controls ---- */
+@media(pointer:coarse){
+  .layout-template-btn,.claim-search-results button,.watchlist-board button,
+  #sec-novel .formula-row select,#sec-novel .ask-form input{min-height:44px}
+  .watchlist-board button{display:inline-flex;align-items:center}
+}
+@media(max-width:720px),(pointer:coarse){
+  #claim-search-input,#sec-novel .ask-form input,#sec-novel .formula-row select{font-size:16px}
+}
+
+/* ---- Reduced motion / forced colours ---- */
+@media(prefers-reduced-motion:reduce){
+  .layout-template-btn,.claim-search-results button,.watchlist-board button{transition:none}
+}
+@media(forced-colors:active){
+  .layout-template-btn[aria-pressed="true"]{border:2px solid Highlight;forced-color-adjust:none}
+  .quality-checklist li,.signflip-list li,.claim-search-results button,
+  .consensus-card,.bubble-compare svg circle{border:1px solid ButtonText}
+  .bubble-compare svg text{fill:CanvasText}
+  .bubble-compare svg circle{fill:none;stroke:ButtonText}
+}
+
+/* ---- Print: interactive novel/launcher widgets stay off paper;
+   receipt, anatomy, flags and the quality checklist print. ---- */
+@media print{
+  .print-hide,.ask-form,.ask-chips,#sec-novel .formula-row,#screen-filter,
+  .claim-search-block,#pre-earnings-pack,.watchlist-board,#layout-templates{display:none!important}
+  .quality-checklist li,.signflip-list li,.consensus-card{break-inside:avoid;background:#fff}
+  .bubble-compare svg{max-width:100%}
+  .bubble-compare svg text{fill:#52525b}
+  .bubble-compare svg .bubble-label{fill:#000}
+}

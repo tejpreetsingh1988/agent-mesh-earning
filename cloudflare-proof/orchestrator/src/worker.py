@@ -26,6 +26,7 @@ sent — auth_headers() returns {} without a token.
 """
 import asyncio
 import json
+import re
 import os
 import time
 import uuid
@@ -152,6 +153,25 @@ async def _log_transcript(briefing: dict) -> None:
         pass
 
 
+
+def _client_briefing(briefing):
+    """Client-bound copy of a briefing dict (builder3): strip
+    kpi_debug (internal extraction diagnostics — settled_on,
+    errors, fetched_chars; the frontend tolerates its absence)
+    and cap transcript_excerpt at 4000 chars. The full dict is
+    untouched: the D1 done-checkpoint and transcript log keep
+    the complete record; only what ships to the browser is
+    trimmed."""
+    if not isinstance(briefing, dict):
+        return briefing
+    out = dict(briefing)
+    out.pop("kpi_debug", None)
+    excerpt = out.get("transcript_excerpt")
+    if isinstance(excerpt, str) and len(excerpt) > 4000:
+        out["transcript_excerpt"] = excerpt[:4000]
+    return out
+
+
 async def _agent_call(agent: str, payload: dict, timeout_s: float = AGENT_TIMEOUT_S) -> dict:
     body = await asyncio.wait_for(
         post_json(f"{URLS[agent].rstrip('/')}/tasks/send", payload, headers=auth_headers()),
@@ -264,7 +284,7 @@ async def _writer_steps(pack, analysis, trace_id, on_event=None):
             pdata["pending"] = ["kpi", "fineprint"]
             r = on_event({"event": "briefing_update", "partial": True,
                           "pending": ["kpi", "fineprint"],
-                          "briefing": pdata})
+                          "briefing": _client_briefing(pdata)})
             if asyncio.iscoroutine(r):
                 await r
         except Exception:
@@ -325,7 +345,7 @@ async def _handler(payload: dict) -> dict:
     )
     dumped = briefing.model_dump(mode="json")
     await _log_transcript(dumped)
-    return dumped
+    return _client_briefing(dumped)
 
 
 async def _deep_health() -> dict:
@@ -342,7 +362,7 @@ async def _deep_health() -> dict:
     pairs = await asyncio.gather(
         *[_one(n, u) for n, u in URLS.items()])
     agents = dict(pairs)
-    agents["orchestrator"] = "20261218q"
+    agents["orchestrator"] = "20261218s"
     builds = set(agents.values())
     return {"agents": agents,
             "builds_match": len(builds) == 1 and None not in builds}
@@ -352,9 +372,40 @@ app = create_app("orchestrator", async_handler=_handler, cors=True,
                  deep_health_fn=_deep_health)
 
 
+def _is_degraded(data) -> bool:
+    """True when a data-endpoint payload is an error/empty
+    degrade rather than a real result (builder3): such payloads
+    must not sit in shared caches for the full TTL, or a
+    transient upstream failure hides a card for 15-60 min.
+    Generic over the endpoint shapes: a truthy top-level error,
+    a null payload (shareholder-yield), an empty core list
+    (filings/rows/news/series), ownership with both cards null,
+    or a calendar whose every day failed."""
+    if not isinstance(data, dict):
+        return True
+    if data.get("error"):
+        return True
+    for key in ("filings", "rows", "news", "series"):
+        if key in data and not data[key]:
+            return True
+    if "insiders" in data and "funds" in data:
+        if data["insiders"] is None and data["funds"] is None:
+            return True
+    days = data.get("days")
+    if isinstance(days, list) and days and all(
+            isinstance(d, dict) and d.get("error") for d in days):
+        return True
+    return False
+
+
 def _cached(data, max_age_s: int):
     """Cache-Control for public GET data endpoints (staging-2235):
-    shared-cache friendly with stale-while-revalidate."""
+    shared-cache friendly with stale-while-revalidate. Degraded
+    payloads (builder3) get max-age=30 instead of the long TTL
+    so a transient failure retries soon; normal payloads keep
+    the caller's TTL unchanged."""
+    if _is_degraded(data):
+        max_age_s = min(max_age_s, 30)
     return JSONResponse(content=data, headers={
         "Cache-Control": f"public, max-age={max_age_s}, "
                          f"stale-while-revalidate={max_age_s}"})
@@ -503,6 +554,26 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
     ticker = (ticker or "").strip().upper()
     quarter = (quarter or "").strip()
     resume_run_id = (resume_run_id or "").strip()
+    # Input validation (builder3): a supplied ticker must look
+    # like one and quarter is a short label — refuse junk before
+    # it reaches Scout/EDGAR or the checkpoint store. Error
+    # EVENT, not a 400, matching the unknown_run shape so the
+    # frontend's stream reader handles it on the same path. An
+    # empty ticker stays allowed here (resume fills it; the
+    # missing-ticker error fires inside _run as before).
+    if (ticker and not re.fullmatch(r"[A-Z][A-Z0-9.\-]{0,9}", ticker)) \
+            or len(quarter) > 40:
+        async def _gen_bad():
+            msg = ("Invalid ticker or quarter; expected a ticker "
+                   "like GOOGL and a short quarter label.")
+            yield ("data: " + json.dumps(
+                {"event": "error", "code": "bad_request",
+                 "reason": "bad_request", "stage": "request",
+                 "retryable": False,
+                 "error": msg, "message": msg}) + "\n\n")
+        return StreamingResponse(_gen_bad(), media_type="text/event-stream",
+                                 headers={"Cache-Control": "no-cache",
+                                          "X-Accel-Buffering": "no"})
     resume_data = None
     if resume_run_id:
         resume_data = await _fetch_resume(resume_run_id)
@@ -584,10 +655,16 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                 for stored in resume_data.get("events") or []:
                     ev = stored.get("event")
                     if isinstance(ev, dict):
+                        if isinstance(ev.get("briefing"), dict):
+                            # Older stored events may carry
+                            # kpi_debug/full excerpt (builder3).
+                            ev = {**ev, "briefing":
+                                  _client_briefing(ev["briefing"])}
                         await queue.put(ev)
                 run = resume_data.get("run") or {}
                 if (run.get("stage") or "") == "done" and run.get("briefing"):
-                    await queue.put({"event": "briefing", "briefing": run["briefing"]})
+                    await queue.put({"event": "briefing",
+                                     "briefing": _client_briefing(run["briefing"])})
                     return
                 resume_from = {k: run[k] for k in ("pack", "analysis", "critique")
                                if run.get(k)}
@@ -632,7 +709,8 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
             # Queue the briefing before the done-checkpoint
             # (staging-2235): client renders immediately; a break
             # in between resumes from the critic checkpoint.
-            await queue.put({"event": "briefing", "briefing": dumped})
+            await queue.put({"event": "briefing",
+                             "briefing": _client_briefing(dumped)})
             await _save_checkpoint(run_id, ticker, quarter, "done", briefing=dumped)
             await _log_transcript(dumped)
         except Exception as e:

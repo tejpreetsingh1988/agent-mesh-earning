@@ -10,7 +10,7 @@
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Earnings Ledger">
-<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:card" content="summary">
 <meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
 <meta name="twitter:title" content="Earnings Ledger — Verified Earnings Briefings">
@@ -24,8 +24,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261218r">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218r">
+<link rel="stylesheet" href="styles.css?v=20261218s">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218s">
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
@@ -119,6 +119,13 @@
         <div id="most-chips" class="vol-list" aria-hidden="true"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
       </section>
     </div>
+    <section class="claim-search-block" aria-labelledby="claim-search-heading">
+      <h2 id="claim-search-heading">Search everything you&rsquo;ve verified</h2>
+      <label class="label" for="claim-search-input">Verified claims from your saved briefings</label>
+      <input id="claim-search-input" type="search" placeholder="Search your verified claims — try margin, EPS, revenue…" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <p id="claim-search-meta" class="meta" role="status" aria-live="polite"></p>
+      <ul id="claim-search-results" class="claim-search-results"></ul>
+    </section>
     <p class="hint">Search <a href="companies/">169 large-cap companies</a> by name or ticker &mdash; pick a match and its briefing runs; every number traces to a filing. Recent and most-searched lists are shared across all visitors (only the search query and picked ticker are stored); your watchlist and saved briefings stay in this browser.</p>
   </section>
 
@@ -149,8 +156,11 @@
   <section class="discover-card launcher-block" id="watchlist-card" tabindex="-1" hidden>
     <header class="discover-head"><h2>Watchlist</h2><span class="tag tag-gray" id="watchlist-count"></span></header>
     <div id="watchlist-chips" class="disc-chips"></div>
+    <div id="watchlist-board" class="watchlist-board"></div>
     <span id="watchlist-status" class="visually-hidden" role="status" aria-live="polite"></span>
   </section>
+
+  <section id="pre-earnings-pack" class="card pre-earnings" hidden aria-label="Pre-earnings pack"></section>
 
   <section class="card launcher-block" id="calendar-grid-card">
     <div class="card-head"><h2>Reporting calendar</h2><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
@@ -371,11 +381,17 @@
           <button id="briefing-claims-csv" type="button" class="btn-secondary action-export">Claims CSV</button>
           <button id="briefing-copy-md" type="button" class="btn-secondary action-export">Copy as Markdown</button>
           <button id="briefing-copy-summary" type="button" class="btn-secondary action-export">Copy 5-line summary</button>
-          <button id="briefing-audio" type="button" class="btn-secondary action-export" aria-pressed="false">▶ 30-second brief</button>
+          <button id="briefing-audio" type="button" class="btn-secondary action-export" aria-pressed="false">▶ ~1-minute brief</button>
           <button id="reader-toggle" type="button" class="btn-secondary action-export">Reader: normal</button>
           <button id="density-toggle" type="button" class="btn-secondary action-export" aria-pressed="false">Compact</button>
           <button id="action-print" type="button" class="btn-secondary action-export" onclick="window.print()">Print briefing</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
+        </div>
+        <div id="layout-templates" class="layout-templates" role="group" aria-label="Layout template">
+          <span class="label" aria-hidden="true">Layout template</span>
+          <button type="button" class="btn-secondary layout-template-btn" data-layout-template="exec" aria-pressed="false">Exec</button>
+          <button type="button" class="btn-secondary layout-template-btn" data-layout-template="analyst" aria-pressed="false">Analyst</button>
+          <button type="button" class="btn-secondary layout-template-btn" data-layout-template="trader" aria-pressed="false">Trader</button>
         </div>
         <div id="quarter-picker" class="quarter-picker" hidden role="group" aria-label="Earlier quarters">
           <span class="label" aria-hidden="true">Earlier quarters</span>
@@ -711,6 +727,6 @@
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218r"></script>
+<script defer src="app.js?v=20261218s"></script>
 </body>
 </html>
