@@ -14,7 +14,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218c">
+<link rel="stylesheet" href="styles.css?v=20261218d">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
@@ -454,10 +454,10 @@
         <h3>Quarter trend</h3>
         <p class="rail-hint">Quarterly totals from Scout facts. Hover for exact values.</p>
         <div class="chart-switch" role="group" aria-label="Trend metric">
-          <button type="button" class="chart-switch-btn is-active" data-trend-metric="total_revenue">Revenue</button>
-          <button type="button" class="chart-switch-btn" data-trend-metric="operating_income">Operating income</button>
-          <button type="button" class="chart-switch-btn" data-trend-metric="net_income">Net income</button>
-          <button type="button" class="chart-switch-btn" data-trend-metric="ebitda">EBITDA</button>
+          <button type="button" class="chart-switch-btn is-active" data-trend-metric="total_revenue" aria-pressed="true">Revenue</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="operating_income" aria-pressed="false">Operating income</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="net_income" aria-pressed="false">Net income</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="ebitda" aria-pressed="false">EBITDA</button>
         </div>
         <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-trend" data-height="190"></div></div>
         <p class="chart-empty" id="chart-trend-empty">Run a briefing — this chart fills from its Scout facts.</p>
@@ -546,6 +546,6 @@
 </div>
 <script src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script src="app.js?v=20261218c"></script>
+<script src="app.js?v=20261218d"></script>
 </body>
 </html>

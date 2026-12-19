@@ -112,6 +112,8 @@ function syncFocusSteps() {
     li.classList.toggle("is-working", state === "working" || state === "revising");
     li.classList.toggle("is-done", state === "done");
     li.classList.toggle("is-failed", state === "failed" || state === "gate");
+    if (state === "working" || state === "revising") li.setAttribute("aria-current", "step");
+    else li.removeAttribute("aria-current");
   });
 }
 function collapseRunDetails(open) {
@@ -298,15 +300,17 @@ function analystTableHtml(key, claims) {
   const glossUsed = new Set();
   const rows = sorted.map((p) => {
     const copyLabel = `Copy claim: ${p.metric} ${p.value}`.slice(0, 80);
+    const openLabel = `Show formula and source for ${p.metric} ${p.value}`.slice(0, 120);
     return `<tr data-idx="${p._i}" title="Click to see its formula and source">`
-      + `<td class="metric-cell"><span class="kind-dot" style="background:${kindColor[p.kind] || "#71717a"}"></span>${glossifyHtml(esc(p.metric), glossUsed)}</td>`
+      + `<td class="metric-cell"><span class="kind-dot" aria-hidden="true" style="background:${kindColor[p.kind] || "#71717a"}"></span>`
+      + `<button type="button" class="claim-open" data-open-idx="${p._i}" aria-haspopup="dialog" aria-expanded="false" aria-controls="claim-popover" aria-label="${esc(openLabel)}">${esc(p.metric)}</button></td>`
       + `<td class="period-cell">${esc(p.period)}</td>`
       + `<td class="result-cell"><span class="result-pill kind-${p.kind}${(p.valueNum || 0) < 0 ? " negative" : ""}">${esc(p.value)}${p.arrow}</span></td>`
       + `<td class="detail-cell">${glossifyHtml(esc(p.detail), glossUsed)}</td>`
       + `<td class="copy-cell"><button type="button" class="claim-copy" data-copy-idx="${p._i}" aria-label="${esc(copyLabel)}">Copy</button></td></tr>`;
   }).join("");
   return `<div class="analyst-controls" data-controls="${key}">`
-    + filters.map(([f, label]) => `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}">${label}</button>`).join("")
+    + filters.map(([f, label]) => `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}" aria-pressed="${st.filter === f}">${label}</button>`).join("")
     + `<select class="analyst-sort" aria-label="Sort claims">`
     + `<option value="original"${st.sort === "original" ? " selected" : ""}>Original order</option>`
     + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
@@ -314,7 +318,7 @@ function analystTableHtml(key, claims) {
     + `<div class="analyst-table-wrap"><table class="analyst-table"><thead><tr>`
     + `<th>Metric</th><th>Period</th><th class="num">Result</th><th>Detail</th><th aria-label="Copy claim"></th></tr></thead>`
     + `<tbody>${rows}</tbody></table></div>`
-    + `<p class="analyst-note">Click a row to see its formula and source. Filters and sorting only reorder the Analyst&rsquo;s claims.</p>`;
+    + `<p class="analyst-note">Select a metric (or click a row) to see its formula and source. Filters and sorting only reorder the Analyst&rsquo;s claims.</p>`;
 }
 
 // ---- Phase 1: claim popover, glossary, copy-claim, find (Features 1, 2, 3, 6, 8) ----
@@ -416,7 +420,7 @@ function glossifyHtml(escapedText, used) {
     if (!m) continue;
     used.add(term);
     out = out.slice(0, m.index)
-      + `<button type="button" class="gloss" data-gloss-term="${term}">${m[0]}</button>`
+      + `<button type="button" class="gloss" data-gloss-term="${term}" aria-haspopup="dialog" aria-expanded="false" aria-controls="claim-popover">${m[0]}</button>`
       + out.slice(m.index + m[0].length);
   }
   return out;
@@ -500,12 +504,16 @@ function countFindMatches(query, claims, facts, storyText) {
 // [/PHASE1-PURE]
 
 let popoverEl = null;
+let popoverOpener = null;
 function ensurePopover() {
   if (popoverEl) return popoverEl;
   const article = $("briefing");
   popoverEl = document.createElement("div");
   popoverEl.id = "claim-popover";
   popoverEl.className = "claim-popover";
+  popoverEl.setAttribute("role", "dialog");
+  popoverEl.setAttribute("aria-modal", "false");
+  popoverEl.setAttribute("tabindex", "-1");
   popoverEl.hidden = true;
   popoverEl.innerHTML = `<button type="button" class="popover-close" aria-label="Close">×</button><div class="popover-body"></div>`;
   popoverEl.querySelector(".popover-close").addEventListener("click", (e) => { e.stopPropagation(); closePopover(); });
@@ -516,37 +524,51 @@ function openPopover(anchorEl, html) {
   const pop = ensurePopover();
   const body = pop.querySelector(".popover-body");
   if (body) body.innerHTML = html;
+  const heading = pop.querySelector("h4");
+  pop.setAttribute("aria-label", heading ? heading.textContent : "Details");
+  // Remember the opener so Esc/close can return focus to it, and
+  // keep aria-expanded truthful on every claim/glossary opener.
+  popoverOpener = anchorEl && anchorEl.focus ? anchorEl : null;
+  document.querySelectorAll('[aria-controls="claim-popover"]').forEach((b) =>
+    b.setAttribute("aria-expanded", String(b === anchorEl)));
   pop.hidden = false;
   const article = $("briefing");
-  // Batch 68 (Feature 10): on a phone the popover becomes a
-  // full-width in-flow detail instead of a floating box — directly
-  // under the table for claim rows, right after the anchor for
-  // inline anchors (glossary terms). The <560px CSS makes it
-  // position: static, so the inline top/left are cleared here and
-  // it cannot overflow the viewport sideways.
-  if (window.matchMedia("(max-width: 560px)").matches && article) {
+  // Host: the briefing article when it is shown; during a run it is
+  // still hidden, so fall back to the anchor's card — a popover
+  // inside a hidden article would be invisible and unfocusable.
+  let host = article && !article.hidden ? article : null;
+  if (!host && anchorEl) host = anchorEl.closest(".card, article, section") || document.body;
+  if (!host) host = document.body;
+  if (window.matchMedia("(max-width: 560px)").matches) {
     const wrap = anchorEl ? anchorEl.closest(".analyst-table-wrap") : null;
     if (wrap) wrap.after(pop);
     else if (anchorEl) anchorEl.after(pop);
-    else article.appendChild(pop);
+    else host.appendChild(pop);
     pop.style.top = "";
     pop.style.left = "";
-    return;
-  }
-  // Position below the anchor, inside the briefing article.
-  // Re-append to the article first: a previous mobile open may
-  // have moved the shared element under a table.
-  if (anchorEl && article) {
-    article.appendChild(pop);
+  } else if (anchorEl) {
+    host.appendChild(pop);
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
     const a = anchorEl.getBoundingClientRect();
-    const b = article.getBoundingClientRect();
+    const b = host.getBoundingClientRect();
     const top = Math.max(0, a.bottom - b.top + 8);
     const left = Math.max(0, Math.min(a.left - b.left, Math.max(0, b.width - pop.offsetWidth - 8)));
     pop.style.top = `${top}px`;
     pop.style.left = `${left}px`;
   }
+  pop.focus({ preventScroll: true });
 }
-function closePopover() { if (popoverEl) popoverEl.hidden = true; }
+function closePopover(returnFocus = true) {
+  if (!popoverEl || popoverEl.hidden) return;
+  popoverEl.hidden = true;
+  document.querySelectorAll('[aria-controls="claim-popover"]').forEach((b) =>
+    b.setAttribute("aria-expanded", "false"));
+  const opener = popoverOpener;
+  popoverOpener = null;
+  // Click-outside passes false: focus belongs to whatever was
+  // clicked, not back on the opener. Esc/close/toggle return it.
+  if (returnFocus && opener && document.contains(opener)) opener.focus({ preventScroll: true });
+}
 function popoverOpen() { return !!popoverEl && !popoverEl.hidden; }
 
 function openClaimPopover(anchorEl, claim, facts) {
@@ -594,6 +616,7 @@ function wireGlossButtons(container) {
       const term = btn.dataset.glossTerm;
       const def = GLOSSARY[term];
       if (!def) return;
+      if (popoverOpen() && popoverOpener === btn) { closePopover(); return; }
       openPopover(btn, `<h4>${esc(term)}</h4><p class="popover-def">${esc(def)}</p>`);
     });
   });
@@ -713,6 +736,9 @@ function renderAnalyst(key, claims, el, noteHtml, facts, ctx) {
   analystTableFacts[key] = facts || analystTableFacts[key] || lastScoutFacts || [];
   if (ctx) analystTableContext[key] = ctx;
   if (!el) return;
+  // Re-rendering replaces the rows; an open popover anchored to a
+  // row in this table would point at a detached opener.
+  if (popoverOpen() && popoverOpener && el.contains(popoverOpener)) closePopover(false);
   el.innerHTML = (noteHtml || "") + analystTableHtml(key, analystTableData[key]);
   const controls = el.querySelector(`[data-controls="${key}"]`);
   if (controls) {
@@ -720,22 +746,40 @@ function renderAnalyst(key, claims, el, noteHtml, facts, ctx) {
       btn.addEventListener("click", () => {
         analystTableState[key].filter = btn.dataset.filter;
         renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+        const again = el.querySelector(`[data-filter="${btn.dataset.filter}"]`);
+        if (again) again.focus({ preventScroll: true });
       });
     });
     const sel = controls.querySelector(".analyst-sort");
     if (sel) sel.addEventListener("change", () => {
       analystTableState[key].sort = sel.value;
       renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+      const again = el.querySelector(".analyst-sort");
+      if (again) again.focus({ preventScroll: true });
     });
   }
   wireGlossButtons(el);
   el.querySelectorAll("tbody tr[data-idx]").forEach((row) => {
     row.addEventListener("click", (e) => {
+      // Inner buttons (metric, glossary, copy) handle themselves.
+      if (e.target.closest("button")) return;
       e.stopPropagation();
       const idx = Number(row.dataset.idx);
       const claim = (analystTableData[key] || [])[idx];
       if (!claim) return;
-      openClaimPopover(row, claim, analystTableFacts[key]);
+      const opener = row.querySelector(".claim-open") || row;
+      if (popoverOpen() && popoverOpener === opener) { closePopover(); return; }
+      openClaimPopover(opener, claim, analystTableFacts[key]);
+    });
+  });
+  el.querySelectorAll(".claim-open").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.openIdx);
+      const claim = (analystTableData[key] || [])[idx];
+      if (!claim) return;
+      if (popoverOpen() && popoverOpener === btn) { closePopover(); return; }
+      openClaimPopover(btn, claim, analystTableFacts[key]);
     });
   });
   el.querySelectorAll(".claim-copy").forEach((btn) => {
@@ -3943,8 +3987,10 @@ document.querySelectorAll("[data-trend-metric]").forEach((btn) => {
     const m = btn.dataset.trendMetric;
     if (!m || m === trendMetric) return;
     trendMetric = m;
-    document.querySelectorAll("[data-trend-metric]").forEach((b) =>
-      b.classList.toggle("is-active", b === btn));
+    document.querySelectorAll("[data-trend-metric]").forEach((b) => {
+      b.classList.toggle("is-active", b === btn);
+      b.setAttribute("aria-pressed", String(b === btn));
+    });
     if (lastScoutFacts.length) updateTrendChart();
     if (lastBriefing) renderHistory(lastBriefing.ticker);
   });
@@ -4270,7 +4316,7 @@ document.addEventListener("keydown", (e) => {
 // Click-outside closes the popover (openers stopPropagation, so
 // the click that opens it never reaches this listener).
 document.addEventListener("click", (e) => {
-  if (popoverOpen() && popoverEl && !popoverEl.contains(e.target)) closePopover();
+  if (popoverOpen() && popoverEl && !popoverEl.contains(e.target)) closePopover(false);
 });
 
 // Explainer card (Feature 4): first visit only; "Got it" sets

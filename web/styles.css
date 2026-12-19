@@ -226,6 +226,9 @@ table.analyst-table th.sortable { cursor: pointer; }
 table.analyst-table tbody tr { cursor: pointer; }
 table.analyst-table tbody tr:hover td { background: #f8fafc; }
 table.analyst-table td.metric-cell { font-weight: 600; }
+.claim-open { font: inherit; font-weight: 600; color: inherit; background: none; border: 0; padding: 0; text-align: left; cursor: pointer; text-decoration: underline dotted var(--muted-foreground); text-underline-offset: 3px; }
+.claim-open:hover { text-decoration-style: solid; }
+.claim-popover:focus { outline: 2px solid var(--info); outline-offset: 2px; }
 table.analyst-table td.metric-cell .kind-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: middle; }
 table.analyst-table td.period-cell { color: var(--muted-foreground); white-space: nowrap; font-size: 12.5px; }
 table.analyst-table td.result-cell { text-align: right; white-space: nowrap; }
