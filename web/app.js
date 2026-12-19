@@ -22,7 +22,7 @@ const LOG_TEXT = {
   scout_done: (d) => `Scout: ${d.status}, ${d.facts} facts`,
   analyst_done: (d) => `Analyst: ${d.claims} claims`,
   critic_attempt: (d) => `Critic: attempt ${d.attempt} — ${d.verdict}`,
-  writer_done: (d) => `Writer: story via ${d.story_model || "—"}`,
+  writer_done: (d) => `Writer: story via ${humanizeModel(d.story_model) || "—"}`,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -175,7 +175,6 @@ let suppressFocusPush = false;
 function enterFocusMode(title, status) {
   const wasFocus = document.body.classList.contains("focus-mode");
   document.body.classList.add("focus-mode");
-  syncParticles();
   const bar = $("focus-bar");
   if (bar) bar.hidden = false;
   if (title) { setText($("focus-title"), title); const ft = $("focus-title"); if (ft) ft.title = title; }
@@ -196,7 +195,6 @@ function exitFocusMode(fromPopstate) {
   if (focusHistoryPushed && !fromPopstate) { history.back(); return; }
   focusHistoryPushed = false;
   document.body.classList.remove("focus-mode");
-  syncParticles();
   const bar = $("focus-bar");
   if (bar) bar.hidden = true;
   show($("workspace-empty-state"), true);
@@ -342,11 +340,17 @@ function claimKind(text) {
   return "claim-other";
 }
 
+function signedPct(v, pct) {
+  if (!pct) return round1(v);
+  const r = Math.round(v * 10) / 10;
+  if (r === 0) return "0.0%"; // suppress -0 / +0
+  return `${r > 0 ? "+" : ""}${r.toFixed(1)}%`;
+}
 function claimBlocksHtml(claims) {
   return (claims || []).map((c) => {
     const text = c.text || "";
     const pct = /%|percent|growth|margin|beat|miss|reaction/i.test(text) ? "%" : "";
-    const value = Number.isFinite(c.value) ? round1(c.value) + pct : "—";
+    const value = Number.isFinite(c.value) ? signedPct(c.value, pct) : "—";
     return `<div class="claim ${claimKind(text)}"><div class="claim-top"><span class="claim-text">${esc(text)}</span>`
       + `<span class="claim-value">${value}</span></div>`
       + (c.derivation ? `<div class="claim-derivation">${esc(c.derivation)}</div>` : "") + `</div>`;
@@ -382,7 +386,7 @@ function parseClaim(c) {
   const kindFull = claimKind(text);
   const kind = kindFull.replace(/^claim-/, "");
   const pct = /%|percent|growth|margin|beat|miss|reaction/i.test(text) ? "%" : "";
-  const value = Number.isFinite(c.value) ? round1(c.value) + pct : "—";
+  const value = Number.isFinite(c.value) ? signedPct(c.value, pct) : "—";
   const valueNum = Number.isFinite(c.value) ? c.value : null;
   // Result number: the first % figure in the text, e.g. +14.0%.
   const resMatch = text.match(/([+-]?\d+(?:\.\d+)?%)/);
@@ -399,44 +403,88 @@ function parseClaim(c) {
     // note (e.g. the EPS-vs-consensus basis note) is not a period.
     period = /\d{4}-\d{2}-\d{2}/.test(inside) ? inside : "—";
   }
-  const arrow = valueNum === null ? "" : valueNum < 0 ? " ▼" : valueNum > 0 ? " ▲" : "";
+  const rounded = valueNum === null ? 0 : Math.round(valueNum * 10) / 10;
+  const arrow = valueNum === null || rounded === 0 ? "" : rounded < 0 ? " ▼" : " ▲";
   return { metric, period, detail, kind, kindFull, value, valueNum, arrow,
     derivation: roundLongFloats(String(c.derivation || "").replace(/, from facts.*$/, "")) };
 }
 
+// B6: pinned claims (localStorage el:pins, cap 50, snapshot kept
+// so a pin survives the briefing leaving the page).
+function readPins() {
+  try { const v = JSON.parse(localStorage.getItem("el:pins") || "[]"); return Array.isArray(v) ? v.filter((x) => x && x.id) : []; }
+  catch { return []; }
+}
+function writePins(list) { try { localStorage.setItem("el:pins", JSON.stringify(list.slice(0, 50))); } catch {} }
+function pinId(ctx, parsed) {
+  return `${(ctx && ctx.ticker) || ""}|${(ctx && ctx.quarter) || ""}|${parsed.metric}|${parsed.period}`;
+}
 function analystTableHtml(key, claims) {
   const st = analystTableState[key] || (analystTableState[key] = { filter: "all", sort: "original" });
+  if (st.q === undefined) st.q = "";
+  if (st.derivOnly === undefined) st.derivOnly = false;
   const parsed = (claims || []).map((c, i) => ({ ...parseClaim(c), _i: i }));
-  const filtered = parsed.filter((p) => st.filter === "all" || p.kind === st.filter);
+  if (!parsed.length) return `<p class="agent-waiting">No claims returned.</p>`;
+  // B18: source-trace coverage via the same matcher as the popover.
+  const facts = (typeof analystTableFacts !== "undefined" && analystTableFacts[key]) || [];
+  const tracedIdx = new Set(parsed.filter((p) => matchClaimSources(claims[p._i], facts).lines.length > 0).map((p) => p._i));
+  const derivCount = parsed.length - tracedIdx.size;
+  const q = String(st.q || "").trim().toLowerCase();
+  const filtered = parsed.filter((p) =>
+    (st.filter === "all" || p.kind === st.filter)
+    && (!st.derivOnly || !tracedIdx.has(p._i))
+    && (!q || `${p.metric} ${p.period} ${p.detail} ${p.value} ${p.kind}`.toLowerCase().includes(q)));
   const sorted = [...filtered];
   if (st.sort === "abs") sorted.sort((a, b) => Math.abs(b.valueNum || 0) - Math.abs(a.valueNum || 0));
   else if (st.sort === "metric") sorted.sort((a, b) => a.metric.localeCompare(b.metric));
   else sorted.sort((a, b) => a._i - b._i);
   const filters = [["all", "All"], ["growth", "Growth"], ["margin", "Margin"], ["eps", "EPS / consensus"], ["price", "Price"], ["other", "Other"]];
   const kindColor = { growth: cc("accent"), margin: cc("ink"), eps: cc("grey"), price: cc("accent"), other: cc("grey") };
-  if (!parsed.length) return `<p class="agent-waiting">No claims returned.</p>`;
-  // Glossary: first occurrence of each term per table render.
+  const ctx = (typeof analystTableContext !== "undefined" && analystTableContext[key]) || {};
+  const pins = readPins();
+  const pinnedIds = new Set(pins.map((x) => x.id));
+  const tickerPins = ctx.ticker ? pins.filter((x) => x.ticker === ctx.ticker) : [];
+  const tray = tickerPins.length
+    ? `<div class="pin-tray"><p class="pin-tray-head">Pinned claims (${tickerPins.length}) `
+      + `<button type="button" class="btn-secondary pin-copy">Copy pinned as Markdown</button></p><ul>`
+      + tickerPins.map((x) => `<li><strong>${esc(x.metric)}</strong> ${esc(x.value)} <span class="meta">${esc(x.quarter || "")} · ${esc(x.period || "")}</span></li>`).join("")
+      + `</ul></div>` : "";
+  const coverage = `<button type="button" class="source-coverage" aria-pressed="${st.derivOnly}" `
+    + `title="Show only derivation-only claims">${tracedIdx.size} of ${parsed.length} claims trace to a named SEC fact · ${derivCount} derivation-only</button>`;
   const glossUsed = new Set();
   const rows = sorted.map((p) => {
     const copyLabel = `Copy claim: ${p.metric} ${p.value}`.slice(0, 80);
     const openLabel = `Show formula and source for ${p.metric} ${p.value}`.slice(0, 120);
+    const isPinned = pinnedIds.has(pinId(ctx, p));
     return `<tr data-idx="${p._i}" title="Click to see its formula and source">`
       + `<td class="metric-cell"><span class="kind-dot" aria-hidden="true" style="background:${kindColor[p.kind] || cc("grey")}"></span>`
       + `<button type="button" class="claim-open" data-open-idx="${p._i}" aria-haspopup="dialog" aria-expanded="false" aria-controls="claim-popover" aria-label="${esc(openLabel)}">${esc(p.metric)}</button></td>`
       + `<td class="period-cell">${esc(p.period)}</td>`
       + `<td class="result-cell"><span class="result-pill kind-${p.kind}${(p.valueNum || 0) < 0 ? " negative" : ""}">${esc(p.value)}${p.arrow}</span></td>`
       + `<td class="detail-cell">${glossifyHtml(esc(p.detail), glossUsed)}</td>`
-      + `<td class="copy-cell"><button type="button" class="claim-copy" data-copy-idx="${p._i}" aria-label="${esc(copyLabel)}">Copy</button></td></tr>`;
+      + `<td class="copy-cell"><button type="button" class="claim-pin" data-pin-idx="${p._i}" aria-pressed="${isPinned}" aria-label="${isPinned ? "Unpin" : "Pin"} claim: ${esc(p.metric)}">${isPinned ? "Pinned" : "Pin"}</button>`
+      + `<button type="button" class="claim-copy" data-copy-idx="${p._i}" aria-label="${esc(copyLabel)}">Copy</button></td></tr>`;
   }).join("");
-  return `<div class="analyst-controls" data-controls="${key}">`
-    + filters.map(([f, label]) => `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}" aria-pressed="${st.filter === f}">${label} (${f === "all" ? parsed.length : parsed.filter((p) => p.kind === f).length})</button>`).join("")
+  const kindLabel = (filters.find(([f]) => f === st.filter) || ["", st.filter])[1];
+  const emptyRow = sorted.length ? "" : `<tr class="claim-empty-row"><td colspan="5">`
+    + (q ? `No claims match “${esc(st.q.trim())}” in this briefing`
+      : st.derivOnly ? `No derivation-only claims in this briefing`
+      : `No ${esc(kindLabel.toLowerCase())} claims in this briefing`) + `</td></tr>`;
+  return tray + coverage
+    + `<div class="analyst-controls" data-controls="${key}">`
+    + filters.map(([f, label]) => {
+        const count = f === "all" ? parsed.length : parsed.filter((p) => p.kind === f).length;
+        return `<button type="button" class="analyst-filter${st.filter === f ? " is-on" : ""}" data-filter="${f}" aria-pressed="${st.filter === f}"${count === 0 && f !== "all" ? " disabled" : ""}>${label} (${count})</button>`;
+      }).join("")
+    + `<input type="search" class="claim-text-filter" placeholder="Filter claims…" aria-label="Filter claims by text" value="${esc(st.q)}">`
+    + `<span class="claim-filter-count" aria-live="polite">${sorted.length} of ${parsed.length} claims</span>`
     + `<select class="analyst-sort" aria-label="Sort claims">`
     + `<option value="original"${st.sort === "original" ? " selected" : ""}>Original order</option>`
     + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
     + `<option value="metric"${st.sort === "metric" ? " selected" : ""}>Metric A–Z</option></select></div>`
     + `<div class="analyst-table-wrap"><table class="analyst-table"><thead><tr>`
     + `<th scope="col">Metric</th><th scope="col">Period</th><th scope="col" class="num">Result</th><th scope="col">Detail</th><th scope="col"><span class="visually-hidden">Copy claim</span></th></tr></thead>`
-    + `<tbody>${rows}</tbody></table></div>`
+    + `<tbody>${rows}${emptyRow}</tbody></table></div>`
     + `<p class="analyst-note">Select a metric (or click a row) to see its formula and source. Filters and sorting only reorder the Analyst&rsquo;s claims.</p>`;
 }
 
@@ -905,6 +953,64 @@ function renderAnalyst(key, claims, el, noteHtml, facts, ctx) {
       if (again) again.focus({ preventScroll: true });
     });
   }
+  const textFilter = el.querySelector(".claim-text-filter");
+  if (textFilter) {
+    textFilter.addEventListener("input", () => {
+      analystTableState[key].q = textFilter.value;
+      renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+      const again = el.querySelector(".claim-text-filter");
+      if (again) { again.focus({ preventScroll: true }); try { again.setSelectionRange(again.value.length, again.value.length); } catch {} }
+    });
+    textFilter.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !textFilter.value) return;
+      e.stopPropagation();
+      analystTableState[key].q = "";
+      renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+      const again = el.querySelector(".claim-text-filter");
+      if (again) again.focus({ preventScroll: true });
+    });
+  }
+  const coverageBtn = el.querySelector(".source-coverage");
+  if (coverageBtn) coverageBtn.addEventListener("click", () => {
+    analystTableState[key].derivOnly = !analystTableState[key].derivOnly;
+    renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+    const again = el.querySelector(".source-coverage");
+    if (again) again.focus({ preventScroll: true });
+  });
+  el.querySelectorAll(".claim-pin").forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const idx = Number(btn.dataset.pinIdx);
+      const claim = (analystTableData[key] || [])[idx];
+      if (!claim) return;
+      const ctx = analystTableContext[key] || {};
+      const parsed = parseClaim(claim);
+      const id = pinId(ctx, parsed);
+      let pins = readPins();
+      if (pins.some((x) => x.id === id)) pins = pins.filter((x) => x.id !== id);
+      else pins = [{ id, ticker: ctx.ticker || "", quarter: ctx.quarter || "", metric: parsed.metric,
+        period: parsed.period, value: parsed.value, detail: parsed.detail,
+        derivation: parsed.derivation, text: claim.text || "" }, ...pins].slice(0, 50);
+      writePins(pins);
+      renderAnalyst(key, analystTableData[key], el, noteHtml, analystTableFacts[key], analystTableContext[key]);
+      const again = el.querySelector(`[data-pin-idx="${idx}"]`);
+      if (again) again.focus({ preventScroll: true });
+    });
+  });
+  const pinCopy = el.querySelector(".pin-copy");
+  if (pinCopy) pinCopy.addEventListener("click", async (e) => {
+    e.stopPropagation();
+    const ctx = analystTableContext[key] || {};
+    const pins = readPins().filter((x) => !ctx.ticker || x.ticker === ctx.ticker);
+    const md = `## Pinned claims${ctx.ticker ? ` — ${ctx.ticker}` : ""}\n`
+      + pins.map((x) => `- **${x.metric}** — ${x.value} (${x.quarter || ""} · ${x.period || ""})${x.detail ? ` ${x.detail}` : ""}`
+        + (x.derivation ? `\n  Derivation: ${x.derivation}` : "")).join("\n") + "\n";
+    let ok = false;
+    try { await navigator.clipboard.writeText(md); ok = true; } catch {}
+    const orig = pinCopy.textContent;
+    pinCopy.textContent = ok ? "Copied" : "Copy failed";
+    setTimeout(() => { pinCopy.textContent = orig; }, 2000);
+  });
   wireGlossButtons(el);
   el.querySelectorAll("tbody tr[data-idx]").forEach((row) => {
     row.addEventListener("click", (e) => {
@@ -997,7 +1103,8 @@ function ensureChartTools(id) {
       tools.className = "chart-tools";
       tools.dataset.chartTools = id;
       tools.innerHTML = `<button type="button" class="btn-secondary chart-table-btn" aria-expanded="false">Table</button>`
-        + `<button type="button" class="btn-secondary chart-csv-btn">CSV</button>`;
+        + `<button type="button" class="btn-secondary chart-csv-btn">CSV</button>`
+        + `<button type="button" class="btn-secondary chart-png-btn">PNG</button>`;
       const head = card.querySelector("h3, h4");
       if (head && head.parentNode) head.parentNode.insertBefore(tools, head.nextSibling);
       else card.prepend(tools);
@@ -1037,6 +1144,32 @@ function ensureChartTools(id) {
           ? lastComparison.briefings.map((b) => b.ticker).join("-vs-")
           : ((typeof lastBriefing !== "undefined" && lastBriefing && lastBriefing.ticker) || currentTicker || "chart");
         downloadCsv(`${who}-${id}.csv`, rows);
+      });
+      tools.querySelector(".chart-png-btn").addEventListener("click", () => {
+        if (sampleActive || !chartHasData(id)) return;
+        const src = $(`chart-${id}`);
+        if (!src) return;
+        try {
+          const out = document.createElement("canvas");
+          out.width = src.width; out.height = src.height;
+          const g = out.getContext("2d");
+          const bg = getComputedStyle(document.body).backgroundColor;
+          g.fillStyle = bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent"
+            ? bg : (document.documentElement.dataset.theme === "dark" ? "#18181b" : "#ffffff");
+          g.fillRect(0, 0, out.width, out.height);
+          g.drawImage(src, 0, 0);
+          const who = id === "growth-race" && typeof lastComparison !== "undefined" && lastComparison
+            ? lastComparison.briefings.map((b) => b.ticker).join("-vs-")
+            : ((typeof lastBriefing !== "undefined" && lastBriefing && lastBriefing.ticker) || currentTicker || "chart");
+          out.toBlob((blob) => {
+            if (!blob) return;
+            const a = document.createElement("a");
+            a.href = URL.createObjectURL(blob);
+            a.download = `${who}-${id}.png`;
+            document.body.appendChild(a); a.click(); a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+          }, "image/png");
+        } catch { /* PNG export never breaks the chart */ }
       });
     }
     refreshChartTools(id);
@@ -1204,6 +1337,57 @@ function updateEpsAndMarginCharts() {
       : "Operating margin appears here once the Analyst reports it.";
   }
 }
+let keyStatsData = [];
+function renderKeyStats() {
+  const glance = $("glance-card");
+  let host = $("key-stats");
+  if (!host) {
+    if (!glance || !glance.parentNode) return;
+    host = document.createElement("div");
+    host.id = "key-stats";
+    host.className = "key-stats";
+    glance.parentNode.insertBefore(host, glance.nextSibling);
+  }
+  if (sampleActive || !(lastScoutFacts || []).length) { host.hidden = true; host.innerHTML = ""; keyStatsData = []; return; }
+  const byMetric = {};
+  for (const f of lastScoutFacts) {
+    if (!f || !f.metric || !f.period || !Number.isFinite(Number(f.value))) continue;
+    (byMetric[f.metric] = byMetric[f.metric] || {})[f.period] = { value: Number(f.value), unit: f.unit || "" };
+  }
+  const ratio = (label, numMetric, denMetric) => {
+    const num = byMetric[numMetric] || {}, den = byMetric[denMetric] || {};
+    const periods = Object.keys(num).filter((p) => den[p] && den[p].unit === num[p].unit && den[p].value !== 0).sort();
+    if (!periods.length) return null;
+    const period = periods[periods.length - 1];
+    const value = (num[period].value / den[period].value) * 100;
+    if (!Number.isFinite(value)) return null;
+    return { label, value, period, formula: `${prettyMetric(numMetric)} ÷ ${prettyMetric(denMetric)} (${period})`,
+      inputs: `${prettyMetric(numMetric)} ${num[period].value} ${num[period].unit} ÷ ${prettyMetric(denMetric)} ${den[period].value} ${den[period].unit}`.trim() };
+  };
+  const fcfMetric = byMetric.free_cash_flow ? "free_cash_flow" : (byMetric.fcf ? "fcf" : "free_cash_flow");
+  keyStatsData = [
+    ratio("Operating margin", "operating_income", "total_revenue"),
+    ratio("Net margin", "net_income", "total_revenue"),
+    ratio("EBITDA margin", "ebitda", "total_revenue"),
+    ratio("FCF margin", fcfMetric, "total_revenue"),
+    ratio("FCF / net income", fcfMetric, "net_income"),
+    ratio("Buybacks / revenue", "buybacks", "total_revenue"),
+  ].filter(Boolean);
+  if (keyStatsData.length < 3) { host.hidden = true; host.innerHTML = ""; return; }
+  host.hidden = false;
+  host.innerHTML = keyStatsData.map((k, i) =>
+    `<button type="button" class="key-stat" data-key-stat="${i}" title="${esc(k.formula)}">`
+    + `<span class="key-stat-label">${esc(k.label)}</span>`
+    + `<span class="key-stat-value">${esc(signedPct(k.value, "%"))}</span>`
+    + `<span class="key-stat-period">${esc(quarterLabel(k.period))}</span></button>`).join("");
+  host.querySelectorAll("[data-key-stat]").forEach((btn) => btn.addEventListener("click", () => {
+    const k = keyStatsData[Number(btn.dataset.keyStat)];
+    if (!k) return;
+    openPopover(btn, `<h4>${esc(k.label)}</h4><p class="popover-value">${esc(signedPct(k.value, "%"))}</p>`
+      + `<p class="popover-label">Formula</p><p class="popover-formula"><code>${esc(k.formula)}</code></p>`
+      + `<p class="popover-label">Inputs (same period, same unit)</p><p class="popover-source">${esc(k.inputs)}</p>`);
+  }));
+}
 function updateGlance(quarterLabelText) {
   const tables = pivotFacts(lastScoutFacts);
   const rev = tables.find((t) => t.metric === "total_revenue");
@@ -1220,6 +1404,7 @@ function updateGlance(quarterLabelText) {
   const parsed = (lastAnalystClaims || []).map(parseClaim);
   const margin = parsed.find((p) => p.kind === "margin");
   if ($("glance-margin")) $("glance-margin").textContent = margin ? margin.value : "—";
+  try { renderKeyStats(); } catch {}
   const epsClaim = parsed.find((p) => /consensus/i.test(p.metric));
   if ($("glance-eps")) $("glance-eps").textContent = epsClaim ? `${epsClaim.value} (${epsClaim.detail})` : "—";
 }
@@ -1234,6 +1419,7 @@ function clearCharts() {
   show($("growth-race-card"), false);
   lastScoutFacts = []; lastAnalystClaims = [];
   ["glance-quarter", "glance-revenue", "glance-margin", "glance-eps"].forEach((id) => { const el = $(id); if (el) el.textContent = "—"; });
+  const ks = $("key-stats"); if (ks) { ks.hidden = true; ks.innerHTML = ""; }
   setChartsVisible();
 }
 
@@ -1322,40 +1508,6 @@ function addHandover(text) {
   feed.prepend(li);
   while (feed.children.length > 8) feed.removeChild(feed.lastChild);
 }
-let particlesContainer = null;
-function syncParticles() {
-  // Decorative only: pause when the tab is hidden or a briefing
-  // owns the screen (focus mode), resume otherwise.
-  if (!particlesContainer) return;
-  try {
-    if (document.hidden || document.body.classList.contains("focus-mode")) particlesContainer.pause();
-    else particlesContainer.play();
-  } catch {}
-}
-document.addEventListener("visibilitychange", syncParticles);
-function initBackground() {
-  // tsParticles slim bundle (MIT). If the CDN is blocked, the CSS
-  // mesh blobs behind it still give the page its colour — the
-  // briefing never depends on the background library.
-  if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  if ((navigator.connection && navigator.connection.saveData) || window.innerWidth < 720) return;
-  try {
-    const tp = window.tsParticles;
-    if (!tp || typeof tp.load !== "function") return;
-    const loaded = tp.load({ id: "bg-particles", options: {
-      fpsLimit: 30, background: { color: { value: "transparent" } },
-      particles: { number: { value: 55, density: { enable: true, area: 900 } },
-        color: { value: ["#a1a1aa"] },
-        links: { enable: true, color: "#d4d4d8", distance: 140, opacity: 0.5 },
-        move: { enable: true, speed: 0.6, direction: "none", outModes: "out" },
-        opacity: { value: 0.55 }, size: { value: { min: 2, max: 4 } } },
-      detectRetina: true } });
-    if (loaded && typeof loaded.then === "function") {
-      loaded.then((c) => { particlesContainer = c || null; syncParticles(); }).catch(() => {});
-    }
-  } catch (e) { /* background is decorative; never break the page */ }
-}
-
 // ---- Structured story renderer ----
 // The Writer's story mixes LLM prose with deterministic blocks
 // ("What drove the quarter: a; b; c", the earnings-call block,
@@ -1377,11 +1529,22 @@ function storyBlocks(text, b) {
   const paras = String(text || "").split(/\n\n+/).map((x) => x.trim()).filter(Boolean);
   const blocks = [];
   paras.forEach((para, i) => {
-    // The verified-record dump duplicates the claims table.
     if (/^The verified record in full\s*:/i.test(para)) return;
-    // A first paragraph that merely repeats the verdict (shown
-    // directly above the story) is dropped when we have it.
     if (i === 0 && b && b.verdict && storyNorm(para) === storyNorm(b.verdict)) return;
+    const lines = para.split(/\n/).map((x) => x.trim()).filter(Boolean);
+    const listLines = lines.filter((l) => /^[-*•]\s+/.test(l));
+    if (listLines.length && (listLines.length === lines.length || lines.length - listLines.length <= 2)) {
+      // "- item" list under a heading line (or bare list).
+      const nonList = lines.filter((l) => !/^[-*•]\s+/.test(l));
+      const headingLine = nonList.length ? nonList[0].replace(/^#{1,6}\s+/, "").replace(/:\s*$/, "").trim() : "";
+      const head = STORY_BLOCKS.find((h) => h.re.test(headingLine + ":") || h.title.toLowerCase() === headingLine.toLowerCase());
+      const prose = nonList.slice(headingLine ? 1 : 0);
+      if (prose.length) blocks.push({ type: "para", text: prose.join(" ") });
+      blocks.push({ type: "list", key: head ? head.key : "list",
+        title: head ? head.title : (headingLine || "Highlights"),
+        items: listLines.map((l) => l.replace(/^[-*•]\s+/, "").trim()).filter(Boolean) });
+      return;
+    }
     const head = STORY_BLOCKS.find((h) => h.re.test(para));
     if (head) {
       const rest = para.replace(head.re, "").trim();
@@ -1393,37 +1556,38 @@ function storyBlocks(text, b) {
   return blocks;
 }
 function storyInlineHtml(text) {
-  // LLM stories use markdown bold for lead-ins: convert matched
-  // **bold** to <strong> (after escaping, so no markup can be
-  // injected) and drop stray markers.
-  return esc(text).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "");
+  const cleaned = String(text || "")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "");
+  return esc(cleaned)
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(/\*\*/g, "");
 }
 function storyHtml(text, b) {
   const blocks = storyBlocks(text, b);
   if (!blocks.length) {
     return `<p class="story-empty">No story was returned for this briefing — the verified claims are the record.</p>`;
   }
-  let ledeUsed = false;
-  return blocks.map((block) => {
+  return blocks.map((block, bi) => {
     if (block.type === "list") {
       const caption = block.key === "call"
         ? `<p class="story-caption">Management commentary — not verified results</p>` : "";
       return `<h4 class="story-head">${esc(block.title)}</h4>${caption}`
         + `<ul class="story-list">${block.items.map((it) => `<li>${storyInlineHtml(it)}</li>`).join("")}</ul>`;
     }
-    // **Bold lead-in** at the start of a paragraph is promoted:
-    // a short lead ending in a colon (or standing alone) becomes
-    // a heading; otherwise it stays a strong lead-in.
+    const headingOnly = block.text.trim().match(/^#{1,6}\s+(.+)$/);
+    if (headingOnly && !block.text.includes("\n")) {
+      return `<h4 class="story-head">${storyInlineHtml(headingOnly[1].trim())}</h4>`;
+    }
     const lead = block.text.match(/^\*\*([^*]{2,80})\*\*:?\s*([\s\S]*)$/);
-    const lede = ledeUsed ? "" : " story-lede";
+    const lede = bi === 0 ? " story-lede" : "";
     if (lead && (/:$/.test(lead[1].trim()) || !lead[2].trim())) {
       const rest = lead[2].trim();
       const head = `<h4 class="story-head">${storyInlineHtml(lead[1].trim().replace(/:$/, ""))}</h4>`;
       if (!rest) return head;
-      ledeUsed = true;
       return head + `<p class="story-para${lede}">${storyInlineHtml(rest)}</p>`;
     }
-    ledeUsed = true;
     if (lead) {
       return `<p class="story-para${lede}"><strong class="story-lead-in">${storyInlineHtml(lead[1].trim())}</strong> ${storyInlineHtml(lead[2].trim())}</p>`;
     }
@@ -1439,16 +1603,25 @@ function cleanStoryText(text, b) {
       const caption = block.key === "call" ? "\nManagement commentary — not verified results." : "";
       return `### ${block.title}${caption}\n` + block.items.map((it) => `- ${it}`).join("\n");
     }
-    return block.text;
+    return block.text.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1").replace(/^#{1,6}\s+/gm, "");
   }).join("\n\n");
 }
 // Humanize a raw model id ("@cf/meta/llama-3.1-8b-instruct",
 // "llama-3.3-70b-versatile") for the byline; the raw id stays
 // available as the element title where it is rendered.
 function humanizeModel(model) {
-  const raw = String(model || "").trim();
+  let raw = String(model || "").trim();
   if (!raw) return "";
-  const last = raw.split("/").pop();
+  // Strip parentheticals (failure notes ride there: "(LLM failed: 429)").
+  raw = raw.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  if (/deterministic/i.test(raw)) return "Deterministic summary (no AI model)";
+  // Strip raw failure strings trailing a model id.
+  raw = raw.replace(/[:\-–—]\s*(failed|failure|error|unavailable|timeout|timed out|exception|no module|fallback).*$/i, "").trim();
+  if (/^(failed|failure|error|unavailable|timeout|exception|no module|fallback)\b/i.test(raw)) {
+    return "Deterministic summary (no AI model)";
+  }
+  if (!raw) return "Deterministic summary (no AI model)";
+  const last = raw.split("/").pop().trim();
   return last.replace(/[-_]+/g, " ").split(" ").filter(Boolean).map((w) => {
     if (/^(gpt|llm|ai|api)$/i.test(w)) return w.toUpperCase();
     if (/^\d+(\.\d+)?b$/i.test(w)) return w.toUpperCase();
@@ -1505,12 +1678,11 @@ function renderCriticLog(b) {
     return;
   }
   body.innerHTML = criticAttempts.map((a) => {
-    const summary = `<tr><td>Attempt ${esc(String(a.attempt ?? "—"))}</td><td>—</td><td>—</td>`
-      + `<td>${a.issues.length} issue${a.issues.length === 1 ? "" : "s"}</td>`
+    const issues = a.issues.length
+      ? `${a.issues.length} issue${a.issues.length === 1 ? "" : "s"}<ul class="list">${a.issues.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+      : "No issues";
+    return `<tr><td>Attempt ${esc(String(a.attempt ?? "—"))}</td><td>${issues}</td>`
       + `<td><span class="critic-pass-pill">${esc(a.verdict || "—")}</span></td></tr>`;
-    const issues = a.issues.map((i) =>
-      `<tr><td colspan="4">${esc(i)}</td><td><span class="critic-pass-pill">ISSUE</span></td></tr>`).join("");
-    return summary + issues;
   }).join("");
   const pill = $("critic-log-status");
   if (pill) pill.textContent = criticAttempts[criticAttempts.length - 1].verdict || "—";
@@ -1548,6 +1720,25 @@ function setBody(agent, html) {
   if (body) body.innerHTML = html;
 }
 
+// A10: provisional labelling — Analyst claims/charts show before
+// the Critic passes; stamp them until PASS/render, refuse-stamp
+// on terminal FAIL (claims stay visible).
+function setProvisionalBanners(text) {
+  const analystEl = card("analyst") && card("analyst").querySelector("[data-body]");
+  const rail = $("charts-rail");
+  [analystEl, rail].forEach((host) => {
+    if (!host) return;
+    let banner = host.querySelector(":scope > .provisional-banner");
+    if (!text) { if (banner) banner.remove(); return; }
+    if (!banner) {
+      banner = document.createElement("p");
+      banner.className = "provisional-banner";
+      banner.setAttribute("role", "status");
+      host.prepend(banner);
+    }
+    banner.textContent = text;
+  });
+}
 function resetCards() {
   AGENT_ORDER.forEach((a) => {
     setStatus(a, "queued", "");
@@ -1561,6 +1752,7 @@ function resetCards() {
   });
   analystRuns = 0;
   workingAgent = null;
+  setProvisionalBanners(null);
   criticAttempts = [];
   criticLogTicker = "";
   const feed = $("handover-feed");
@@ -1738,6 +1930,7 @@ function onStreamEvent(ev, ticker) {
     const analystEl = card("analyst") && card("analyst").querySelector("[data-body]");
     renderAnalyst("analyst", claims, analystEl, note, lastScoutFacts, { ticker: currentTicker, quarter: currentQuarterLabel });
     updateAllCharts();
+    setProvisionalBanners("Provisional — Critic has not passed these yet");
     setStatus("analyst", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
     const s = runStatusForEvent("analyst_done", ev);
     setConductor(s.status, s.detail, s.state);
@@ -1760,6 +1953,7 @@ function onStreamEvent(ev, ticker) {
         ? `<ul class="list">${issues.map((i) => `<li>${esc(issueText(i))}</li>`).join("")}</ul>`
         : `<p class="agent-pass">No issues — every claim re-checked and approved.</p>`;
       setBody("critic", body);
+      setProvisionalBanners(null);
       setStatus("critic", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
       setConductor(s.status, s.detail, s.state);
       setStatus("writer", "working", "");
@@ -1787,8 +1981,14 @@ function onStreamEvent(ev, ticker) {
     return;
   }
   if (name === "writer_done") {
+    const blocks = storyBlocks(ev.story || "");
+    const firstPara = blocks.find((x) => x.type === "para");
+    const preview = firstPara
+      ? `<div class="story"><p class="story-para">${storyInlineHtml(firstPara.text)}</p></div>`
+        + `<p class="meta">Full story below once the briefing is rendered.</p>`
+      : `<p class="meta">No story text returned — see the verdict and verified claims below once the briefing is rendered.</p>`;
     setBody("writer",
-      `<div class="story">${storyHtml(ev.story || "")}</div>`
+      `<p class="agent-note">Story preview</p>` + preview
       + `<p class="meta">Story written via: ${esc(humanizeModel(ev.story_model) || "—")}</p>`);
     setStatus("writer", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
     const s = runStatusForEvent("writer_done", ev);
@@ -1908,6 +2108,7 @@ function showCriticFail(ticker, issues) {
       : ""));
   setStatus("critic", "gate", "");
   setStatus("analyst", "done", "");
+  setProvisionalBanners("Refused by Critic — not published");
   setStatus("writer", "skipped", "");
   workingAgent = null;
   // Batch 72: the Critic step goes red on the rail (it was left
@@ -2014,6 +2215,7 @@ let runAbortReason = null; // "user" | "timeout" | null
 let watchdogTimer = null;
 let lastRunActivityAt = 0;
 let stallNoted = false;
+let priorConductor = null;
 function wireRunCancel() {
   const btn = $("run-cancel");
   if (!btn || btn.dataset.wired) return;
@@ -2044,8 +2246,10 @@ function startWatchdog() {
     }
     if (!stallNoted && now - lastRunActivityAt > 45 * 1000) {
       stallNoted = true;
-      setConductor("Still working — no update for 45 seconds",
-        "The pipeline can be quiet between steps · Cancel run is available if you do not want to wait", "running");
+      const statusEl = $("conductor-status"), detailEl = $("conductor-detail");
+      priorConductor = { status: statusEl ? statusEl.textContent : "", detail: detailEl ? detailEl.textContent : "" };
+      setConductor(`${priorConductor.status ? priorConductor.status + " · " : ""}Still working — no update for 45 seconds`,
+        `${priorConductor.detail ? priorConductor.detail + " · " : ""}The pipeline can be quiet between steps · Cancel run is available if you do not want to wait`, "running");
     }
   }, 5000);
 }
@@ -2055,7 +2259,11 @@ function stopWatchdog() {
 }
 function noteRunActivity() {
   lastRunActivityAt = Date.now();
+  if (stallNoted && priorConductor) {
+    setConductor(priorConductor.status, priorConductor.detail, "running");
+  }
   stallNoted = false;
+  priorConductor = null;
 }
 function isRunAborted(e) {
   return !!runAbortReason || (e && e.name === "AbortError");
@@ -3904,11 +4112,25 @@ function trendTableRows(revSeries, epsSeries, opincSeries) {
         }
       }
     }
+    let yoy = null;
+    if (r !== undefined) {
+      let best = null;
+      for (const cand of revSorted) {
+        const gap = (new Date(end) - new Date(cand)) / 86400000;
+        if (gap >= 330 && gap <= 400 && (!best || Math.abs(gap - 365) < Math.abs(best.gap - 365))) {
+          best = { cand, gap };
+        }
+      }
+      if (best) {
+        const prev = rev.get(best.cand);
+        if (prev !== undefined && prev !== 0) yoy = (r - prev) / Math.abs(prev) * 100;
+      }
+    }
     return { period_end: end,
              revenue: r === undefined ? null : r,
              eps: e === undefined ? null : e,
              margin: (r !== undefined && o !== undefined && r !== 0) ? (o / r) * 100 : null,
-             qoq };
+             qoq, yoy };
   });
 }
 // [/PHASE2-PURE]
@@ -4000,10 +4222,24 @@ async function renderTrendTable(ticker) {
   const fmtEps = (v) => (v == null ? "—" : `$${v.toFixed(2)}`);
   const fmtMargin = (v) => (v == null ? "—" : `${v.toFixed(1)}%`);
   setHTML($("b-trend-table"),
-    `<thead><tr><th scope="col">Quarter</th><th scope="col">Revenue</th><th scope="col">EPS</th><th scope="col">Operating margin</th><th scope="col">QoQ revenue</th></tr></thead><tbody>` +
+    `<thead><tr><th scope="col">Quarter</th><th scope="col">Revenue</th><th scope="col">EPS</th><th scope="col">Operating margin</th><th scope="col">QoQ revenue</th><th scope="col">YoY revenue</th></tr></thead><tbody>` +
     rows.map((r) =>
-      `<tr><td>Q ended ${esc(quarterShortLabel(r.period_end))}</td><td>${esc(fmtMoney(r.revenue))}</td><td>${esc(fmtEps(r.eps))}</td><td>${esc(fmtMargin(r.margin))}</td><td>${esc(fmtPct(r.qoq))}</td></tr>`).join("") +
+      `<tr><td>Q ended ${esc(quarterShortLabel(r.period_end))}</td><td>${esc(fmtMoney(r.revenue))}</td><td>${esc(fmtEps(r.eps))}</td><td>${esc(fmtMargin(r.margin))}</td><td>${esc(fmtPct(r.qoq))}</td><td>${esc(fmtPct(r.yoy))}</td></tr>`).join("") +
     `</tbody>`);
+  let trendCsvBtn = sec.querySelector(".trend-csv-btn");
+  if (!trendCsvBtn) {
+    trendCsvBtn = document.createElement("button");
+    trendCsvBtn.type = "button";
+    trendCsvBtn.className = "btn-secondary trend-csv-btn";
+    trendCsvBtn.textContent = "CSV";
+    sec.appendChild(trendCsvBtn);
+  }
+  trendCsvBtn.onclick = () => downloadCsv(`${ticker}-quarter-trend.csv`,
+    [["Quarter ended", "Revenue", "EPS", "Operating margin %", "QoQ revenue %", "YoY revenue %"],
+     ...rows.map((r) => [r.period_end, r.revenue ?? "", r.eps ?? "",
+       r.margin == null ? "" : Math.round(r.margin * 10) / 10,
+       r.qoq == null ? "" : Math.round(r.qoq * 10) / 10,
+       r.yoy == null ? "" : Math.round(r.yoy * 10) / 10])]);
   show(sec, true);
   markSectionOk("trend", ticker);
 }
@@ -4245,8 +4481,50 @@ async function renderUnitEconomics(tickers) {
   show(box, true);
 }
 
+// B7: private per-briefing notes (this browser only).
+function renderNoteCard(b) {
+  if (sampleActive || !b || !b.ticker) return;
+  const anchor = $("sec-watch");
+  let cardEl = document.querySelector(".note-card");
+  if (!cardEl) {
+    if (!anchor || !anchor.parentNode) return;
+    cardEl = document.createElement("section");
+    cardEl.className = "card note-card";
+    anchor.parentNode.insertBefore(cardEl, anchor.nextSibling);
+  } else if (anchor && cardEl.previousElementSibling !== anchor) {
+    anchor.parentNode.insertBefore(cardEl, anchor.nextSibling);
+  }
+  const key = `el:note:${b.ticker}:${b.quarter_label || ""}`;
+  let saved = "";
+  try { saved = localStorage.getItem(key) || ""; } catch {}
+  cardEl.hidden = false;
+  cardEl.innerHTML = `<h3>Private notes</h3>`
+    + `<p class="meta">Saved in this browser only — never sent anywhere.</p>`
+    + `<textarea class="note-textarea" rows="4" aria-label="Private notes for ${esc(b.ticker)} ${esc(b.quarter_label || "")}" placeholder="Your notes on this briefing…"></textarea>`
+    + `<p class="meta"><span class="note-count"></span> `
+    + `<button type="button" class="btn-secondary note-clear">Clear notes</button></p>`;
+  const ta = cardEl.querySelector(".note-textarea");
+  const count = cardEl.querySelector(".note-count");
+  ta.value = saved;
+  const paintCount = () => { count.textContent = `${ta.value.length} characters`; };
+  paintCount();
+  let timer = null;
+  ta.addEventListener("input", () => {
+    paintCount();
+    clearTimeout(timer);
+    timer = setTimeout(() => { try { localStorage.setItem(key, ta.value); } catch {} }, 300);
+  });
+  cardEl.querySelector(".note-clear").addEventListener("click", () => {
+    if (!window.confirm("Clear your private notes for this briefing?")) return;
+    ta.value = "";
+    paintCount();
+    try { localStorage.removeItem(key); } catch {}
+    ta.focus({ preventScroll: true });
+  });
+}
 function render(b) {
   sampleActive = false;
+  setProvisionalBanners(null);
   closePopover(false);
   lastBriefing = b;
   // Undo sample-preview state: drop its banner and Critic log,
@@ -4273,7 +4551,7 @@ function render(b) {
   setText($("b-quarter"), b.quarter_label);
   // Feature 2: the verdict's first glossary term per render gets
   // a dotted underline + button (same shared popover as claims).
-  setHTML($("b-verdict"), glossifyHtml(esc(b.verdict), new Set()));
+  setHTML($("b-verdict"), glossifyHtml(esc(String(b.verdict || "").trim() || "No verdict was returned — see the verified claims below."), new Set()));
   wireGlossButtons($("b-verdict"));
   // Feature 3: the find box rides with the article; a new render
   // resets its state (a stale query would count the old briefing).
@@ -4339,16 +4617,16 @@ function render(b) {
   if (String(b.story || "").trim()) {
     if (storyKeys.has("drivers")) show($("sec-drivers"), false);
     if (storyKeys.has("watch")) show($("sec-watch"), false);
-    if (storyStatCount > 0) show($("sec-takeaways"), false);
+    if (takeaways.length > 0 && storyStatCount >= takeaways.length) show($("sec-takeaways"), false);
   }
   setText($("b-model"), humanizeModel(b.story_model));
-  const modelEl = $("b-model"); if (modelEl) modelEl.title = b.story_model || "";
+  const modelEl = $("b-model"); if (modelEl) modelEl.title = humanizeModel(b.story_model);
   show($("b-model-line"), Boolean(b.story_model));
-  setHTML($("b-sources"), (b.sources || []).map((s) => {
+  setHTML($("b-sources"), (b.sources || []).length ? (b.sources || []).map((s) => {
     const label = esc(s.publisher || "Source");
     return safeHttpUrl(s.url) ? `<li><a href="${esc(safeHttpUrl(s.url))}" target="_blank" rel="noopener">${label}</a></li>`
                  : `<li>${label}</li>`;
-  }).join(""));
+  }).join("") : `<li>No sources were returned for this briefing — run it again for filing links before relying on these figures.</li>`);
   setText($("b-trace"), b.trace_id || ""); show($("b-trace-line"), Boolean(b.trace_id));
   // The Analyst copies pack.missing into risks, so tool notes (the
   // absent price feed, in the cloud build) arrive inside
@@ -4357,7 +4635,7 @@ function render(b) {
   const isNote = (w) => /No module named|failed:/.test(w);
   const watch = (b.guidance_and_watch || []).filter((w) => !isNote(w));
   const notes = (b.guidance_and_watch || []).filter(isNote);
-  show($("sec-watch"), watch.length > 0);
+  show($("sec-watch"), watch.length > 0 && !storyKeys.has("watch"));
   setHTML($("b-watch"), watch.map((w) => `<li>${esc(w)}</li>`).join(""));
   show($("sec-notes"), notes.length > 0);
   setHTML($("b-notes"), notes.map((w) => `<li>${esc(w)}</li>`).join(""));
@@ -4378,6 +4656,9 @@ function render(b) {
   }
   show($("briefing"), true);
   show($("glance-card"), true);
+  const printHeader = $("print-header");
+  if (printHeader) printHeader.textContent = `Earnings Ledger — ${b.ticker} · ${b.quarter_label} · generated ${new Date().toLocaleDateString()}`;
+  try { renderNoteCard(b); } catch {}
   collapseRunDetails(false);
   setText($("focus-title"), `${b.ticker} — ${b.quarter_label}`);
   const ft = $("focus-title"); if (ft) ft.title = `${b.ticker} — ${b.quarter_label}`;
@@ -5658,7 +5939,6 @@ if (glossaryLink) glossaryLink.addEventListener("click", () => {
   if (hidden && glossaryList) { glossaryList.scrollIntoView({ block: "nearest" }); const h = $("glossary-heading"); if (h) h.focus({ preventScroll: true }); }
 });
 
-initBackground();
 
 
 // ---------------------------------------------------------------------------
@@ -5724,6 +6004,7 @@ function openSampleBriefing(requestedTicker) {
     chip.hidden = chip.dataset.jumpTarget === "compare-box";
   });
   clearCharts();
+  const noteCard = document.querySelector(".note-card"); if (noteCard) noteCard.hidden = true;
   document.querySelectorAll(".chart-tools, .chart-data-table").forEach((el) => { el.hidden = true; });
   document.title = "AAPL — Sample preview | Earnings Ledger";
   const badge = $("b-critic-badge");
@@ -5758,7 +6039,7 @@ function openSampleBriefing(requestedTicker) {
   const criticBody = $("b-critic-log-body");
   if (criticSec && criticBody) {
     criticBody.innerHTML = SAMPLE_AAPL_BRIEFING.criticChecks.map((ck) =>
-      `<tr><td>${esc(ck.check)}</td><td>${esc(ck.reported)}</td><td>${esc(ck.recomputed)}</td><td>${esc(ck.delta)}</td><td><span class="critic-pass-pill">${esc(ck.status)}</span></td></tr>`
+      `<tr><td>${esc(ck.check)}</td><td>Reported ${esc(ck.reported)} · Recomputed ${esc(ck.recomputed)} · Delta ${esc(ck.delta)}</td><td><span class="critic-pass-pill">${esc(ck.status)}</span></td></tr>`
     ).join("");
     show(criticSec, true);
   }
@@ -6135,5 +6416,23 @@ function renderFindQueries() {
     list.unshift(q);
     try { localStorage.setItem("el:find-queries", JSON.stringify(list.slice(0, 8))); } catch {}
     renderFindQueries();
+  });
+})();
+
+
+// Density toggle (markup owned by index.html; guard if absent).
+(function wireDensityToggle() {
+  const btn = $("density-toggle");
+  let density = "comfortable";
+  try { density = localStorage.getItem("el:density") === "compact" ? "compact" : "comfortable"; } catch {}
+  document.documentElement.dataset.density = density;
+  if (!btn) return;
+  const paint = () => btn.setAttribute("aria-pressed", String(document.documentElement.dataset.density === "compact"));
+  paint();
+  btn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.density === "compact" ? "comfortable" : "compact";
+    document.documentElement.dataset.density = next;
+    try { localStorage.setItem("el:density", next); } catch {}
+    paint();
   });
 })();

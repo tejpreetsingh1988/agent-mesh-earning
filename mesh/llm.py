@@ -71,13 +71,22 @@ _MONEY_PCT_RE = re.compile(
     r"\$[\d,]+(?:\.\d+)?\s*(?:trillion|billion|million|B|M)?|[\d,]+(?:\.\d+)?\s*%|[\d,]+(?:\.\d+)?\s*(?:trillion|billion|million)\b",
     re.I)
 _NUM_RE = re.compile(r"[\d,]+(?:\.\d+)?")
-_QUOTE_RE = re.compile(r'"([^"]{10,})"')
+_QUOTE_RE = re.compile(r'"([^"]{10,})"|\u201c([^\u201d]{10,})\u201d')
 # Notes that describe a tool failure rather than a business risk
 # (a missing module, a failed fetch). The Pages frontend
 # partitions these into Data notes with the same pattern.
 _TOOL_NOTE_RE = re.compile(r"No module named|failed:")
-_FORBIDDEN = ("price target", "buy rating", "sell rating", "recommend buying",
-              "recommend selling", "we recommend a buy", "we recommend a sell")
+# Recommendation language, as word-boundary regexes so ordinary
+# earnings prose survives: "buybacks" and "holdings" must not
+# trip the buy/hold rules.
+_FORBIDDEN_RES = tuple(re.compile(p, re.I) for p in (
+    r"\bprice target\b",
+    r"\btarget price\b",
+    r"\b(?:buy|sell|hold|overweight|underweight) rating\b",
+    r"\brecommend(?:s|ed|ing)? (?:buying|selling|holding)\b",
+    r"\bwe recommend (?:a )?(?:buy|sell|hold)\b",
+    r"\b(?:buy|sell) the (?:stock|shares)\b",
+))
 
 
 def _numbers(text: str) -> set[float]:
@@ -117,24 +126,41 @@ def _allowed_numbers(pack, analysis) -> set[float]:
 
 
 def _norm(text: str) -> str:
-    return re.sub(r"\s+", " ", (text or "").lower()).strip()
+    folded = (text or "").replace("\u2018", "'").replace("\u2019", "'") \
+        .replace("\u201c", '"').replace("\u201d", '"')
+    return re.sub(r"\s+", " ", folded.lower()).strip()
 
 
-MIN_STORY_CHARS = 600
-MIN_STORY_PARAGRAPHS = 4
+MIN_STORY_CHARS = 350
+MAX_STORY_CHARS = 2400
+MIN_STORY_PARAGRAPHS = 3
+
+_HEADING_LINE_RE = re.compile(
+    r"(?<!\n)\n(?=\*\*[^*\n]+:\*\*)")
+
+
+def _paragraph_count(text: str) -> int:
+    """Paragraphs, normalising single-newline heading lines: a
+    story whose **Section:** headings are separated from the
+    previous section by one newline (not a blank line) still
+    counts each section as its own paragraph."""
+    normalised = _HEADING_LINE_RE.sub("\n\n", text or "")
+    return len([p for p in normalised.split("\n\n") if p.strip()])
 
 
 def validate_story(text: str, pack, analysis) -> tuple[bool, str]:
     """Return (ok, reason). A failed story is dropped, never edited."""
     if not text or len(text.strip()) < MIN_STORY_CHARS:
         return False, f"LLM story too short to provide context: {len((text or '').strip())} chars, need at least {MIN_STORY_CHARS}"
-    paragraphs = [p.strip() for p in (text or "").split("\n\n") if p.strip()]
-    if len(paragraphs) < MIN_STORY_PARAGRAPHS:
-        return False, f"LLM story too thin: {len(paragraphs)} paragraphs, need at least {MIN_STORY_PARAGRAPHS}"
-    low = text.lower()
-    for phrase in _FORBIDDEN:
-        if phrase in low:
-            return False, f"recommendation language found: {phrase!r}"
+    if len(text.strip()) > MAX_STORY_CHARS:
+        return False, f"LLM story too long: {len(text.strip())} chars, need at most {MAX_STORY_CHARS}"
+    paragraphs = _paragraph_count(text)
+    if paragraphs < MIN_STORY_PARAGRAPHS:
+        return False, f"LLM story too thin: {paragraphs} paragraphs, need at least {MIN_STORY_PARAGRAPHS}"
+    for pattern in _FORBIDDEN_RES:
+        m = pattern.search(text)
+        if m:
+            return False, f"recommendation language found: {m.group(0)!r}"
     allowed = _allowed_numbers(pack, analysis)
     for m in _MONEY_PCT_RE.finditer(text):
         num = _NUM_RE.search(m.group(0))
@@ -151,44 +177,60 @@ def validate_story(text: str, pack, analysis) -> tuple[bool, str]:
     if isinstance(tr, dict):
         transcript_text = _norm(" ".join(tr.get("takeaways") or []) + " " +
                                 (tr.get("summary") or "") + " " + (tr.get("excerpt") or ""))
-    for quote in _QUOTE_RE.findall(text):
-        if transcript_text and _norm(quote) not in transcript_text:
+    for straight, curly in _QUOTE_RE.findall(text):
+        quote = straight or curly
+        if not transcript_text:
+            return False, f"quote {quote[:60]!r} present but no transcript text to verify it against"
+        if _norm(quote) not in transcript_text:
             return False, f"quote {quote[:60]!r} does not appear verbatim in the transcript excerpt"
     return True, ""
 
 
-def deterministic_story(pack, analysis) -> str:
-    """Deterministic story — same length rule as the LLM story.
+def _list_block(heading: str, items) -> str:
+    lines = [heading] + [f"- {str(i).strip().lstrip('- ').strip()}"
+                         for i in items if str(i).strip()]
+    return "\n".join(lines)
 
-    This used to be a verdict plus drivers, i.e. 5–8 lines. It now
-    restates the whole verified record in prose: verdict, drivers,
-    every claim, the call, and the risks to watch, as separate
-    paragraphs. No new numbers: every figure comes from a claim,
-    a driver, or a transcript takeaway already in the pack."""
+
+def deterministic_story(pack, analysis) -> str:
+    """Deterministic story — short, structured, no dump.
+
+    Lede verdict, at most three headline claims in one paragraph,
+    then capped list blocks (drivers / call / watch, three items
+    each) under the prefixes the frontend parses, with "- item"
+    lines. The old full-record dump paragraph restated
+    every claim the claims table already shows, so it is gone.
+    No new numbers: every figure comes from a claim, a driver, or
+    a transcript takeaway already in the pack."""
     parts = [analysis.verdict_draft]
-    if analysis.drivers:
-        parts.append("What drove the quarter: " + "; ".join(d.rstrip(".") for d in analysis.drivers) + ".")
     if analysis.claims:
-        parts.append("The verified record in full: " + "; ".join(c.text for c in analysis.claims) + ".")
+        headline = []
+        for c in analysis.claims[:3]:
+            s = str(c.text).strip()
+            headline.append(s if s.endswith((".", "!", "?")) else s + ".")
+        parts.append(" ".join(headline))
+    if analysis.drivers:
+        parts.append(_list_block("What drove the quarter:",
+                                 analysis.drivers[:3]))
     tr = pack.transcript or {}
     if isinstance(tr, dict) and tr.get("status") == "available" and tr.get("takeaways"):
-        parts.append("On the earnings call, management highlighted: " +
-                     "; ".join(tr["takeaways"][:5]) + ".")
+        parts.append(_list_block("On the earnings call, management highlighted:",
+                                 tr["takeaways"][:3]))
         parts.append("Those are management's words from the call transcript, not verified results — "
-                     "the claims table above is the verified record.")
+                     "the claims table below is the verified record.")
     elif isinstance(tr, dict) and tr.get("status") != "available":
         parts.append("No earnings-call transcript was available for this quarter, so this story "
-                     "is drawn only from the verified claims above.")
+                     "is drawn only from the verified claims in the claims table below.")
     # Tool-error notes are honest data notes — the frontend shows
     # them under Data notes — but they are not "what to watch"
     # prose, and printing them inside the story made the fallback
     # read like an error log (AMZN, Nov 2, 2026). Filter them
-    # here; if nothing but tool notes remains, the paragraph is
+    # here; if nothing but tool notes remains, the block is
     # dropped, not printed empty.
     watch = [r for r in analysis.risks_and_watch
              if not _TOOL_NOTE_RE.search(r)]
     if watch:
-        parts.append("What to watch: " + "; ".join(r.rstrip(".") for r in watch) + ".")
+        parts.append(_list_block("What to watch:", watch[:3]))
     return "\n\n".join(parts)
 
 
@@ -209,19 +251,25 @@ def _prompt(pack, analysis) -> tuple[str, str]:
         "or paraphrase any other number. Do not quote anyone unless the quote is verbatim in "
         "the transcript block, and attribute it to the speaker. Label anything from the call "
         "as management commentary or guidance, and label guidance as forward-looking, not a "
-        "result. Do not give a buy/sell/hold recommendation or a price target. Write 5 to 7 "
-        "paragraphs, at least 700 characters, separated by blank lines, in this order: "
-        "(1) the headline quarter, (2) what drove revenue and margin, (3) why the operating "
-        "story and the EPS story differ, including the EPS basis, (4) what management "
-        "signalled on the call, (5) guidance and what to watch, including risks. Plain "
-        "language, no marketing copy, no filler — a short 5–8 line summary is a failure.")
+        "result. Do not give a buy/sell/hold recommendation or a price target. "
+        "Write four short sections, 450 to 900 characters in total, separated by blank "
+        "lines, each starting with its bold heading exactly as shown: "
+        "**Headline:** the quarter in one or two sentences, using at most three headline "
+        "numbers — do not restate every claim, the claims table carries the full record. "
+        "**What drove it:** the one or two drivers that mattered most. "
+        "**On the call:** what management signalled — include this section only if a "
+        "transcript is provided below. "
+        "**What to watch:** the main risk or open question next quarter; mention guidance "
+        "only if management actually gave it, and explain an EPS divergence only if the "
+        "claims actually show one — never force either. "
+        "No semicolon-separated lists: use separate short sentences or '- ' list lines. "
+        "No '#' headings. Plain language, no marketing copy, no filler.")
     user = (
         f"{pack.company_name} ({pack.ticker}), {pack.quarter_label}.\n\n"
         f"Verdict (deterministic): {analysis.verdict_draft}\n\n"
         f"Verified claims:\n{claims}\n\nDrivers: {drivers}\n\n"
         f"Transcript (management commentary only):\n{transcript_block}\n\n"
-        "Now write the story: what drove the quarter, why the operating story and the EPS "
-        "story may differ, and what management signalled next. Every number must come from "
+        "Now write the four short sections. Every number must come from "
         "the claims or the transcript above.")
     return system, user
 

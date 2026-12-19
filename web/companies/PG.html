@@ -10,13 +10,14 @@
 <meta property="og:url" content="https://earningsbrief.pages.dev/companies/PG">
 <link rel="canonical" href="https://earningsbrief.pages.dev/companies/PG">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218k">
+<link rel="stylesheet" href="../styles.css?v=20261218l">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"PG","item":"https://earningsbrief.pages.dev/companies/PG"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/PFE">
@@ -35,7 +36,7 @@
       <a href="../" class="top-nav-link">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
       <a href="../#glossary-list" class="top-nav-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
 
@@ -52,7 +53,7 @@
       <span class="logo-initials logo-dir" style="background:var(--muted);color:var(--foreground);border:1px solid var(--border)" aria-hidden="true">PG</span>
       <div>
         <h1>The Procter & Gamble Company (PG)</h1>
-        <p class="meta" style="margin:2px 0 0">Ticker: PG · Company: The Procter & Gamble Company</p>
+        <p class="meta" style="margin:2px 0 0">#22 of 169 in directory order</p>
       </div>
     </div>
 
@@ -60,9 +61,32 @@
 
     <div class="company-actions">
       <a class="btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;" href="../?ticker=PG">Run PG briefing</a>
-      <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="../?sample=PG">Preview sample layout (AAPL)</a>
       <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="./">Back to company directory</a>
     </div>
+    <p class="meta" id="company-saved" hidden style="margin-top:16px"></p>
+
+    <section aria-labelledby="company-checks-heading" style="margin-top:24px">
+      <h2 id="company-checks-heading" style="font-size:1.05rem;margin:0 0 8px">What the briefing checks</h2>
+      <ul class="body-text" style="margin:0;padding-left:20px;display:grid;gap:6px">
+        <li><strong>Revenue</strong> — reported revenue and growth, taken from the SEC filing.</li>
+        <li><strong>Margins</strong> — gross and operating margin, computed from the filed figures.</li>
+        <li><strong>EPS</strong> — reported earnings per share against consensus, with the EPS basis named and never mixed.</li>
+        <li><strong>Critic verification</strong> — every figure is independently re-checked against the filing before the narrative publishes; anything that does not trace is flagged, not smoothed over.</li>
+      </ul>
+    </section>
+
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-top:20px">
+      <button type="button" class="btn-secondary" id="company-watch" aria-pressed="false" style="min-height:44px">☆ Watch</button>
+      <div>
+        <label for="company-compare-input" class="meta" style="display:block;margin:0 0 4px">Compare PG with another ticker</label>
+        <span style="display:inline-flex;gap:8px;flex-wrap:wrap">
+          <input id="company-compare-input" type="text" placeholder="e.g. AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" style="min-height:44px;padding:0 12px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);text-transform:uppercase">
+          <button type="button" class="btn-secondary" id="company-compare-btn" style="min-height:44px">Compare</button>
+        </span>
+      </div>
+    </div>
+    <p class="meta" id="company-compare-status" role="status" aria-live="polite" style="margin-top:8px"></p>
+    <p class="meta" style="margin-top:4px">Not sure what a briefing looks like? <a href="../?sample=PG">Preview the sample layout (illustrative AAPL figures)</a>.</p>
     <nav class="company-prev-next" aria-label="Alphabetical company navigation by ticker" style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:24px;padding-top:16px;border-top:1px solid var(--border)">
       <a rel="prev" href="PFE" style="display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);text-decoration:none;font-size:14px" aria-label="← Previous alphabetically (by ticker): PFE — Pfizer Inc">← Previous alphabetically (by ticker): PFE — Pfizer Inc</a>
       <a rel="next" href="PLTR" style="display:inline-flex;align-items:center;min-height:44px;padding:6px 14px;border:1px solid var(--border);border-radius:8px;background:var(--card);color:var(--foreground);text-decoration:none;font-size:14px" aria-label="→ Next alphabetically (by ticker): PLTR — Palantir Technologies Inc">→ Next alphabetically (by ticker): PLTR — Palantir Technologies Inc</a>
@@ -77,7 +101,6 @@
 function syncThemeBtn() {
   const btn = document.getElementById("theme-toggle");
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
-  if (btn) btn.setAttribute("aria-pressed", String(cur === "dark"));
   const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#0a0a0c" : "#f7f7f5");
 }
 document.getElementById("theme-toggle").addEventListener("click", () => {
@@ -87,6 +110,66 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   syncThemeBtn();
 });
 syncThemeBtn();
+</script>
+<script>
+(function () {
+  var T = "PG";
+  function readWatch() {
+    try { var v = JSON.parse(localStorage.getItem("el:watchlist") || "[]"); return Array.isArray(v) ? v.filter(function (t) { return /^[A-Z.\-]{1,12}$/.test(t); }) : []; }
+    catch (e) { return []; }
+  }
+  var watchBtn = document.getElementById("company-watch");
+  function syncWatch() {
+    if (!watchBtn) return;
+    var on = readWatch().indexOf(T) !== -1;
+    watchBtn.textContent = on ? "★ Watching" : "☆ Watch";
+    watchBtn.setAttribute("aria-pressed", String(on));
+    watchBtn.setAttribute("aria-label", on ? "Remove " + T + " from watchlist" : "Add " + T + " to watchlist");
+  }
+  if (watchBtn) watchBtn.addEventListener("click", function () {
+    var list = readWatch();
+    list = list.indexOf(T) !== -1 ? list.filter(function (x) { return x !== T; }) : list.concat([T]).slice(-50);
+    try { localStorage.setItem("el:watchlist", JSON.stringify(list)); } catch (e) {}
+    syncWatch();
+  });
+  syncWatch();
+  var cmpBtn = document.getElementById("company-compare-btn");
+  var cmpInput = document.getElementById("company-compare-input");
+  var cmpStatus = document.getElementById("company-compare-status");
+  function goCompare() {
+    var v = (cmpInput.value || "").trim().toUpperCase();
+    if (!/^[A-Z.\-]{1,12}$/.test(v)) { cmpStatus.textContent = "Enter a valid ticker (letters, dot or hyphen, up to 12 characters)."; cmpInput.focus(); return; }
+    if (v === T) { cmpStatus.textContent = "That is " + T + " itself — pick a different ticker to compare."; cmpInput.focus(); return; }
+    location.href = "../?ticker=" + encodeURIComponent(T) + "&compare=" + encodeURIComponent(v);
+  }
+  if (cmpBtn) cmpBtn.addEventListener("click", goCompare);
+  if (cmpInput) cmpInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); goCompare(); } });
+  try {
+    var prefix = "ame_briefing_" + T + "_", quarters = [], legacy = false;
+    for (var i = 0; i < localStorage.length; i++) {
+      var k = localStorage.key(i);
+      if (!k) continue;
+      if (k === "ame_briefing_" + T) legacy = true;
+      else if (k.indexOf(prefix) === 0) {
+        var q = k.slice(prefix.length);
+        if (/^[A-Za-z0-9\-]{1,20}$/.test(q)) quarters.push(q);
+      }
+    }
+    var explicit = quarters.filter(function (q) { return q !== "LATEST"; }).sort();
+    var label = explicit.length ? explicit[explicit.length - 1] : (quarters.length || legacy ? "latest" : "");
+    if (label) {
+      var el = document.getElementById("company-saved");
+      if (el) {
+        el.textContent = "Saved briefing: " + label + " — ";
+        var a = document.createElement("a");
+        a.href = "../?ticker=" + encodeURIComponent(T);
+        a.textContent = "open";
+        el.appendChild(a);
+        el.hidden = false;
+      }
+    }
+  } catch (e) {}
+})();
 </script>
 </body>
 </html>

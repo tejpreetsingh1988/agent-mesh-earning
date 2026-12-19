@@ -17,7 +17,7 @@
   --primary-foreground: #fafafa;
   --secondary: #f4f4f5;
   --secondary-foreground: #18181b;
-  --destructive: #dc2626;
+  --destructive: #b91c1c;
   --destructive-bg: #fef2f2;
   --destructive-border: #fecaca;
   --radius: 0.625rem;
@@ -34,8 +34,6 @@
 body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
 
 /* ---- Background: CSS mesh + tsParticles canvas (fixed, behind everything) ---- */
-#bg-particles { position: fixed; inset: 0; z-index: 0; pointer-events: none; opacity: 0.55; }
-#bg-particles canvas { width: 100% !important; height: 100% !important; }
 
 .shell { position: relative; z-index: 1; max-width: 1440px; margin: 0 auto; padding: 32px 24px 64px; }
 .page-head { padding: 16px 0 24px; }
@@ -403,7 +401,7 @@ footer .btn-secondary { margin-top: 0; }
     --muted: #f4f4f5; --muted-foreground: #52525b; --border: #d4d4d8; --input: #d4d4d8;
     --primary: #000000; --primary-foreground: #ffffff; --secondary: #f4f4f5; --secondary-foreground: #000000;
   }
-  #bg-particles, .search-card, .compare-box, .rail, #agents, #log, #error,
+  .search-card, .compare-box, .rail, #agents, #log, #error,
   .briefing-actions, #quarter-picker, .theme-toggle, .cache-banner,
   #briefing-find, .claim-popover, #explainer-card, #glossary-list,
   .briefing-jump { display: none !important; }
@@ -1271,8 +1269,6 @@ body{background:var(--background)}
 body::before{content:"";position:fixed;inset:0;z-index:0;pointer-events:none;
   background:radial-gradient(60% 40% at 50% 0,rgb(45 212 191/.06),transparent 70%)}
 [data-theme="light"] body::before{background:radial-gradient(60% 40% at 50% 0,rgb(11 110 99/.05),transparent 70%)}
-#bg-particles{opacity:.12}
-[data-theme="light"] #bg-particles{opacity:.18}
 ::selection{background:var(--accent);color:var(--accent-foreground)}
 html{scrollbar-color:var(--input) transparent}
 a,button,.chip,.card,.dir-card,.vol-row,.cal-entry{transition:background-color .15s,border-color .15s,color .15s,opacity .15s}
@@ -1527,7 +1523,6 @@ button:active,.chip:active{transform:translateY(1px)}
 [data-theme="dark"]{--border:#33333a}
 [data-theme="dark"] .tt-to-dark{display:none}
 [data-theme="light"] .tt-to-light{display:none}
-#bg-particles{display:none!important}
 .chip .tag{font-size:11px;height:20px}
 .tag{font-size:11px} /* tag/meta floor: tags 11px, meta body text stays 13px */
 
@@ -1711,3 +1706,150 @@ footer p{max-width:72ch}
 .find-query-chip button{background:none;border:0;color:var(--muted-foreground);cursor:pointer;font:inherit;padding:2px 4px}
 .dir-badges{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 @media (pointer:coarse){.cal-next-chip,.find-query-chip{min-height:44px}}
+
+/* ============================================================
+   Round 20:50 (builder 2: index.html + styles.css only, cache l).
+   C1 discover dead column, C2 mobile hero, C3 double-sticky,
+   C6/C7 print, C12 honest stats strip, C14 tokens, C16 glossary
+   input, C20 focus bar, C21 footer, B8 density, plus styles for
+   builder 1's dynamic elements. Appended last: equal-specificity
+   rules win over the blocks they correct. */
+
+/* C1: auto-fit collapses the empty track when #recent-briefings
+   is hidden, so two visible cards stretch instead of leaving a
+   dead third column; three visible cards still sit 3-across. */
+.discover{grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr))}
+@media (max-width:900px){.discover{grid-template-columns:minmax(0,1fr)}}
+
+/* C3: focus bar is the sticky element in focus mode; the top
+   nav must not stick underneath it. */
+body.focus-mode .top-nav{position:static}
+
+/* C12: hero stats as one honest inline strip under the subhead,
+   not a 2x2 block of big numerals. */
+.page-head{display:block}
+.home-stats{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;
+  margin:20px 0 0;padding-top:14px;border-top:1px solid var(--border);min-width:0}
+.home-stats>div{display:flex;flex-direction:row;align-items:baseline;gap:6px;
+  border-left:0;padding-left:0}
+.home-stats>div+div::before{content:"·";color:var(--muted-foreground);margin-right:8px}
+.home-stats dd{order:1;margin:0;font-size:16px;font-weight:700;letter-spacing:-.01em;
+  font-variant-numeric:tabular-nums;color:var(--foreground)}
+.home-stats dt{order:2;font-size:12px;font-weight:600;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted-foreground)}
+
+/* C14: formula code follows the muted token in both themes. */
+.formula-row code{color:var(--muted-foreground)}
+
+/* C16: shared search-input styling (glossary reuses it instead
+   of an inline style); same focus ring as the company search. */
+.search-input{width:100%;height:44px;padding:0 12px;font:inherit;font-size:14px;
+  color:var(--foreground);background:var(--card);border:1px solid var(--input);
+  border-radius:calc(var(--radius) - 4px)}
+.search-input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.glossary-search-input{margin-bottom:8px}
+
+/* C21: footer as a tidy two-column grid, shortcuts full-width. */
+@media (min-width:900px){
+  footer{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);
+    gap:8px 40px;align-items:start}
+  footer p{margin:0;max-width:none}
+  footer .shortcuts-note{grid-column:1/-1;border-top:1px solid var(--border);
+    padding-top:14px;margin-top:6px}
+}
+
+/* B8: density toggle. Compact tightens card/table/list padding;
+   coarse-pointer 44px targets are explicitly preserved. */
+#density-toggle[aria-pressed="true"]{background:var(--accent);
+  border-color:var(--accent);color:var(--accent-foreground)}
+html[data-density="compact"] .card{padding:14px 16px}
+html[data-density="compact"] #briefing{gap:10px}
+html[data-density="compact"] th,html[data-density="compact"] td{padding:6px 12px 6px 0}
+html[data-density="compact"] .compare-table th,html[data-density="compact"] .compare-table td,
+html[data-density="compact"] .critic-log-table th,html[data-density="compact"] .critic-log-table td{padding:5px 10px}
+html[data-density="compact"] .list li{margin-bottom:4px}
+html[data-density="compact"] .discover-card{padding:10px 12px}
+html[data-density="compact"] .agent-card{padding-top:12px;padding-bottom:12px}
+html[data-density="compact"] .card h3{margin-bottom:8px}
+@media (pointer:coarse){
+  html[data-density="compact"] .btn-secondary,html[data-density="compact"] .btn-primary,
+  html[data-density="compact"] .chip,html[data-density="compact"] #density-toggle,
+  html[data-density="compact"] .discover-card .chip{min-height:44px}
+}
+
+/* Builder 1 dynamic elements. */
+.provisional-banner{margin:0 0 16px;padding:12px 16px;border-radius:var(--radius);
+  background:var(--warning-bg);border:1px solid var(--warning-border);
+  border-left:4px solid var(--warning);color:var(--foreground);font-size:13.5px;line-height:1.55}
+.provisional-banner strong{color:var(--warning)}
+.key-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));
+  gap:12px;margin:0 0 16px}
+.key-stat{border:1px solid var(--border);border-radius:var(--radius);
+  padding:12px 14px;background:var(--card);min-width:0}
+.key-stat dt,.key-stat-label{display:block;font-size:11px;font-weight:700;
+  letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground)}
+.key-stat dd,.key-stat-value{display:block;margin:2px 0 0;font-size:20px;font-weight:700;
+  letter-spacing:-.02em;line-height:1.2;font-variant-numeric:tabular-nums;color:var(--foreground)}
+.pin-tray{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 16px;
+  padding:10px 12px;background:var(--muted);border:1px dashed var(--border);
+  border-radius:var(--radius);font-size:13px;color:var(--muted-foreground)}
+.pin-tray:empty{display:none}
+.note-card textarea{width:100%;min-height:96px;padding:10px 12px;font:inherit;font-size:14px;
+  line-height:1.55;color:var(--foreground);background:var(--background);
+  border:1px solid var(--input);border-radius:calc(var(--radius) - 4px);resize:vertical}
+.note-card textarea:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.claim-filter-input,.claim-text-filter,#claim-filter,.claims-filter input{
+  height:40px;padding:0 12px;font:inherit;font-size:14px;color:var(--foreground);
+  background:var(--card);border:1px solid var(--input);border-radius:calc(var(--radius) - 4px)}
+.claim-filter-input:focus,.claim-text-filter:focus,#claim-filter:focus,.claims-filter input:focus{
+  outline:none;border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.chart-png-btn,.chart-download-btn{min-height:36px;padding:0 12px;font:inherit;
+  font-size:12.5px;font-weight:600;color:var(--foreground);background:transparent;
+  border:1px solid var(--input);border-radius:999px;cursor:pointer}
+.chart-png-btn:hover,.chart-download-btn:hover{background:var(--muted)}
+@media (pointer:coarse){.chart-png-btn,.chart-download-btn{min-height:44px}}
+
+/* C2 + C20: mobile hero and focus bar. */
+@media (max-width:640px){
+  .page-head{padding:20px 0 14px}
+  .page-head h1{font-size:32px;margin-bottom:6px}
+  .page-sub{font-size:14.5px;line-height:1.5}
+  .eyebrow{margin-bottom:4px}
+  /* Stats: one row of four, value over label. */
+  .home-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:8px;margin-top:14px;padding-top:10px}
+  .home-stats>div{flex-direction:column;align-items:flex-start;gap:0;min-width:0}
+  .home-stats>div+div::before{content:none}
+  .home-stats dd{font-size:16px}
+  .home-stats dt{font-size:9.5px;letter-spacing:.02em;overflow-wrap:break-word}
+  /* Explainer below search: #launcher-main is a grid, so order
+     re-sequences auto-placement without moving DOM nodes. */
+  #search-card{order:1}
+  #explainer-card{order:2}
+  #workspace-empty-state{order:3}
+  #watchlist-card{order:4}
+  #calendar-grid-card{order:5}
+  /* Focus status may use two lines during a run instead of
+     truncating to one. */
+  .focus-status{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;
+    -webkit-box-orient:vertical;overflow:hidden}
+}
+@media (max-width:400px){
+  .focus-steps{gap:3px}
+  .focus-steps li{font-size:10px;padding:1px 6px}
+}
+
+/* C6 + C7: print. Cards may break across pages (long claims/
+   story cards no longer leave half-page gaps); only glance,
+   story stats and charts stay whole, headings stay with text. */
+#print-header{display:none}
+@page{margin:18mm}
+@media print{
+  .card{break-inside:auto}
+  #glance-card,#b-story-stats,#b-story-stats>*,.chart-card{break-inside:avoid}
+  h2,h3,h4,.card-head{break-after:avoid}
+  body.focus-mode .page-head{display:none!important}
+  #print-header{display:block;margin:0 0 16px;padding-bottom:10px;
+    border-bottom:2px solid #000;font-size:13px;line-height:1.5;color:#000}
+  #print-header:empty{display:none}
+}

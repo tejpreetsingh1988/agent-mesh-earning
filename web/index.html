@@ -4,27 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earnings Ledger — Verified Earnings Briefings</title>
-<meta name="description" content="Earnings Ledger (earningsbrief.pages.dev): four-agent earnings briefings where Scout finds the SEC filing, Analyst computes the numbers, Critic re-checks every figure, and Writer writes only what passed.">
+<meta name="description" content="Earnings Ledger: four-agent earnings briefings where Scout finds the SEC filing, Analyst computes the numbers, Critic re-checks every figure, and Writer writes only what passed.">
 <meta property="og:title" content="Earnings Ledger — Verified Earnings Briefings">
 <meta property="og:description" content="Pick a company. Four agents find the filing, compute the numbers, re-check every one, and only then write the story. Nothing publishes without the Critic's pass.">
 <meta property="og:url" content="https://earningsbrief.pages.dev/">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
 <meta name="twitter:card" content="summary">
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing."}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing.","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://earningsbrief.pages.dev/?ticker={ticker}"},"query-input":"required name=ticker"}}</script>
 <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261218k">
+<link rel="stylesheet" href="styles.css?v=20261218l">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
 <noscript><p class="noscript-note">Search and live briefings need JavaScript. You can still <a href="companies/">browse the company directory</a>.</p></noscript>
-<div id="bg-particles" aria-hidden="true"></div>
 
 <div class="shell">
   <nav class="top-nav" aria-label="Primary navigation">
@@ -36,7 +36,7 @@
       <a href="./" class="top-nav-link is-active" aria-current="page">Home</a>
       <a href="companies/" class="top-nav-link">Companies</a>
       <a href="#glossary-list" class="top-nav-link" id="nav-glossary-link">Glossary</a>
-      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
 
@@ -50,9 +50,9 @@
     </div>
     <dl class="home-stats" aria-label="Coverage and ground rules">
       <div><dt>companies</dt><dd>169</dd></div>
-      <div><dt>agents per briefing</dt><dd>4</dd></div>
-      <div><dt>source for every figure</dt><dd>SEC filings only</dd></div>
-      <div><dt>price targets</dt><dd>0</dd></div>
+      <div><dt>agents</dt><dd>4</dd></div>
+      <div><dt>figures traced</dt><dd>100%</dd></div>
+      <div><dt>recommendations</dt><dd>0</dd></div>
     </dl>
   </header>
 
@@ -276,6 +276,7 @@
       </section>
 
       <article id="briefing" hidden>
+        <div id="print-header" aria-hidden="true"></div>
         <div class="badges">
           <span id="b-logo"></span>
           <span class="badge badge-primary" id="b-ticker"></span>
@@ -330,6 +331,7 @@
           <button id="briefing-watch" type="button" class="btn-secondary" aria-pressed="false">☆ Watch</button>
           <button id="briefing-claims-csv" type="button" class="btn-secondary">Claims CSV</button>
           <button id="briefing-copy-md" type="button" class="btn-secondary">Copy as Markdown</button>
+          <button id="density-toggle" type="button" class="btn-secondary" aria-pressed="false">Compact</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
         <div id="quarter-picker" class="quarter-picker" hidden role="group" aria-label="Earlier quarters">
@@ -379,7 +381,7 @@
           <div class="table-wrap">
             <table class="critic-log-table" id="b-critic-log">
               <thead>
-                <tr><th scope="col">Check</th><th scope="col">Reported</th><th scope="col">Recomputed</th><th scope="col">Delta</th><th scope="col">Status</th></tr>
+                <tr><th scope="col">Attempt</th><th scope="col">Issues</th><th scope="col">Verdict</th></tr>
               </thead>
               <tbody id="b-critic-log-body"></tbody>
             </table>
@@ -588,12 +590,12 @@
   <section class="card" id="glossary-list" hidden>
     <h2 id="glossary-heading" tabindex="-1">Glossary</h2>
     <label class="label" for="glossary-search">Search glossary</label>
-    <input id="glossary-search" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. margin, EPS, free cash flow" style="width:100%;height:44px;padding:0 12px;font:inherit;color:var(--foreground);background:var(--muted);border:1px solid var(--input);border-radius:12px;margin-bottom:8px">
+    <input id="glossary-search" class="search-input glossary-search-input" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. margin, EPS, free cash flow">
     <p class="meta" id="glossary-count" role="status" aria-live="polite"></p>
     <dl class="glossary" id="glossary-items"></dl>
   </section>
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218k"></script>
+<script defer src="app.js?v=20261218l"></script>
 </body>
 </html>
