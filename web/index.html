@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-CA" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,14 +20,14 @@
 <meta name="theme-color" id="theme-color" content="#0a0a0c">
 <link rel="canonical" href="https://earningsbrief.pages.dev/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing.","potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://earningsbrief.pages.dev/?ticker={ticker}"},"query-input":"required name=ticker"}}</script>
-<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261219a">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219a">
+<link rel="stylesheet" href="styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
   <link rel="manifest" href="manifest.webmanifest">
+<script>/* Legacy anchors -> real routes (IA split): hash never reaches the server, so shim here. Briefing params keep in-page behaviour. */try{var _h=location.hash,_p=new URLSearchParams(location.search);if(!_p.get("ticker")&&!_p.get("sample")&&!_p.get("compare")){var _r={"#calendar-grid-card":"calendar","#glossary-list":"glossary","#methodology":"methodology","#data-third-parties":"methodology#data-third-parties"}[_h];if(_r)location.replace(_r);}}catch(e){}</script>
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
@@ -43,8 +43,10 @@
     <div class="top-nav-links">
       <a href="./" class="top-nav-link nav-home is-active" aria-current="page">Home</a>
       <a href="companies/" class="top-nav-link">Companies</a>
-      <a href="#calendar-grid-card" class="top-nav-link">Calendar</a>
-      <a href="#glossary-list" class="top-nav-link" id="nav-glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</a>
+      <a href="calendar" class="top-nav-link">Calendar</a>
+      <a href="compare" class="top-nav-link">Compare</a>
+      <a href="watchlist" class="top-nav-link">Watchlist</a>
+      <a href="glossary" class="top-nav-link" id="nav-glossary-link">Glossary</a>
       <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
@@ -61,7 +63,7 @@
       <div class="hero-preview-head" aria-hidden="true">
         <span class="tag tag-amber">Illustrative sample</span>
         <span class="hero-preview-ticker">AAPL &middot; sample briefing</span>
-        <span class="tag tag-green">Critic approved</span>
+        <span class="tag tag-gray">Layout preview</span>
       </div>
       <p class="hero-preview-verdict" aria-hidden="true">Revenue grew, margins held &mdash; and every figure was re-checked before the story was written.</p>
       <dl class="hero-preview-stats" aria-hidden="true">
@@ -70,7 +72,7 @@
         <div><dt>EPS vs consensus</dt><dd>+$0.05</dd></div>
       </dl>
       <svg class="hero-preview-spark" viewBox="0 0 320 56" preserveAspectRatio="none" aria-hidden="true" focusable="false"><defs><linearGradient id="hero-spark-grad" x1="0" x2="1"><stop offset="0" stop-color="#2dd4bf"/><stop offset=".55" stop-color="#60a5fa"/><stop offset="1" stop-color="#a78bfa"/></linearGradient></defs><polyline points="0,44 40,40 80,42 120,32 160,34 200,24 240,26 280,15 320,10" fill="none" stroke="url(#hero-spark-grad)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      <p class="hero-preview-caption">Illustrative sample &mdash; figures above are placeholders, not AAPL results. A real briefing traces every number to its filing. 169 companies &middot; 4 agents &middot; no recommendations.</p>
+      <p class="hero-preview-caption">Sample layout with placeholder figures &mdash; not AAPL results, and nothing in this preview was Critic-checked. A real briefing traces every number to its filing. 169 companies &middot; 4 agents &middot; no recommendations.</p>
       <a class="hero-preview-cta" href="?sample=AAPL">Open the sample briefing &rarr;</a>
     </div>
   </header>
@@ -92,7 +94,7 @@
   <section class="card search-card launcher-block" id="search-card" tabindex="-1">
     <div class="search-command">
       <label class="label" for="company-search">Search by company name or ticker</label>
-      <form id="search-form" method="get" action="./" onsubmit="return false">
+      <form id="search-form" method="get" action="./">
       <div class="search-row">
         <span class="search-input-wrap">
           <input id="company-search" name="ticker" aria-keyshortcuts="/ Meta+K Control+K" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Apple, Nvidia, Costco, or GOOGL">
@@ -164,7 +166,7 @@
   <section id="pre-earnings-pack" class="card pre-earnings" hidden aria-label="Pre-earnings pack"></section>
 
   <section class="card launcher-block" id="calendar-grid-card">
-    <div class="card-head"><h2>Reporting calendar</h2><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
+    <div class="card-head"><h2>Reporting calendar</h2><a class="meta" href="calendar">Open full calendar &rarr;</a><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
     <div id="calendar-grid"><div class="cal-skeleton" role="status" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
     <p class="meta cal-legend">Timing: <span class="cal-legend-dot cal-bmo"></span> before market open · <span class="cal-legend-dot cal-amc"></span> after market close (ET). Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
@@ -388,7 +390,7 @@
           <button id="briefing-audio" type="button" class="btn-secondary action-export" aria-pressed="false">▶ ~1-minute brief</button>
           <button id="reader-toggle" type="button" class="btn-secondary action-export">Reader: normal</button>
           <button id="density-toggle" type="button" class="btn-secondary action-export" aria-pressed="false">Compact</button>
-          <button id="action-print" type="button" class="btn-secondary action-export" onclick="window.print()">Print briefing</button>
+          <button id="action-print" type="button" class="btn-secondary action-export">Print briefing</button>
           <span id="briefing-copy-status" class="visually-hidden" role="status" aria-live="polite"></span>
         </div>
         <div id="layout-templates" class="layout-templates" role="group" aria-label="Layout template">
@@ -656,7 +658,7 @@
        no new page. -->
   <section class="card" id="glossary-list" hidden>
     <noscript><style>#glossary-list{display:block!important}</style><p class="meta">Glossary definitions load with JavaScript. Without it, you can still <a href="companies/">browse the company directory</a> or read the <a href="#methodology">methodology</a>.</p></noscript>
-    <h2 id="glossary-heading" tabindex="-1">Glossary</h2>
+    <h2 id="glossary-heading" tabindex="-1">Glossary</h2><p class="meta">Full glossary with a link per term: <a href="glossary">earningsbrief.pages.dev/glossary</a></p>
     <label class="label" for="glossary-search">Search glossary</label>
     <input id="glossary-search" class="search-input glossary-search-input" type="search" enterkeyhint="search" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="e.g. margin, EPS, free cash flow">
     <p class="meta" id="glossary-count" role="status" aria-live="polite"></p>
@@ -666,40 +668,8 @@
   <section class="card methodology" id="methodology" aria-labelledby="methodology-heading">
     <p class="eyebrow">How this works</p>
     <h2 id="methodology-heading">Methodology &amp; trust</h2>
-    <p class="body-text">Last updated <time datetime="2026-12-18">December 18, 2026</time>. Earnings Ledger is an educational demo, not investment advice: no recommendations, no price targets.</p>
-    <div class="methodology-grid">
-      <div>
-        <h3>Sources, section by section</h3>
-        <ul class="list">
-          <li><strong>Verified claims, trend, funnel:</strong> SEC filings (10-Q/10-K and earnings releases) fetched by Scout; every figure names its period and formula.</li>
-          <li><strong>Story:</strong> prose over the verified claims and the earnings-call transcript only &mdash; no number enters the story unless it traces to a claim.</li>
-          <li><strong>EPS vs consensus:</strong> reported EPS against the consensus source cited in the briefing, with the EPS basis (GAAP/non-GAAP, diluted) named and never mixed.</li>
-          <li><strong>Calendar:</strong> expected report dates from the Nasdaq earnings calendar; dates can move and are labelled expected.</li>
-          <li><strong>Ownership:</strong> insider trades from SEC Form 4 via Nasdaq; fund holdings from 13F filings via Nasdaq; politician trades from Veridion Markets, based on official government filings, amounts as disclosed ranges.</li>
-          <li><strong>Dividends &amp; yield:</strong> Nasdaq dividend history and SEC filing cash-flow figures; past payments only, never a promise.</li>
-          <li><strong>News &amp; fine print:</strong> headlines are publishers&rsquo; words, not verified data; fine-print items quote the filings and are not Critic-verified.</li>
-          <li><strong>Macro, FX &amp; regulatory context:</strong> CPI and unemployment from the U.S. Bureau of Labor Statistics, average Treasury interest rates from Treasury FiscalData, exchange rates from the ECB via Frankfurter, and keyword-matched documents from the Federal Register. Each is labelled with its source and as-of date, cached in your browser (6&ndash;12 hours), and is context only &mdash; never Critic-verified and never part of a claim. Derived figures (real growth, rounding intervals) show their formula and assumptions.</li>
-        </ul>
-      </div>
-      <div>
-        <h3>What the Critic checks</h3>
-        <ul class="list">
-          <li>Recomputes growth, margins, and beat/miss arithmetic independently from the filed period totals.</li>
-          <li>Checks each claim&rsquo;s period, units, and EPS basis against its source before the Writer drafts.</li>
-          <li>Flags anything that does not trace instead of smoothing it over; a failed check blocks or withholds the affected claim.</li>
-        </ul>
-        <h3>Limits worth knowing</h3>
-        <ul class="list">
-          <li><strong>Consensus</strong> is a third-party estimate snapshot; it can be stale, revised, or based on few analysts.</li>
-          <li><strong>13F holdings</strong> are quarterly and can be up to 45 days stale by construction; politician filings can lag trades by up to 45 days.</li>
-          <li><strong>Expected dates</strong> (calendar, next dividend) are schedules, not guarantees, and can change without notice here.</li>
-          <li>Sample briefings use illustrative placeholder figures, labelled as such, never real results.</li>
-        </ul>
-      </div>
-    </div>
-    <h3 id="data-third-parties">Data &amp; third parties</h3>
-    <p class="body-text">Your watchlist, saved briefings, theme choice, and recent searches are stored only in this browser&rsquo;s local storage &mdash; they are not uploaded. Two things do leave the device: the search query and picked ticker are logged to a shared search log that powers the &ldquo;Most searched&rdquo; list (shared across all visitors), and briefing runs send the ticker to the agent services that fetch filings. Loading this page also contacts third parties: Parqet (company logos, served from assets.parqet.com &mdash; the request URL contains the ticker symbol, and Parqet sees your IP address and browser user-agent as with any image load; referrer is suppressed), Veridion Markets (politician trades), Nasdaq (calendar, dividends, ownership data), Google Fonts (typefaces), and jsDelivr (the Chart.js library). Opening a briefing also contacts the Bureau of Labor Statistics, Treasury FiscalData, Frankfurter (exchange rates), and the Federal Register (the company name is sent as a search keyword). Each sees the request your browser makes to it, as with any website.</p>
-    <p class="body-text"><strong>Search-log statistics are public:</strong> the shared search log&rsquo;s aggregate counts power the &ldquo;Most searched&rdquo; list shown to every visitor, so which tickers are searched most is visible to anyone. Only the query text, picked ticker, and timestamp are logged &mdash; do not type anything private into company search.</p>
+    <p class="body-text">Scout finds the SEC filing, Analyst computes, Critic re-checks every figure, Writer writes only what passed. External context (macro, FX, regulatory, FINRA) is labelled with source and as-of date and is never Critic-verified. Educational demo, not investment advice: no recommendations, no price targets.</p>
+    <p class="body-text"><a href="methodology">Read the full methodology</a> — sources section by section, what the Critic checks, limits, and <a href="methodology#data-third-parties" id="data-third-parties">data &amp; third parties</a>.</p>
   </section>
 
   <footer>
@@ -710,8 +680,8 @@
     <p class="footer-credit footer-credit--demoted">Interface built on the shadcn/ui design system (MIT) — forked at
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
-    <a href="companies/">Browse the company directory</a> &middot; <a href="#calendar-grid-card">Reporting calendar</a> &middot; <a href="#methodology">Methodology &amp; data</a> &middot; <a href="#glossary-list">Glossary</a> · Built for educational verification demos.</p>
-    <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K search · ? all shortcuts.
+    <a href="companies/">Companies</a> &middot; <a href="calendar">Calendar</a> &middot; <a href="compare">Compare</a> &middot; <a href="watchlist">Watchlist</a> &middot; <a href="glossary">Glossary</a> &middot; <a href="methodology">Methodology &amp; data</a> · Built for educational verification demos.</p>
+    <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K command palette · j/k move between claims · ? all shortcuts.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
     <details class="data-manager-wrap"><summary>Your data on this device</summary><div id="data-manager"></div><p class="meta">The items above (watchlist, saved briefings, theme, recent searches) live only in this browser&rsquo;s local storage and are not uploaded. Separately, search queries and picked tickers are logged to a shared search log for &ldquo;Most searched&rdquo;, and page loads contact Parqet (logos), Veridion, Nasdaq, Google Fonts, and jsDelivr &mdash; see <a href="#data-third-parties">Data &amp; third parties</a>.</p></details>
@@ -723,11 +693,14 @@
   <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
   <ul>
     <li><kbd>/</kbd> Focus company search</li>
-    <li><kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd> Focus company search</li>
+    <li><kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd> Command palette (run, jump, act)</li>
+    <li><kbd>j</kbd> / <kbd>k</kbd> Next / previous verified claim</li>
     <li><kbd>Esc</kbd> Close popover / results, then leave focus mode (locked while a run is running)</li>
     <li><kbd>?</kbd> Open this shortcuts dialog</li>
-    <li><kbd>g</kbd> then <kbd>c</kbd> Go to reporting calendar</li>
-    <li><kbd>g</kbd> then <kbd>g</kbd> Open glossary</li>
+    <li><kbd>g</kbd> then <kbd>c</kbd> Reporting calendar page</li>
+    <li><kbd>g</kbd> then <kbd>g</kbd> Glossary page</li>
+    <li><kbd>g</kbd> then <kbd>w</kbd> Watchlist page</li>
+    <li><kbd>g</kbd> then <kbd>m</kbd> Methodology page</li>
     <li><kbd>g</kbd> then <kbd>h</kbd> Go home / launcher</li>
     <li><kbd>p</kbd> Pin / unpin the focused claim</li>
     <li><kbd>c</kbd> Copy the focused claim with its derivation</li>
@@ -735,6 +708,6 @@
   </ul>
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
-<script defer src="app.js?v=20261219a"></script>
+<script defer src="app.js?v=20261219b"></script>
 </body>
 </html>

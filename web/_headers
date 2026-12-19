@@ -1,0 +1,6 @@
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://assets.parqet.com; connect-src 'self' https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev https://mesh-search-log-proof.tejpreetsingh1988.workers.dev https://ns-cc6b2129-061a-495e-bfa6-d2a47919f37a.search.ai.cloudflare.com https://api.bls.gov https://api.fiscaldata.treasury.gov https://api.frankfurter.dev https://www.federalregister.gov https://www.veridionmarkets.com https://cdn.finra.org https://cdn.jsdelivr.net; worker-src 'self' blob:; manifest-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Cross-Origin-Opener-Policy: same-origin

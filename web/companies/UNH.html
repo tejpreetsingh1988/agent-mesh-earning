@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-CA" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,8 +20,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261219a">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261219a">
+<link rel="stylesheet" href="../styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261219b">
 <link rel="manifest" href="../manifest.webmanifest">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"UNH","item":"https://earningsbrief.pages.dev/companies/UNH"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/UBER">
@@ -72,7 +72,10 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
     <div class="top-nav-links">
       <a href="../" class="top-nav-link nav-home">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
-      <a href="../#glossary-list" class="top-nav-link nav-glossary">Glossary</a>
+      <a href="../calendar" class="top-nav-link">Calendar</a>
+      <a href="../compare" class="top-nav-link">Compare</a>
+      <a href="../watchlist" class="top-nav-link">Watchlist</a>
+      <a href="../glossary" class="top-nav-link nav-glossary">Glossary</a>
       <button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
       <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
@@ -91,7 +94,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <span class="logo-initials logo-dir" aria-hidden="true">UN</span>
       <div>
         <h1>UnitedHealth Group Incorporated (UNH)</h1>
-        <p class="meta" style="margin:2px 0 0">Listed in static directory order (not live market capitalization); briefings trace figures to SEC filings — see <a href="../#methodology">methodology</a></p>
+        <p class="meta" style="margin:2px 0 0">Listed in static directory order (not live market capitalization); briefings trace figures to SEC filings — see <a href="../methodology">methodology</a></p>
       </div>
     </div>
 
@@ -133,8 +136,8 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
   <footer>
     <nav aria-label="Explore Earnings Ledger"><ul class="company-footer-links">
       <li><a href="./">Company directory</a></li>
-      <li><a href="../#calendar-grid-card">Earnings calendar</a></li>
-      <li><a href="../#glossary-list">Glossary</a></li>
+      <li><a href="../calendar">Earnings calendar</a></li>
+      <li><a href="../glossary">Glossary</a></li>
       <li><a href="../?sample=UNH">Sample UNH briefing (illustrative figures)</a></li>
     </ul></nav>
     <p>Educational demo, not investment advice. No buy, sell, or hold recommendations or price targets.</p>

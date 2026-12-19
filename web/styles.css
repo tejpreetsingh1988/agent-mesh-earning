@@ -3122,3 +3122,16 @@ body[data-reader="2"] #sec-story,body[data-reader="2"] #sec-fineprint{font-size:
 .heat-table th[scope="row"],.heat-table thead th:first-child{position:sticky;left:0;z-index:1;background:var(--card,var(--background,#111));text-align:left}
 @media print{#sec-el3 .el3-macro{break-inside:avoid}}
 @media (forced-colors:active){.el3-meter>span{forced-color-adjust:none}}
+
+/* IA split round: route pages, nav scroll, content-visibility, print */
+.top-nav-links{overflow-x:auto;scrollbar-width:none}
+.top-nav-links::-webkit-scrollbar{display:none}
+.breadcrumb{padding:.5rem 0}
+@supports (content-visibility:auto){
+  @media screen{
+    #sec-novel,#sec-el3,#sec-funnel,#sec-critic-log,#sec-trend-table,#sec-drivers,#sec-kpis,#sec-fineprint,#sec-market,#sec-past-reactions,#sec-watch,#sec-filings,#sec-news,#methodology{content-visibility:auto;contain-intrinsic-size:auto 600px}
+    #sec-novel:focus-within,#sec-el3:focus-within{content-visibility:visible}
+  }
+}
+.el3-ledger{margin-top:.75rem}
+@media print{.top-nav,.breadcrumb,.copy-link-btn{display:none!important}}

@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Methodology — Earnings Ledger</title>
+<meta name="description" content="How Earnings Ledger verifies earnings figures: sources section by section, what the Critic checks, limits, and data & third parties.">
+
+<meta property="og:title" content="Methodology — Earnings Ledger">
+<meta property="og:description" content="How Earnings Ledger verifies earnings figures: sources section by section, what the Critic checks, limits, and data & third parties.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/methodology">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta name="twitter:title" content="Methodology — Earnings Ledger">
+<meta name="twitter:description" content="How Earnings Ledger verifies earnings figures: sources section by section, what the Critic checks, limits, and data & third parties.">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/methodology">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
+<link rel="stylesheet" href="styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Methodology</span></nav>
+<main id="main-content" tabindex="-1">
+<section class="card methodology">
+    <p class="eyebrow">How this works</p>
+    <h1 id="methodology-heading">Methodology &amp; trust</h1>
+    <p class="body-text">Last updated <time datetime="2026-12-18">December 18, 2026</time>. Earnings Ledger is an educational demo, not investment advice: no recommendations, no price targets.</p>
+    <div class="methodology-grid">
+      <div>
+        <h2 id="sources">Sources, section by section</h2>
+        <ul class="list">
+          <li><strong>Verified claims, trend, funnel:</strong> SEC filings (10-Q/10-K and earnings releases) fetched by Scout; every figure names its period and formula.</li>
+          <li><strong>Story:</strong> prose over the verified claims and the earnings-call transcript only &mdash; no number enters the story unless it traces to a claim.</li>
+          <li><strong>EPS vs consensus:</strong> reported EPS against the consensus source cited in the briefing, with the EPS basis (GAAP/non-GAAP, diluted) named and never mixed.</li>
+          <li><strong>Calendar:</strong> expected report dates from the Nasdaq earnings calendar; dates can move and are labelled expected.</li>
+          <li><strong>Ownership:</strong> insider trades from SEC Form 4 via Nasdaq; fund holdings from 13F filings via Nasdaq; politician trades from Veridion Markets, based on official government filings, amounts as disclosed ranges.</li>
+          <li><strong>Dividends &amp; yield:</strong> Nasdaq dividend history and SEC filing cash-flow figures; past payments only, never a promise.</li>
+          <li><strong>News &amp; fine print:</strong> headlines are publishers&rsquo; words, not verified data; fine-print items quote the filings and are not Critic-verified.</li>
+          <li><strong>Macro, FX &amp; regulatory context:</strong> CPI and unemployment from the U.S. Bureau of Labor Statistics, average Treasury interest rates from Treasury FiscalData, exchange rates from the ECB via Frankfurter, keyword-matched documents from the Federal Register, and — only when you press its button — daily short-sale volume from FINRA Reg SHO files (flow, not short interest). Each is labelled with its source and as-of date, cached in your browser (6&ndash;12 hours), and is context only &mdash; never Critic-verified and never part of a claim. Derived figures (real growth, rounding intervals) show their formula and assumptions.</li>
+        </ul>
+      </div>
+      <div>
+        <h2 id="critic">What the Critic checks</h2>
+        <ul class="list">
+          <li>Recomputes growth, margins, and beat/miss arithmetic independently from the filed period totals.</li>
+          <li>Checks each claim&rsquo;s period, units, and EPS basis against its source before the Writer drafts.</li>
+          <li>Flags anything that does not trace instead of smoothing it over; a failed check blocks or withholds the affected claim.</li>
+        </ul>
+        <h2 id="limits">Limits worth knowing</h2>
+        <ul class="list">
+          <li><strong>Consensus</strong> is a third-party estimate snapshot; it can be stale, revised, or based on few analysts.</li>
+          <li><strong>13F holdings</strong> are quarterly and can be up to 45 days stale by construction; politician filings can lag trades by up to 45 days.</li>
+          <li><strong>Expected dates</strong> (calendar, next dividend) are schedules, not guarantees, and can change without notice here.</li>
+          <li>Sample briefings use illustrative placeholder figures, labelled as such, never real results.</li>
+        </ul>
+      </div>
+    </div>
+    <h2 id="data-third-parties">Data &amp; third parties</h2>
+    <p class="body-text">Your watchlist, saved briefings, theme choice, and recent searches are stored only in this browser&rsquo;s local storage &mdash; they are not uploaded. Two things do leave the device: the search query and picked ticker are logged to a shared search log that powers the &ldquo;Most searched&rdquo; list (shared across all visitors), and briefing runs send the ticker to the agent services that fetch filings. Loading this page also contacts third parties: Parqet (company logos, served from assets.parqet.com &mdash; the request URL contains the ticker symbol, and Parqet sees your IP address and browser user-agent as with any image load; referrer is suppressed), Veridion Markets (politician trades), Nasdaq (calendar, dividends, ownership data), Google Fonts (typefaces), and jsDelivr (the Chart.js library). Opening a briefing also contacts the Bureau of Labor Statistics, Treasury FiscalData, Frankfurter (exchange rates), the Federal Register (the company name is sent as a search keyword), and FINRA's public file CDN (only on the short-volume button press). The Calendar, Glossary, Methodology, Watchlist and Compare pages are static routes; Watchlist and Compare read only this browser's local storage. Each sees the request your browser makes to it, as with any website.</p>
+    <p class="body-text"><strong>Search-log statistics are public:</strong> the shared search log&rsquo;s aggregate counts power the &ldquo;Most searched&rdquo; list shown to every visitor, so which tickers are searched most is visible to anyone. Only the query text, picked ticker, and timestamp are logged &mdash; do not type anything private into company search.</p>
+  <h2 id="source-health">External source health on this device</h2><p class="body-text">Last successful fetch per external context source, from this browser's cache — this device only, not global uptime.</p><ul class="list" id="source-health-list"><li>Checking caches…</li></ul></section>
+</main>
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script>
+(function(){var b=document.getElementById("theme-toggle");function sync(){var d=document.documentElement.dataset.theme==="dark";b.setAttribute("aria-pressed",String(d));b.setAttribute("aria-label",d?"Light mode":"Dark mode");}sync();b.addEventListener("click",function(){var n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("ame_theme_v2",n);}catch(e){}var m=document.getElementById("theme-color");if(m)m.content=n==="dark"?"#0a0a0c":"#f7f7f5";sync();});var c=document.getElementById("copy-link-btn");c.addEventListener("click",function(){var s=document.getElementById("copy-link-status");function done(ok){s.textContent=ok?"Link copied.":"Copy failed — copy the address bar URL.";}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(function(){done(true);},function(){done(false);});else done(false);});})();
+</script>
+<script>(function(){var rows=[["BLS CPI/unemployment + Treasury","el3:macro:v2"],["Frankfurter FX (ECB)","el3:fx:v2"]];var ul=document.getElementById("source-health-list");function age(ms){var m=Math.round(ms/60000);return m<60?m+" min ago":Math.round(m/60)+" h ago";}ul.innerHTML=rows.map(function(r){try{var e=JSON.parse(localStorage.getItem(r[1])||"null");if(e&&e.at&&e.data&&!e.data.error)return "<li><strong>"+r[0]+"</strong> — cached "+age(Date.now()-e.at)+"</li>";if(e&&e.data&&e.data.error)return "<li><strong>"+r[0]+"</strong> — last fetch failed; retry is rate-limited by design</li>";}catch(x){}return "<li><strong>"+r[0]+"</strong> — not fetched on this device yet (open a briefing)</li>";}).join("");})();</script>
+</body>
+</html>

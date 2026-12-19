@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="dark">
+<html lang="en-CA" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -15,8 +15,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="/styles.css?v=20261219a">
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261219a">
+<link rel="stylesheet" href="/styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261219b">
 <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body class="page-404">
@@ -30,7 +30,10 @@
     <div class="top-nav-links">
       <a href="/" class="top-nav-link nav-home">Home</a>
       <a href="/companies/" class="top-nav-link">Companies</a>
-      <a href="/#calendar-grid-card" class="top-nav-link">Calendar</a>
+      <a href="/calendar" class="top-nav-link">Calendar</a>
+      <a href="/compare" class="top-nav-link">Compare</a>
+      <a href="/watchlist" class="top-nav-link">Watchlist</a>
+      <a href="/glossary" class="top-nav-link">Glossary</a>
       <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
   </nav>
@@ -69,5 +72,7 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
 });
 syncThemeBtn();
 </script>
+<div id="nf-suggest" role="status" aria-live="polite"></div>
+<script>(function(){var seg=location.pathname.split("/").filter(Boolean).pop()||"";var q=decodeURIComponent(seg).toUpperCase().replace(/\.HTML$/,"");if(!q||q.length<2)return;fetch("/companies/companies.json").then(function(r){return r.json();}).then(function(dir){function dist(a,b){var m=[];for(var i=0;i<=b.length;i++)m[i]=[i];for(var j=0;j<=a.length;j++)m[0][j]=j;for(i=1;i<=b.length;i++)for(j=1;j<=a.length;j++)m[i][j]=Math.min(m[i-1][j]+1,m[i][j-1]+1,m[i-1][j-1]+(a[j-1]===b[i-1]?0:1));return m[b.length][a.length];}var hits=dir.map(function(c){return{t:c.ticker,n:c.name,d:dist(q,String(c.ticker).toUpperCase())};}).filter(function(x){return x.d<=2||x.n.toUpperCase().indexOf(q)>-1;}).sort(function(a,b){return a.d-b.d;}).slice(0,5);if(hits.length)document.getElementById("nf-suggest").innerHTML="<p>Did you mean: "+hits.map(function(x){return '<a href="/?ticker='+encodeURIComponent(x.t)+'"><strong>'+x.t+"</strong> "+x.n.replace(/</g,"&lt;")+"</a>";}).join(" · ")+"</p>";}).catch(function(){});})();</script>
 </body>
 </html>

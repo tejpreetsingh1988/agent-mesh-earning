@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calendar — Earnings Ledger</title>
+<meta name="description" content="Expected earnings report dates this week for 169 large-cap companies, with watchlist stars and .ics export.">
+
+<meta property="og:title" content="Calendar — Earnings Ledger">
+<meta property="og:description" content="Expected earnings report dates this week for 169 large-cap companies, with watchlist stars and .ics export.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/calendar">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta name="twitter:title" content="Calendar — Earnings Ledger">
+<meta name="twitter:description" content="Expected earnings report dates this week for 169 large-cap companies, with watchlist stars and .ics export.">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/calendar">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
+<link rel="stylesheet" href="styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link is-active" aria-current="page">Calendar</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Calendar</span></nav>
+<main id="main-content" tabindex="-1">
+<section class="card"><p class="eyebrow">Reporting calendar</p><h1>Who reports this week</h1>
+<p class="body-text">Expected report dates for the 169-company directory, from the Nasdaq earnings calendar via the Earnings Ledger calendar service. Dates can change — they are labelled expected, never guaranteed. Click a company to run its verified briefing; star it to watch it.</p>
+<div class="cal-nav"><button type="button" class="btn-secondary" id="cal-prev">‹ Prev week</button><strong id="cal-title">Loading…</strong><button type="button" class="btn-secondary" id="cal-next">Next week ›</button><button type="button" class="btn-secondary" id="cal-this">This week</button></div>
+<p><label><input type="checkbox" id="cal-watch-only"> Watchlist only</label> <button type="button" class="btn-secondary" id="cal-ics">Download .ics (shown)</button> <span class="meta" id="cal-count" role="status" aria-live="polite"></span></p>
+<div id="cal-out" aria-busy="true"><p class="meta">Loading calendar…</p></div>
+<p class="meta">Timing: BMO = before market open, AMC = after market close (Eastern). No timing shown means the source did not state one — never guessed. <a href="./#calendar-grid-card">Week grid on the home page</a> · <a href="watchlist">Your watchlist</a></p></section>
+</main>
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script>
+(function(){var b=document.getElementById("theme-toggle");function sync(){var d=document.documentElement.dataset.theme==="dark";b.setAttribute("aria-pressed",String(d));b.setAttribute("aria-label",d?"Light mode":"Dark mode");}sync();b.addEventListener("click",function(){var n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("ame_theme_v2",n);}catch(e){}var m=document.getElementById("theme-color");if(m)m.content=n==="dark"?"#0a0a0c":"#f7f7f5";sync();});var c=document.getElementById("copy-link-btn");c.addEventListener("click",function(){var s=document.getElementById("copy-link-status");function done(ok){s.textContent=ok?"Link copied.":"Copy failed — copy the address bar URL.";}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(function(){done(true);},function(){done(false);});else done(false);});})();
+</script>
+<script>
+(function(){
+var ORCH="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev";
+var out=document.getElementById("cal-out"),title=document.getElementById("cal-title"),count=document.getElementById("cal-count");
+var dir={},days=[],monday=null;
+function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function watch(){try{var v=JSON.parse(localStorage.getItem("el:watchlist")||"[]");return Array.isArray(v)?v:[];}catch(e){return[];}}
+function todayNY(){try{return new Intl.DateTimeFormat("en-CA",{timeZone:"America/New_York",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());}catch(e){return new Date().toISOString().slice(0,10);}}
+function mondayOf(iso){var d=new Date(iso+"T00:00:00");d.setDate(d.getDate()-((d.getDay()+6)%7));return d.toISOString().slice(0,10);}
+function shift(iso,n){var d=new Date(iso+"T00:00:00");d.setDate(d.getDate()+n*7);return d.toISOString().slice(0,10);}
+function fmt(iso){return new Date(iso+"T00:00:00").toLocaleDateString("en-CA",{weekday:"long",month:"long",day:"numeric",year:"numeric"});}
+function shown(){var w=watch(),only=document.getElementById("cal-watch-only").checked;
+ return days.map(function(day){return{date:day.date,error:day.error,rows:(day.rows||[]).filter(function(r){var t=String(r.ticker||"").toUpperCase();return dir[t]&&(!only||w.indexOf(t)>-1);})};});}
+function paint(){var w=watch(),sd=shown(),n=0,allErr=sd.length&&sd.every(function(d){return d.error;});
+ title.textContent="Week of "+fmt(monday);
+ if(allErr){out.innerHTML='<p role="status">The upstream Nasdaq earnings feed is unavailable for this week. <a href="./">Search any company</a> to run a briefing directly.</p>';count.textContent="";out.setAttribute("aria-busy","false");return;}
+ var html=sd.filter(function(d){return d.rows.length||d.error;}).map(function(day){
+  if(day.error)return "<h2>"+esc(fmt(day.date))+'</h2><p class="meta">Unavailable for this day.</p>';
+  n+=day.rows.length;
+  return "<h2>"+esc(fmt(day.date))+(day.date===todayNY()?" · today":"")+"</h2><ul class=\"list\">"+day.rows.map(function(r){
+   var t=String(r.ticker||"").toUpperCase(),on=w.indexOf(t)>-1;
+   var time=r.time==="before"?" · BMO (ET)":r.time==="after"?" · AMC (ET)":" · time TBA";
+   return '<li><button type="button" class="cal-star" data-star="'+esc(t)+'" aria-pressed="'+on+'" aria-label="'+(on?"Remove ":"Add ")+esc(t)+(on?" from":" to")+' watchlist">'+(on?"★":"☆")+'</button> <a href="./?ticker='+encodeURIComponent(t)+'"><strong>'+esc(t)+"</strong> "+esc(dir[t]||r.name||t)+"</a><span class=\"meta\">"+time+"</span> · <a href=\"companies/"+encodeURIComponent(t)+'\">company page</a></li>';
+  }).join("")+"</ul>";}).join("");
+ out.innerHTML=html||'<p role="status">No directory companies report this week'+(document.getElementById("cal-watch-only").checked?" on your watchlist":"")+'.</p>';
+ count.textContent=n+" reporting (directory companies, expected dates)";
+ out.setAttribute("aria-busy","false");
+ out.querySelectorAll("[data-star]").forEach(function(b){b.addEventListener("click",function(){var t=b.dataset.star,list=watch();list=list.indexOf(t)>-1?list.filter(function(x){return x!==t;}):list.concat(t).slice(-50);try{localStorage.setItem("el:watchlist",JSON.stringify(list));}catch(e){}paint();});});
+}
+function load(){out.setAttribute("aria-busy","true");title.textContent="Loading…";
+ Promise.all([fetch(ORCH+"/calendar?week="+monday).then(function(r){if(!r.ok)throw 0;return r.json();}),
+  fetch("companies/companies.json").then(function(r){return r.json();}).catch(function(){return[];})])
+ .then(function(res){days=res[0].days||[];dir={};(res[1]||[]).forEach(function(c){dir[String(c.ticker).toUpperCase()]=c.name;});paint();})
+ .catch(function(){out.innerHTML='<p role="status">Calendar feed unreachable right now. <a href="./">Search a company</a> instead.</p>';title.textContent="Week of "+fmt(monday);out.setAttribute("aria-busy","false");});}
+monday=mondayOf(todayNY());
+document.getElementById("cal-prev").addEventListener("click",function(){monday=shift(monday,-1);load();});
+document.getElementById("cal-next").addEventListener("click",function(){monday=shift(monday,1);load();});
+document.getElementById("cal-this").addEventListener("click",function(){monday=mondayOf(todayNY());load();});
+document.getElementById("cal-watch-only").addEventListener("change",paint);
+document.getElementById("cal-ics").addEventListener("click",function(){
+ var lines=["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Earnings Ledger//Calendar//EN"];
+ shown().forEach(function(day){day.rows.forEach(function(r){var t=String(r.ticker||"").toUpperCase(),d=day.date.replace(/-/g,"");
+  var end=new Date(day.date+"T00:00:00");end.setDate(end.getDate()+1);
+  lines.push("BEGIN:VEVENT","UID:"+t+"-"+d+"@earningsbrief.pages.dev","DTSTAMP:"+new Date().toISOString().replace(/[-:]/g,"").split(".")[0]+"Z","DTSTART;VALUE=DATE:"+d,"DTEND;VALUE=DATE:"+end.toISOString().slice(0,10).replace(/-/g,""),"SUMMARY:"+t+" earnings (expected)","DESCRIPTION:Expected report date via Nasdaq calendar; can change. Briefing: https://earningsbrief.pages.dev/?ticker="+t,"END:VEVENT");});});
+ lines.push("END:VCALENDAR");
+ var a=document.createElement("a");a.href=URL.createObjectURL(new Blob([lines.join("\r\n")],{type:"text/calendar"}));a.download="earnings-calendar.ics";a.click();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);});
+load();
+})();
+</script>
+</body>
+</html>

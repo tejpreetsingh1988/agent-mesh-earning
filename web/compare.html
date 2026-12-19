@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Compare — Earnings Ledger</title>
+<meta name="description" content="Compare two or three verified earnings briefings side by side, every figure traced to its SEC filing.">
+<meta name="robots" content="noindex">
+<meta property="og:title" content="Compare — Earnings Ledger">
+<meta property="og:description" content="Compare two or three verified earnings briefings side by side, every figure traced to its SEC filing.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/compare">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.svg">
+<meta name="twitter:title" content="Compare — Earnings Ledger">
+<meta name="twitter:description" content="Compare two or three verified earnings briefings side by side, every figure traced to its SEC filing.">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/compare">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
+<link rel="stylesheet" href="styles.css?v=20261219b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219b">
+<link rel="manifest" href="manifest.webmanifest">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to content</a>
+<div class="shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="compare" class="top-nav-link is-active" aria-current="page">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Compare</span></nav>
+<main id="main-content" tabindex="-1">
+<section class="card"><p class="eyebrow">Compare</p><h1>Compare verified briefings</h1>
+<p class="body-text">Pick two (or three) directory companies. The comparison runs inside the briefing workspace, where every figure still traces to its filing — this page is just the front door. Shareable form: <code>/compare?a=AAPL&amp;b=MSFT</code>.</p>
+<form id="cmp-form">
+<p><label class="label" for="cmp-a">First company</label><input id="cmp-a" class="search-input" list="cmp-list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="AAPL or Apple" required></p>
+<p><label class="label" for="cmp-b">Second company</label><input id="cmp-b" class="search-input" list="cmp-list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="MSFT or Microsoft" required></p>
+<p><label class="label" for="cmp-c">Third company (optional)</label><input id="cmp-c" class="search-input" list="cmp-list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="NVDA"></p>
+<datalist id="cmp-list"></datalist>
+<button type="submit" class="btn-primary">Compare briefings</button>
+<span class="meta" id="cmp-status" role="status" aria-live="polite"></span>
+</form>
+<div id="cmp-recent"></div>
+<h2>Popular pairs</h2>
+<p><a class="chip" href="compare?a=AAPL&amp;b=MSFT">AAPL vs MSFT</a> <a class="chip" href="compare?a=NVDA&amp;b=AMD">NVDA vs AMD</a> <a class="chip" href="compare?a=GOOGL&amp;b=META">GOOGL vs META</a> <a class="chip" href="compare?a=COST&amp;b=WMT">COST vs WMT</a> <a class="chip" href="compare?a=JPM&amp;b=BAC">JPM vs BAC</a></p>
+<p class="meta">Only the 169 directory companies can be compared — anything else is rejected here rather than guessed. <a href="companies/">Browse the directory</a>.</p></section>
+</main>
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script>
+(function(){var b=document.getElementById("theme-toggle");function sync(){var d=document.documentElement.dataset.theme==="dark";b.setAttribute("aria-pressed",String(d));b.setAttribute("aria-label",d?"Light mode":"Dark mode");}sync();b.addEventListener("click",function(){var n=document.documentElement.dataset.theme==="dark"?"light":"dark";document.documentElement.dataset.theme=n;try{localStorage.setItem("ame_theme_v2",n);}catch(e){}var m=document.getElementById("theme-color");if(m)m.content=n==="dark"?"#0a0a0c":"#f7f7f5";sync();});var c=document.getElementById("copy-link-btn");c.addEventListener("click",function(){var s=document.getElementById("copy-link-status");function done(ok){s.textContent=ok?"Link copied.":"Copy failed — copy the address bar URL.";}if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(location.href).then(function(){done(true);},function(){done(false);});else done(false);});})();
+</script>
+<script>
+(function(){
+var params=new URLSearchParams(location.search),qa=(params.get("a")||"").toUpperCase(),qb=(params.get("b")||"").toUpperCase(),qc=(params.get("c")||"").toUpperCase();
+if(qa&&qb){location.replace("./?ticker="+encodeURIComponent(qa)+"&compare="+encodeURIComponent(qb)+(qc?"&compare2="+encodeURIComponent(qc):""));return;}
+var dir=[];
+fetch("companies/companies.json").then(function(r){return r.json();}).then(function(d){dir=d||[];
+ document.getElementById("cmp-list").innerHTML=dir.map(function(c){return '<option value="'+c.ticker+'">'+c.name.replace(/</g,"&lt;")+"</option>";}).join("");
+ if(qa)document.getElementById("cmp-a").value=qa;}).catch(function(){});
+try{var recent=JSON.parse(localStorage.getItem("el:recent-compares")||"[]");
+ if(Array.isArray(recent)&&recent.length)document.getElementById("cmp-recent").innerHTML="<h2>Your recent compares</h2><p>"+recent.slice(0,6).map(function(x){return '<a class="chip" href="compare?a='+encodeURIComponent(x.a)+"&amp;b="+encodeURIComponent(x.b)+'">'+x.a+" vs "+x.b+"</a>";}).join(" ")+"</p>";}catch(e){}
+function resolve(v){v=String(v||"").trim().toUpperCase();if(!v)return null;
+ var hit=dir.find(function(c){return String(c.ticker).toUpperCase()===v;})||dir.find(function(c){return String(c.name).toUpperCase()===v;});
+ return hit?String(hit.ticker).toUpperCase():null;}
+document.getElementById("cmp-form").addEventListener("submit",function(e){e.preventDefault();
+ var a=resolve(document.getElementById("cmp-a").value),b=resolve(document.getElementById("cmp-b").value),c=resolve(document.getElementById("cmp-c").value);
+ var s=document.getElementById("cmp-status");
+ if(!a||!b){s.textContent="Pick companies from the 169-company directory list — free-typed names that do not match exactly are not guessed.";return;}
+ if(a===b){s.textContent="Pick two different companies.";return;}
+ location.href="./?ticker="+encodeURIComponent(a)+"&compare="+encodeURIComponent(b)+(c&&c!==a&&c!==b?"&compare2="+encodeURIComponent(c):"");});
+})();
+</script>
+</body>
+</html>

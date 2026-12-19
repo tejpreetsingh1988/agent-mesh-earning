@@ -6583,7 +6583,23 @@ function renderCalendar() {
   if (calView === "month") renderCalendarGrid();
   else renderCalendarWeek(); // week + agenda share the week fetch
 }
-renderCalendar();
+// IA split: calendar is below the fold and hidden in focus mode —
+// fetch only when it nears view (or immediately on its anchor).
+(function lazyCalendarBoot() {
+  const card = $("calendar-grid-card");
+  const params = new URLSearchParams(location.search);
+  if (!card || location.hash === "#calendar-grid-card" || typeof IntersectionObserver === "undefined") { renderCalendar(); return; }
+  let done = false;
+  const start = () => { if (!done) { done = true; renderCalendar(); } };
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { io.disconnect(); start(); } }, { rootMargin: "600px" });
+  io.observe(card);
+  // Deep-link briefing: launcher hidden, observer may never fire —
+  // load on idle so exit-focus lands on a ready calendar.
+  if (params.get("ticker") || params.get("sample")) {
+    if (typeof requestIdleCallback === "function") requestIdleCallback(start, { timeout: 8000 });
+    else setTimeout(start, 8000);
+  }
+})();
 // Batch 63: debounced, and never blocked by an in-flight AI search
 // (the old `if (searching) return` froze suggestions for the whole
 // AI round trip). Local filtering only — nothing here touches the
@@ -9002,8 +9018,11 @@ document.addEventListener("keydown", (e) => {
   if (window.__elGKeyAt && Date.now() - window.__elGKeyAt < 900) {
     const k = e.key.toLowerCase();
     window.__elGKeyAt = 0;
-    if (k === "c") { const cal = $("calendar-grid-card"); if (cal) cal.scrollIntoView({ block: "start" }); }
-    else if (k === "g") { const link = $("nav-glossary-link"); if (link) link.click(); }
+    const route = { c: "calendar", g: "glossary", w: "watchlist", m: "methodology" }[k];
+    if (route) {
+      if (typeof running !== "undefined" && running) setText($("focus-status"), `${currentTicker || "A briefing"} is still running — pages open when the run finishes or you cancel it.`);
+      else location.href = route;
+    }
     else if (k === "h") {
       if (document.body.classList.contains("focus-mode")) exitFocusMode();
       window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
@@ -10021,7 +10040,11 @@ try { const _rf = renderFilings; renderFilings = async function (t) { await _rf(
       ["Jump: Verified claims", () => scrollToSection("sec-claims"), true],
       ["Jump: Compare", () => scrollToSection("compare-box"), false],
       ["Jump: Sources", () => scrollToSection("sec-sources"), true],
-      ["Jump: Reporting calendar", () => { const c = $("calendar-grid-card"); if (c) c.scrollIntoView(); }, false],
+      ["Go: Reporting calendar page", () => { location.href = "calendar"; }, false],
+      ["Go: Compare page", () => { location.href = "compare"; }, false],
+      ["Go: Watchlist page", () => { location.href = "watchlist"; }, false],
+      ["Go: Glossary page", () => { location.href = "glossary"; }, false],
+      ["Go: Methodology page", () => { location.href = "methodology"; }, false],
       ["Copy 5-line summary", () => { const b = $("briefing-copy-summary"); if (b) b.click(); }, true],
       ["Print tear sheet (1 page)", () => el2TearSheet(), true],
       ["Toggle theme", () => { const b = $("theme-toggle"); if (b) b.click(); }, false],
@@ -10185,7 +10208,7 @@ const el3MonthLabel = (y, m) => `${["Jan","Feb","Mar","Apr","May","Jun","Jul","A
 // rate limiter — failures are negative-cached 2h to avoid retries
 // burning the quota). ----
 async function el3MacroData() {
-  const hit = el3CacheGet("el3:macro:v1", 12 * 3600e3);
+  const hit = el3CacheGet("el3:macro:v2", 12 * 3600e3);
   if (hit) return hit.error ? null : hit;
   const now = new Date();
   const blsBody = JSON.stringify({
@@ -10218,6 +10241,7 @@ async function el3MacroData() {
         break;
       }
     }
+    out.cpiSeries = cpi.slice(0, 36); // monthly, newest first — period-matched deflator
     const un = (series.LNS14000000 || [])[0];
     if (un) out.unemp = { value: un.v, y: un.y, m: un.m };
   }
@@ -10225,17 +10249,21 @@ async function el3MacroData() {
     const latestDate = treas.value.data[0].record_date;
     const rows = treas.value.data.filter((r) => r.record_date === latestDate);
     const total = rows.find((r) => /total interest-bearing debt/i.test(r.security_desc || "")) || rows[0];
-    if (total && Number.isFinite(Number(total.avg_interest_rate_amt)))
+    if (total && Number.isFinite(Number(total.avg_interest_rate_amt))) {
       out.treasury = { rate: Number(total.avg_interest_rate_amt), desc: total.security_desc, date: latestDate };
+      const pick = (re) => { const r = rows.find((x) => re.test(x.security_desc || "")); return r && Number.isFinite(Number(r.avg_interest_rate_amt)) ? Number(r.avg_interest_rate_amt) : null; };
+      const bills = pick(/treasury bills/i), bonds = pick(/treasury bonds/i), notes = pick(/treasury notes/i);
+      if (bills !== null && bonds !== null) out.treasury.spread = { bills, bonds, notes, pp: bonds - bills };
+    }
   }
   if (!out.cpi && !out.unemp && !out.treasury) {
-    try { localStorage.setItem("el3:macro:v1", JSON.stringify({ at: Date.now() - 10 * 3600e3, data: { error: true } })); } catch {}
+    try { localStorage.setItem("el3:macro:v2", JSON.stringify({ at: Date.now() - 10 * 3600e3, data: { error: true } })); } catch {}
     return null;
   }
-  el3CacheSet("el3:macro:v1", out);
+  el3CacheSet("el3:macro:v2", out);
   return out;
 }
-function el3RenderMacro(macro, gen, ticker, revClaim) {
+function el3RenderMacro(macro, gen, ticker, revClaim, briefing) {
   if (!el3Alive(gen, ticker)) return;
   const strip = $("el3-macro");
   const realCard = $("el3-card-real");
@@ -10244,6 +10272,7 @@ function el3RenderMacro(macro, gen, ticker, revClaim) {
     if (macro.cpi) chips.push(`<span class="el3-chip"><strong>CPI ${el3FmtPct(macro.cpi.yoy)} YoY</strong> <span class="meta">index ${macro.cpi.value.toFixed(1)}, ${el3MonthLabel(macro.cpi.y, macro.cpi.m)} · BLS CUUR0000SA0</span></span>`);
     if (macro.unemp) chips.push(`<span class="el3-chip"><strong>Unemployment ${macro.unemp.value.toFixed(1)}%</strong> <span class="meta">${el3MonthLabel(macro.unemp.y, macro.unemp.m)} · BLS LNS14000000</span></span>`);
     if (macro.treasury) chips.push(`<span class="el3-chip"><strong>US Treasury avg interest ${macro.treasury.rate.toFixed(2)}%</strong> <span class="meta">${esc(macro.treasury.desc)}, ${esc(macro.treasury.date)} · Treasury FiscalData</span></span>`);
+    if (macro.treasury && macro.treasury.spread) chips.push(`<span class="el3-chip"><strong>Treasury curve spread ${el3FmtPct(macro.treasury.spread.pp, 2).replace("+", "")}pp</strong> <span class="meta">bonds ${macro.treasury.spread.bonds.toFixed(2)}% minus bills ${macro.treasury.spread.bills.toFixed(2)}%, ${esc(macro.treasury.date)} · sovereign average rates, not this company's cost of debt</span></span>`);
     if (chips.length) {
       strip.innerHTML = `<p class="el3-strip-head">Macro context <span class="meta">— external context, not Critic-verified, cached up to 12h</span></p><div class="el3-chips">${chips.join("")}</div>`;
       strip.hidden = false;
@@ -10253,12 +10282,21 @@ function el3RenderMacro(macro, gen, ticker, revClaim) {
     if (!revClaim) {
       realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4><p class="meta">No verified revenue-growth claim in this briefing, so no real-growth figure is derived.</p>`;
     } else if (macro && macro.cpi) {
-      const nom = revClaim.valueNum, cpi = macro.cpi.yoy;
+      const nom = revClaim.valueNum;
+      // Period-matched deflator: CPI YoY at the briefing quarter-end
+      // month when BLS has published it; latest only as labelled fallback.
+      let cpi = macro.cpi.yoy, cpiLabel = `latest BLS reading (${el3MonthLabel(macro.cpi.y, macro.cpi.m)})`, matched = false;
+      const qm = String((briefing && (briefing.quarter_label || briefing.period_end || briefing.quarter_end)) || "").match(/(\d{4})-(\d{2})-\d{2}/);
+      if (qm && Array.isArray(macro.cpiSeries)) {
+        const qy = Number(qm[1]), qmo = Number(qm[2]);
+        const cur = macro.cpiSeries.find((d) => d.y === qy && d.m === qmo);
+        const prior = macro.cpiSeries.find((d) => d.y === qy - 1 && d.m === qmo);
+        if (cur && prior && prior.v) { cpi = (cur.v / prior.v - 1) * 100; matched = true; cpiLabel = `CPI YoY at quarter-end month ${el3MonthLabel(qy, qmo)}`; }
+      }
       const real = ((1 + nom / 100) / (1 + cpi / 100) - 1) * 100;
       realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4>
         <p><strong>Nominal ${esc(revClaim.value)} → ≈${el3FmtPct(real)} real</strong></p>
-        <p class="meta">Derived here, not Critic-verified: (1 + ${nom.toFixed(1)}%) ÷ (1 + ${cpi.toFixed(1)}% CPI YoY) − 1.
-        CPI is the latest BLS reading (${el3MonthLabel(macro.cpi.y, macro.cpi.m)}, CUUR0000SA0), not a deflator matched to this quarter — read it as purchasing-power context for the verified nominal claim, not a restated result.</p>`;
+        <p class="meta">Derived here, not Critic-verified: (1 + ${nom.toFixed(1)}%) ÷ (1 + ${cpi.toFixed(1)}% CPI YoY) − 1, using ${cpiLabel} (BLS CUUR0000SA0)${matched ? " — deflator matched to this quarter" : " — quarter-end CPI not yet published, so this is purchasing-power context, not a restated result"}.</p>`;
     } else {
       realCard.innerHTML = `<h4>Real (inflation-adjusted) growth</h4><p class="meta">CPI context unavailable right now (BLS fetch failed or is rate-limited), so the verified nominal ${esc(revClaim.value)} is shown without a derived real figure rather than guessing one.</p>`;
     }
@@ -10418,9 +10456,9 @@ function el3Freshness(b, parsed, facts, gen, ticker, attempt) {
 
 // ---- 6. FX context (Frankfurter / ECB reference rates) ----
 async function el3FxData() {
-  const hit = el3CacheGet("el3:fx:v1", 12 * 3600e3);
+  const hit = el3CacheGet("el3:fx:v2", 12 * 3600e3);
   if (hit) return hit.error ? null : hit;
-  const syms = "EUR,GBP,JPY,CNY";
+  const syms = "EUR,GBP,JPY,CNY,CAD";
   const past = new Date(Date.now() - 90 * 86400000).toISOString().slice(0, 10);
   try {
     const [latest, ago] = await Promise.all([
@@ -10429,10 +10467,10 @@ async function el3FxData() {
     ]);
     if (!latest.rates || !ago.rates) throw new Error("fx shape");
     const out = { latest, ago };
-    el3CacheSet("el3:fx:v1", out);
+    el3CacheSet("el3:fx:v2", out);
     return out;
   } catch {
-    try { localStorage.setItem("el3:fx:v1", JSON.stringify({ at: Date.now() - 11 * 3600e3, data: { error: true } })); } catch {}
+    try { localStorage.setItem("el3:fx:v2", JSON.stringify({ at: Date.now() - 11 * 3600e3, data: { error: true } })); } catch {}
     return null;
   }
 }
@@ -10440,32 +10478,41 @@ function el3RenderFx(fx, gen, ticker) {
   if (!el3Alive(gen, ticker) || !fx) return; // hide on failure
   const card = $("el3-card-fx");
   if (!card) return;
-  const rows = ["EUR", "GBP", "JPY", "CNY"].filter((c) => fx.latest.rates[c] && fx.ago.rates[c]).map((c) => {
+  const rows = ["CAD", "EUR", "GBP", "JPY", "CNY"].filter((c) => fx.latest.rates[c] && fx.ago.rates[c]).map((c) => {
     const now = fx.latest.rates[c], then = fx.ago.rates[c];
     const chg = (now / then - 1) * 100;
     return `<li><strong>${c} ${now.toFixed(c === "JPY" ? 1 : 4)}</strong> <span class="meta">per $1 · ${el3FmtPct(chg)} vs ${esc(fx.ago.date)} (${then.toFixed(c === "JPY" ? 1 : 4)})</span></li>`;
   }).join("");
   if (!rows) return;
   card.innerHTML = `<h4>FX translation context</h4><ul class="flag-list">${rows}</ul>
-    <p class="meta">ECB reference rates via Frankfurter, ${esc(fx.latest.date)} vs ~90 days earlier (${esc(fx.ago.date)}), cached up to 12h. A rise means more foreign currency per dollar (USD stronger) — translation context for international revenue, not a company disclosure and not Critic-verified.</p>`;
+    <p class="meta">ECB reference rates via Frankfurter, ${esc(fx.latest.date)} vs ~90 days earlier (${esc(fx.ago.date)}), cached up to 12h. A rise means more foreign currency per dollar (USD stronger) — translation context for international revenue, not a company disclosure and not Critic-verified.</p>
+    <p><label class="label" for="el3-fx-amount">Convert USD amount (derived, external rate)</label>
+    <input id="el3-fx-amount" class="search-input" type="number" min="0" step="any" value="100" inputmode="decimal">
+    <span id="el3-fx-out" role="status" aria-live="polite"></span></p>`;
   card.hidden = false;
+  const amt = $("el3-fx-amount"), outEl = $("el3-fx-out");
+  const paintFx = () => { const v = Number(amt && amt.value); if (!outEl) return;
+    outEl.textContent = Number.isFinite(v) && v >= 0
+      ? " = " + ["CAD", "EUR", "GBP"].filter((c) => fx.latest.rates[c]).map((c) => `${c} ${(v * fx.latest.rates[c]).toLocaleString("en-CA", { maximumFractionDigits: 2 })}`).join(" · ") + ` at ${fx.latest.date} ECB reference rates — arithmetic only, never part of a verified claim.`
+      : ""; };
+  if (amt) { amt.addEventListener("input", paintFx); paintFx(); }
 }
 
 // ---- 7. Regulatory radar (Federal Register keyword search) ----
 async function el3RegData(ticker, companyName) {
-  const key = `el3:reg:${ticker}`;
+  const key = `el3:reg2:${ticker}`;
   const hit = el3CacheGet(key, 6 * 3600e3);
   if (hit) return hit.error ? null : hit;
   const term = String(companyName || ticker).replace(/\b(inc|corp|corporation|co|company|ltd|llc|plc|holdings|group)\.?$/i, "").trim() || ticker;
   const params = new URLSearchParams({
     "conditions[term]": term, per_page: "5", order: "newest",
   });
-  ["title", "publication_date", "html_url", "type", "agencies"].forEach((f) => params.append("fields[]", f));
+  ["title", "publication_date", "html_url", "type", "agencies", "comments_close_on"].forEach((f) => params.append("fields[]", f));
   try {
     const data = await el3FetchJson(`https://www.federalregister.gov/api/v1/documents.json?${params}`);
     const docs = (data.results || []).map((d) => ({
       title: d.title || "Untitled", date: d.publication_date || "", url: d.html_url || "",
-      agency: (d.agencies && d.agencies[0] && d.agencies[0].name) || "",
+      agency: (d.agencies && d.agencies[0] && d.agencies[0].name) || "", commentsClose: d.comments_close_on || "",
     }));
     if (!docs.length) throw new Error("empty");
     const out = { term, docs };
@@ -10482,9 +10529,9 @@ function el3RenderReg(reg, gen, ticker) {
   if (!reg) { if (card) card.hidden = true; return; } // hide on failure/empty
   if (!card) return;
   card.innerHTML = `<h4>Regulatory radar</h4>
-    <ul class="flag-list">${reg.docs.map((d) => `<li>${safeHttpUrl(d.url)
+    <ul class="flag-list">${[...reg.docs].sort((a, z) => String(a.commentsClose || "9999").localeCompare(String(z.commentsClose || "9999"))).map((d) => { const days = d.commentsClose ? Math.ceil((new Date(`${d.commentsClose}T00:00:00Z`) - Date.now()) / 86400000) : null; const chip = days !== null && days >= 0 ? ` <span class="tag tag-amber">Open for comment — closes in ${days}d (${esc(d.commentsClose)})</span>` : ""; return `<li>${safeHttpUrl(d.url)
       ? `<a href="${esc(safeHttpUrl(d.url))}" target="_blank" rel="noopener">${esc(d.title)}</a>`
-      : esc(d.title)} <span class="meta">${esc(d.date)}${d.agency ? ` · ${esc(d.agency)}` : ""}</span></li>`).join("")}</ul>
+      : esc(d.title)} <span class="meta">${esc(d.date)}${d.agency ? ` · ${esc(d.agency)}` : ""}</span>${chip}</li>`; }).join("")}</ul>
     <p class="meta">Latest Federal Register documents matching the keyword “${esc(reg.term)}” (cached up to 6h). Keyword matches may be unrelated to this company — read before inferring anything. Not Critic-verified.</p>`;
   card.hidden = false;
 }
@@ -10528,12 +10575,23 @@ function el3Inject(b) {
       <section class="novel-card" id="el3-card-unused">${el3UnusedHtml(claims, facts)}</section>
       <section class="novel-card" id="el3-card-fx" hidden></section>
       <section class="novel-card" id="el3-card-reg" hidden></section>
+      <section class="novel-card" id="el3-card-finra"><h4>Short-sale volume (FINRA)</h4>
+        <p class="meta">Daily short-sale <em>flow</em> from FINRA Reg SHO — not short interest, and it includes market-maker hedging. Fetched only if you press the button (one public file, ~whole market).</p>
+        <button type="button" class="btn-secondary" id="el3-finra-btn">Check ${esc(ticker)} short-sale volume</button>
+        <div id="el3-finra-out" role="status" aria-live="polite"></div></section>
     </div>
-    <p class="meta">External context above is labelled with source and as-of date and is never Critic-verified; verified claims remain the only filing-traced figures.</p>`;
+    <p class="meta">External context above is labelled with source and as-of date and is never Critic-verified; verified claims remain the only filing-traced figures.</p>
+    <details class="el3-ledger"><summary>Context provenance — every external number on this page</summary>
+    <ul class="flag-list">
+      <li>Macro strip + real growth — BLS CUUR0000SA0 / LNS14000000 + Treasury FiscalData avg_interest_rates; cached ≤12h on this device.</li>
+      <li>FX + converter — ECB reference rates via Frankfurter; cached ≤12h.</li>
+      <li>Regulatory radar — Federal Register keyword search; cached ≤6h; keyword matches may be unrelated.</li>
+      <li>Short-sale volume — FINRA Reg SHO daily file, fetched only on button press; flow, not short interest.</li>
+    </ul><p class="meta">External entries are excluded from the Trust Receipt grades. Source health: <a href="methodology#source-health">Methodology</a>.</p></details>`;
   host.hidden = false;
   try { el3PeriodStrip(parsed, claims); } catch {}
   try { el3Freshness(b, parsed, facts, gen, ticker, 0); } catch {}
-  el3MacroData().then((macro) => el3RenderMacro(macro, gen, ticker, revClaim)).catch(() => el3RenderMacro(null, gen, ticker, revClaim));
+  el3MacroData().then((macro) => el3RenderMacro(macro, gen, ticker, revClaim, b)).catch(() => el3RenderMacro(null, gen, ticker, revClaim, b));
   el3FxData().then((fx) => el3RenderFx(fx, gen, ticker)).catch(() => {});
   // Regulatory radar is lazy: fetch only when its card nears view.
   const regCard = $("el3-card-reg");
@@ -10562,6 +10620,29 @@ function el3Inject(b) {
     regCard.hidden = false;
     setTimeout(() => { if (!regStarted) { io.disconnect(); startReg(); } }, 6000);
   } else startReg();
+  const finraBtn = $("el3-finra-btn");
+  if (finraBtn) finraBtn.addEventListener("click", async () => {
+    const out = $("el3-finra-out"); if (!out) return;
+    finraBtn.disabled = true; out.innerHTML = `<p class="meta">Fetching latest FINRA Reg SHO file…</p>`;
+    for (let back = 1; back <= 5; back++) {
+      const iso = new Date(Date.now() - back * 86400000).toISOString().slice(0, 10);
+      const file = iso.replace(/-/g, "");
+      try {
+        const resp = await fetch(`https://cdn.finra.org/equity/regsho/daily/CNMSshvol${file}.txt`);
+        if (!resp.ok) continue;
+        const txt = await resp.text();
+        let row = null;
+        for (const line of txt.split(/\r?\n/)) { const p = line.split("|"); if (p[1] === ticker) { row = { short: Number(p[2]), total: Number(p[4]) }; break; } }
+        if (!el3Alive(gen, ticker)) return;
+        out.innerHTML = row && row.total > 0
+          ? `<p><strong>${esc(ticker)} ${(row.short / row.total * 100).toFixed(1)}% short volume</strong> <span class="meta">${row.short.toLocaleString("en-CA")} short of ${row.total.toLocaleString("en-CA")} shares, ${iso} · FINRA Reg SHO CNMSshvol${file}.txt. Flow, not short interest — includes market-maker hedging; not Critic-verified.</span></p>`
+          : `<p class="meta">${esc(ticker)} was not in the ${iso} FINRA file — shown as absent, never 0%.</p>`;
+        finraBtn.disabled = false; return;
+      } catch {}
+    }
+    if (el3Alive(gen, ticker)) out.innerHTML = `<p class="meta">FINRA file unreachable right now — nothing estimated.</p>`;
+    finraBtn.disabled = false;
+  });
 }
 try { const _rn3 = renderNovel; renderNovel = function (b) { _rn3(b); try { el3Inject(b); } catch {} }; } catch {}
 try { const _r3 = render; render = function (b) { el3HideAll(); return _r3(b); }; } catch {}
@@ -10608,3 +10689,19 @@ document.addEventListener("keydown", (e) => {
     if (status) status.textContent = wasPinned ? "Claim unpinned." : "Claim pinned.";
   }
 }, true);
+
+// ---- IA split round: CSP-ready bindings + mid-run nav guard ----
+(function el4Bindings() {
+  const form = $("search-form");
+  if (form) form.addEventListener("submit", (e) => e.preventDefault());
+  const printBtn = $("action-print");
+  if (printBtn) printBtn.addEventListener("click", () => window.print());
+  document.querySelectorAll(".top-nav a[href]").forEach((a) => {
+    a.addEventListener("click", (e) => {
+      if (typeof running !== "undefined" && running) {
+        e.preventDefault();
+        setText($("focus-status"), `${currentTicker || "A briefing"} is still running — navigation opens when the run finishes or you cancel it.`);
+      }
+    });
+  });
+})();
