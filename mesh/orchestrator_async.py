@@ -29,7 +29,8 @@ import re
 import time
 import uuid
 
-from .orchestrator import CriticFailed
+from .orchestrator import (CriticFailed, _emit_withheld,
+                           minimum_evidence_issues, prune_failed_claims)
 from .schemas import Analysis, Briefing, EvidencePack
 from .writer import write_briefing
 
@@ -97,6 +98,11 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
     trace_id = str(uuid.uuid4())
     resume_from = resume_from or {}
     pack_data = resume_from.get("pack")
+    if pack_data is not None and str(pack_data.get("ticker", "")).upper() != str(ticker).upper():
+        # Stored pack is for a different ticker — discard it and
+        # everything derived from it; scout fresh for this request.
+        pack_data = None
+        resume_from = {}
     if pack_data is not None:
         # Batch 74: a stored pack fast-forwards Scout ONLY when it
         # REPORTED. A failed Scout checkpoints its pack too, so a
@@ -129,6 +135,13 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
     if pack.status != "REPORTED":
         raise ValueError(f"{pack.status} for {ticker}: {pack.missing}")
     analysis_data = resume_from.get("analysis")
+    if analysis_data is not None and (
+            str(analysis_data.get("ticker", "")).upper() != str(ticker).upper()
+            or analysis_data.get("quarter_label") != pack.quarter_label):
+        # Stored analysis does not belong to this ticker/quarter —
+        # discard it and any critique of it; re-run Analyst.
+        analysis_data = None
+        resume_from = {k: v for k, v in resume_from.items() if k != "critique"}
     if analysis_data is None:
         started = time.monotonic()
         analysis_data = await analyst_fn(pack_data)
@@ -142,34 +155,74 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         analysis = Analysis.model_validate(analysis_data)
 
     stored_critique = resume_from.get("critique")
-    passed = (isinstance(stored_critique, dict)
-              and stored_critique.get("verdict") == "PASS")
-    attempts = 0
-    while attempts < 2 and not passed:
-        attempts += 1
-        started = time.monotonic()
-        critique_data = await critic_fn(pack_data, analysis_data)
-        critic_ms = int((time.monotonic() - started) * 1000)
-        await _emit(on_event, {"event": "critic_attempt", "attempt": attempts,
-                               "verdict": critique_data.get("verdict"),
-                               "duration_ms": critic_ms,
-                               "issue_list": critique_data.get("issues", [])})
-        if critique_data.get("verdict") == "PASS":
-            passed = True
-            break
-        if attempts >= 2:
-            raise CriticFailed(critique_data.get("issues", []))
-        started = time.monotonic()
-        analysis_data = await analyst_fn(pack_data)
-        analyst_ms = int((time.monotonic() - started) * 1000)
-        analysis = Analysis.model_validate(analysis_data)
-        await _emit(on_event, {"event": "analyst_done",
-                               "claims": len(analysis.claims),
-                               "duration_ms": analyst_ms,
-                               "claim_list": analysis.model_dump(mode="json")["claims"]})
+    # A stored PASS is honoured only for this ticker/quarter: if
+    # the critique carries ticker/quarter_label they must match,
+    # and the analysis it approved must be the stored analysis
+    # for this pack's quarter (validated above).
+    _critique_matches = (
+        isinstance(stored_critique, dict)
+        and str(stored_critique.get("ticker", ticker)).upper() == str(ticker).upper()
+        and stored_critique.get("quarter_label", pack.quarter_label) == pack.quarter_label
+        and analysis_data.get("quarter_label") == pack.quarter_label)
+    passed = _critique_matches and stored_critique.get("verdict") == "PASS"
+    withheld_total = 0
     if not passed:
-        raise CriticFailed(critique_data.get("issues", []))
-
+        # Attempt 1. On FAIL: prune-repair, never an identical
+        # resubmit (Analyst is deterministic — re-running it and
+        # re-critiquing the same analysis could never pass).
+        # Claims named in the fail issues are withheld, disclosed
+        # in risks_and_watch, and the repaired analysis is
+        # re-critiqued ONCE (attempt 2). Publish the subset only
+        # on PASS with >=3 claims left; otherwise CriticFailed.
+        attempts = 0
+        prune_round = 0
+        critique_data = {"verdict": "FAIL", "issues": []}
+        while True:
+            attempts += 1
+            started = time.monotonic()
+            critique_data = await critic_fn(pack_data, analysis_data)
+            critic_ms = int((time.monotonic() - started) * 1000)
+            await _emit(on_event, {"event": "critic_attempt", "attempt": attempts,
+                                   "verdict": critique_data.get("verdict"),
+                                   "duration_ms": critic_ms,
+                                   "withheld_count": withheld_total,
+                                   "prune_round": prune_round,
+                                   "issue_list": critique_data.get("issues", [])})
+            if critique_data.get("verdict") == "PASS":
+                break
+            issues = critique_data.get("issues", [])
+            if prune_round >= 3:
+                raise CriticFailed(issues)
+            repaired_data, withheld = prune_failed_claims(
+                analysis_data, issues, pack_data)
+            if not withheld:
+                raise CriticFailed(issues)
+            prune_round += 1
+            withheld_total += len([w for w in withheld if not w.get("repair")])
+            analysis_data = repaired_data
+            analysis = Analysis.model_validate(analysis_data)
+            if len(analysis.claims) < 3:
+                raise CriticFailed(list(issues) + [{
+                    "severity": "fail", "check": "prune_repair",
+                    "message": f"Repaired analysis has only {len(analysis.claims)} claim(s) (<3) — not publishing a subset."}])
+            # Repair is not an Analyst run: no duration_ms (the old
+            # 0 claimed an instant analyst), repair flag + counts.
+            await _emit(on_event, {"event": "analyst_done",
+                                   "claims": len(analysis.claims),
+                                   "repair": True,
+                                   "prune_round": prune_round,
+                                   "withheld_count": withheld_total,
+                                   "prune_repair": {
+                                       "round": prune_round,
+                                       "withheld": [w["text"] for w in withheld
+                                                    if not w.get("repair")],
+                                       "synthesized": [w["text"] for w in withheld
+                                                       if w.get("repair")]},
+                                   "claim_list": analysis.model_dump(mode="json")["claims"]})
+    # 6 minimum-evidence floor, universal (incl. resumed PASS)
+    floor = minimum_evidence_issues(pack_data, analysis_data)
+    if floor:
+        raise CriticFailed(floor)
     started = time.monotonic()
     if writer_steps_fn is not None:
         # Batch 34: the three Writer steps arrive separately
@@ -183,6 +236,9 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
                                   story_result=story_result,
                                   kpi_result=kpi_result,
                                   fine_print_result=fine_print_result)
+        if withheld_total:
+            briefing = Briefing.model_validate(_emit_withheld(
+                briefing.model_dump(mode="json"), withheld_total))
         writer_ms = int((time.monotonic() - started) * 1000)
         await _emit(on_event, {"event": "writer_done",
                                "story_model": briefing.story_model,
@@ -191,16 +247,22 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         return briefing
     if writer_fn is not None:
         briefing_data = await writer_fn(pack_data, analysis_data, trace_id)
+        briefing_data = _emit_withheld(briefing_data, withheld_total)
         writer_ms = int((time.monotonic() - started) * 1000)
         await _emit(on_event, {"event": "writer_done",
                                "story_model": briefing_data.get("story_model"),
                                "duration_ms": writer_ms,
+                               "withheld_count": withheld_total,
                                "story": briefing_data.get("story", "")})
         return Briefing.model_validate(briefing_data)
     briefing = write_briefing(pack, analysis, trace_id)
+    if withheld_total:
+        briefing = Briefing.model_validate(_emit_withheld(
+            briefing.model_dump(mode="json"), withheld_total))
     writer_ms = int((time.monotonic() - started) * 1000)
     await _emit(on_event, {"event": "writer_done",
                            "story_model": briefing.story_model,
                            "duration_ms": writer_ms,
+                           "withheld_count": withheld_total,
                            "story": briefing.story})
     return briefing

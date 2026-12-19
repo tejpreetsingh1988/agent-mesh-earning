@@ -71,10 +71,183 @@ function setText(el, text) { if (el) el.textContent = text; }
 function reducedMotion() {
   return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+// B11: reveal-on-scroll + KPI count-up, both gated on reduced
+// motion. Classes are hooks for CSS (.reveal -> .is-revealed);
+// without CSS they are harmless and content is never hidden by JS.
+let revealObserver = null;
+function observeReveal(root) {
+  try {
+    const scope = root && root.querySelectorAll ? root : document;
+    const els = [...scope.querySelectorAll(".card, .chart-card, section[id], .disc-card")]
+      .filter((el) => !el.dataset.revealWired);
+    els.forEach((el) => { el.dataset.revealWired = "1"; el.classList.add("reveal"); });
+    if (reducedMotion() || typeof IntersectionObserver === "undefined") {
+      els.forEach((el) => el.classList.add("is-revealed", "revealed"));
+      return;
+    }
+    if (!revealObserver) {
+      revealObserver = new IntersectionObserver((entries) => {
+        entries.forEach((en) => {
+          if (en.isIntersecting) {
+            en.target.classList.add("is-revealed", "revealed");
+            revealObserver.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.08, rootMargin: "0px 0px -4% 0px" });
+    }
+    els.forEach((el) => revealObserver.observe(el));
+  } catch { /* reveal never breaks rendering */ }
+}
+function countUpEl(el) {
+  if (!el || reducedMotion()) return;
+  const text = el.textContent || "";
+  if (el.dataset.countedFor === text) return;
+  const m = text.match(/-?\d[\d,]*(?:\.\d+)?/);
+  if (!m) return;
+  const target = Number(m[0].replace(/,/g, ""));
+  if (!Number.isFinite(target) || target === 0) return;
+  el.dataset.countedFor = text;
+  const decimals = (m[0].split(".")[1] || "").length;
+  const prefix = text.slice(0, m.index), suffix = text.slice(m.index + m[0].length);
+  const start = performance.now(), dur = 600;
+  const tick = (now) => {
+    if (el.textContent !== text && el.dataset.countedFor !== text) return;
+    const t = Math.min(1, (now - start) / dur);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const val = target * eased;
+    el.textContent = prefix + val.toLocaleString("en-US",
+      { minimumFractionDigits: decimals, maximumFractionDigits: decimals }) + suffix;
+    if (t < 1) requestAnimationFrame(tick);
+    else el.textContent = text;
+  };
+  requestAnimationFrame(tick);
+}
+function countUpKpis(scope) {
+  try {
+    const root = scope && scope.querySelectorAll ? scope : document;
+    root.querySelectorAll("#glance-revenue, #glance-margin, #glance-eps, .key-stat-value, .story-num")
+      .forEach(countUpEl);
+  } catch {}
+}
+// C11: online/offline banner (created once, guarded).
+function paintOnlineBanner() {
+  try {
+    let banner = $("offline-banner");
+    if (!banner) {
+      banner = document.createElement("div");
+      banner.id = "offline-banner";
+      banner.className = "offline-banner";
+      banner.setAttribute("role", "status");
+      banner.textContent = "You are offline — search and live briefings will retry when the connection returns.";
+      document.body.prepend(banner);
+    }
+    banner.hidden = navigator.onLine !== false;
+    document.body.classList.toggle("is-offline", navigator.onLine === false);
+  } catch {}
+}
+try {
+  window.addEventListener("online", paintOnlineBanner);
+  window.addEventListener("offline", paintOnlineBanner);
+} catch {}
 // Sample preview state: while true, async section fetches from a
 // prior live briefing must not land in the illustrative sample.
 // Cleared by render() and getBriefing() (a live briefing takes over).
 let sampleActive = false;
+// Failure state: body.run-failed lets CSS hide the charts rail
+// and baton rail when a run failed with no saved briefing to
+// restore. Set only in that case; cleared on run start and on
+// any successful render (including a cache restore).
+let lastFailureReport = null;
+function setRunFailed(on) { document.body.classList.toggle("run-failed", !!on); }
+function clearErrorExtras() {
+  const issues = $("error-issues");
+  if (issues) { issues.innerHTML = ""; issues.hidden = true; }
+  show($("error-actions"), false);
+  setText($("error-copy-status"), "");
+}
+// Error actions (run anyway / company page / copy report) plus
+// the plain-language issue list, shared by Critic-fail and
+// generic errors. The report carries ticker, issues, message
+// and the run reference when one exists — nothing else.
+function renderErrorExtras(ticker, issues, message) {
+  const list = (issues || []).map(issueText).filter(Boolean);
+  lastFailureReport = { ticker: String(ticker || ""), issues: list,
+    message: String(message || ""), runRef: (typeof lastRunId !== "undefined" && lastRunId) || "" };
+  const host = $("error-issues");
+  if (host) {
+    if (list.length) {
+      const top = list.slice(0, 5);
+      host.innerHTML = `<p class="error-issues-title">Why the Critic withheld it:</p>`
+        + issueListHtml(top)
+        + (list.length > top.length ? `<p class="meta">And ${list.length - top.length} more issue${list.length - top.length === 1 ? "" : "s"} on the Critic card.</p>` : "");
+      host.hidden = false;
+    } else { host.innerHTML = ""; host.hidden = true; }
+  }
+  const link = $("error-company-link");
+  if (link) {
+    const t = String(ticker || "").toUpperCase();
+    if (/^[A-Z.\-]{1,12}$/.test(t)) {
+      link.href = `companies/${encodeURIComponent(t)}.html`;
+      link.textContent = `Open ${t} company page`;
+      link.hidden = false;
+    } else link.hidden = true;
+  }
+  setText($("error-copy-status"), "");
+  show($("error-actions"), true);
+}
+// Jump chips + &section= deep link. A chip shows only while its
+// target section is visible (charts rail counts visible once it
+// holds facts or claims). Clicking writes &section=<target id>
+// via replaceState — no history entry, so Back still exits
+// focus mode. A deep-linked section is scrolled to after render;
+// async sections (ownership, filings) consume it when they land.
+let pendingSection = "";
+try {
+  const secParam = new URLSearchParams(location.search).get("section") || "";
+  if (/^[a-z0-9-]{1,40}$/.test(secParam)) pendingSection = secParam;
+} catch {}
+function jumpTargetVisible(target) {
+  if (!target) return false;
+  if (target.id === "charts-rail") {
+    return target.classList.contains("has-facts") || target.classList.contains("has-claims");
+  }
+  return !target.hidden;
+}
+function refreshJumpChips() {
+  document.querySelectorAll("[data-jump-target]").forEach((chip) => {
+    chip.hidden = !jumpTargetVisible($(chip.dataset.jumpTarget));
+  });
+}
+function scrollToSection(id) {
+  const target = $(id);
+  if (!target || !jumpTargetVisible(target)) return false;
+  if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+  target.focus({ preventScroll: true });
+  target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+  return true;
+}
+function applyPendingSection() {
+  if (!pendingSection) return false;
+  const known = [...document.querySelectorAll("[data-jump-target]")]
+    .some((chip) => chip.dataset.jumpTarget === pendingSection);
+  if (!known) { pendingSection = ""; return false; }
+  if (!scrollToSection(pendingSection)) return false;
+  pendingSection = "";
+  return true;
+}
+// Search live-region split: result containers are no longer live
+// regions (screen readers read the whole chip list on every
+// keystroke); a visually-hidden announcer carries just the count.
+function announceSearchText(boxId, text) {
+  const el = $(`${boxId}-announcer`);
+  if (el) el.textContent = text;
+}
+function announceSearch(boxId, count, query) {
+  const q = String(query || "").trim();
+  announceSearchText(boxId, count > 0
+    ? `${count} match${count === 1 ? "" : "es"}${q ? ` for ${q}` : ""}`
+    : `No matches${q ? ` for ${q}` : ""}`);
+}
 let retryCooldownTimer = null;
 function clearRetryCooldown() {
   if (retryCooldownTimer) { clearInterval(retryCooldownTimer); retryCooldownTimer = null; }
@@ -194,6 +367,8 @@ function enterFocusMode(title, status) {
 function exitFocusMode(fromPopstate) {
   if (focusHistoryPushed && !fromPopstate) { history.back(); return; }
   focusHistoryPushed = false;
+  setRunFailed(false);
+  pendingSection = "";
   document.body.classList.remove("focus-mode");
   const bar = $("focus-bar");
   if (bar) bar.hidden = true;
@@ -206,6 +381,7 @@ function exitFocusMode(fromPopstate) {
     url.searchParams.delete("compare");
     url.searchParams.delete("compare2");
     url.searchParams.delete("compareQuarter");
+    url.searchParams.delete("section");
     history.replaceState(null, "", url);
   } catch { /* best-effort */ }
   window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
@@ -320,7 +496,7 @@ function pivotTablesHtml(facts) {
     return `<details class="metric-table ${metricClass(t.metric)}" open>`
       + `<summary class="metric-head"><span class="metric-dot"></span><strong>${esc(prettyMetric(t.metric))}</strong>`
       + `<span class="metric-unit">${esc(t.unit)}</span></summary>`
-      + `<div class="table-wrap"><table><thead><tr><th scope="col" class="metric-col-head">Value</th>${head}</tr></thead>`
+      + `<div class="table-wrap"><table><caption class="visually-hidden">${esc(prettyMetric(t.metric))} by quarter (${esc(t.unit)})</caption><thead><tr><th scope="col" class="metric-col-head">Value</th>${head}</tr></thead>`
       + `<tbody><tr><td class="metric-row-label">Value</td>${row}</tr></tbody></table></div></details>`;
   }).join("");
   const foot = anyDerived
@@ -439,7 +615,7 @@ function analystTableHtml(key, claims) {
   else if (st.sort === "metric") sorted.sort((a, b) => a.metric.localeCompare(b.metric));
   else sorted.sort((a, b) => a._i - b._i);
   const filters = [["all", "All"], ["growth", "Growth"], ["margin", "Margin"], ["eps", "EPS / consensus"], ["price", "Price"], ["other", "Other"]];
-  const kindColor = { growth: cc("accent"), margin: cc("ink"), eps: cc("grey"), price: cc("accent"), other: cc("grey") };
+  const kindColor = { growth: cc("blue"), margin: cc("violet"), eps: cc("amber"), price: cc("accent"), other: cc("grey") };
   const ctx = (typeof analystTableContext !== "undefined" && analystTableContext[key]) || {};
   const pins = readPins();
   const pinnedIds = new Set(pins.map((x) => x.id));
@@ -452,6 +628,7 @@ function analystTableHtml(key, claims) {
   const coverage = `<button type="button" class="source-coverage" aria-pressed="${st.derivOnly}" `
     + `title="Show only derivation-only claims">${tracedIdx.size} of ${parsed.length} claims trace to a named SEC fact · ${derivCount} derivation-only</button>`;
   const glossUsed = new Set();
+  const maxAbsClaim = Math.max(1, ...parsed.map((p) => Math.abs(p.valueNum || 0)));
   const rows = sorted.map((p) => {
     const copyLabel = `Copy claim: ${p.metric} ${p.value}`.slice(0, 80);
     const openLabel = `Show formula and source for ${p.metric} ${p.value}`.slice(0, 120);
@@ -460,7 +637,7 @@ function analystTableHtml(key, claims) {
       + `<td class="metric-cell"><span class="kind-dot" aria-hidden="true" style="background:${kindColor[p.kind] || cc("grey")}"></span>`
       + `<button type="button" class="claim-open" data-open-idx="${p._i}" aria-haspopup="dialog" aria-expanded="false" aria-controls="claim-popover" aria-label="${esc(openLabel)}">${esc(p.metric)}</button></td>`
       + `<td class="period-cell">${esc(p.period)}</td>`
-      + `<td class="result-cell"><span class="result-pill kind-${p.kind}${(p.valueNum || 0) < 0 ? " negative" : ""}">${esc(p.value)}${p.arrow}</span></td>`
+      + `<td class="result-cell"><span class="result-pill kind-${p.kind}${(p.valueNum || 0) < 0 ? " negative" : ""}" style="--mag:${Math.min(100, Math.round(Math.abs(p.valueNum || 0) / maxAbsClaim * 100))}%">${esc(p.value)}${p.arrow}</span></td>`
       + `<td class="detail-cell">${glossifyHtml(esc(p.detail), glossUsed)}</td>`
       + `<td class="copy-cell"><button type="button" class="claim-pin" data-pin-idx="${p._i}" aria-pressed="${isPinned}" aria-label="${isPinned ? "Unpin" : "Pin"} claim: ${esc(p.metric)}">${isPinned ? "Pinned" : "Pin"}</button>`
       + `<button type="button" class="claim-copy" data-copy-idx="${p._i}" aria-label="${esc(copyLabel)}">Copy</button></td></tr>`;
@@ -482,7 +659,7 @@ function analystTableHtml(key, claims) {
     + `<option value="original"${st.sort === "original" ? " selected" : ""}>Original order</option>`
     + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
     + `<option value="metric"${st.sort === "metric" ? " selected" : ""}>Metric A–Z</option></select></div>`
-    + `<div class="analyst-table-wrap"><table class="analyst-table"><thead><tr>`
+    + `<div class="analyst-table-wrap"><table class="analyst-table"><caption class="visually-hidden">Analyst claims with period, result and detail</caption><thead><tr>`
     + `<th scope="col">Metric</th><th scope="col">Period</th><th scope="col" class="num">Result</th><th scope="col">Detail</th><th scope="col"><span class="visually-hidden">Copy claim</span></th></tr></thead>`
     + `<tbody>${rows}${emptyRow}</tbody></table></div>`
     + `<p class="analyst-note">Select a metric (or click a row) to see its formula and source. Filters and sorting only reorder the Analyst&rsquo;s claims.</p>`;
@@ -1064,11 +1241,18 @@ function themeColor(light, dark) {
 // one place — no per-chart rainbow hexes.
 const CHART = {
   accent: ["#0f766e", "#2dd4bf"],
-  accentSoft: ["#99d5cf", "#134e4a"],
+  accentSoft: ["#99d5cf", "#1f7668"],
   grey: ["#a1a1aa", "#71717a"],
   ink: ["#27272a", "#e4e4e7"],
   neg: ["#b91c1c", "#f87171"],
   rest: ["#e4e4e7", "#3f3f46"],
+  // Categorical series palette (light, dark) for multi-series
+  // charts; negatives always take neg, never a category colour.
+  blue: ["#2563eb", "#60a5fa"],
+  violet: ["#7c3aed", "#a78bfa"],
+  amber: ["#d97706", "#fbbf24"],
+  pink: ["#db2777", "#f472b6"],
+  green: ["#059669", "#34d399"],
 };
 function cc(name) {
   const pair = CHART[name] || CHART.grey;
@@ -1091,6 +1275,19 @@ function refreshChartTools(id) {
   const on = chartHasData(id) && !sampleActive;
   if (tools) tools.hidden = !on;
   if (table && !on) table.hidden = true;
+}
+function populateChartTable(id, tableWrap) {
+  const d = chartDataRegistry[id];
+  if (!d || !tableWrap) return false;
+  const fmtV = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : String(Math.round(Number(v) * 1000) / 1000));
+  const captionId = `chart-${id}-table-caption`;
+  tableWrap.innerHTML = `<table class="analyst-table" aria-labelledby="${captionId}"><caption id="${captionId}">Data table for the ${esc(id)} chart</caption><thead><tr><th scope="col">Label</th>`
+    + d.datasets.map((ds) => `<th scope="col">${esc(ds.label || "Series")}</th>`).join("")
+    + `</tr></thead><tbody>`
+    + d.labels.map((l, i) => `<tr><td>${esc(l)}</td>`
+      + d.datasets.map((ds) => `<td>${esc(fmtV(ds.data ? ds.data[i] : null))}</td>`).join("") + `</tr>`).join("")
+    + `</tbody></table>`;
+  return true;
 }
 function ensureChartTools(id) {
   try {
@@ -1117,14 +1314,8 @@ function ensureChartTools(id) {
       const fmtV = (v) => (v == null || !Number.isFinite(Number(v)) ? "—" : String(Math.round(Number(v) * 1000) / 1000));
       tools.querySelector(".chart-table-btn").addEventListener("click", (e) => {
         if (sampleActive || !chartHasData(id)) return;
-        const d = chartDataRegistry[id];
         if (tableWrap.hidden) {
-          tableWrap.innerHTML = `<table class="analyst-table"><thead><tr><th scope="col">Label</th>`
-            + d.datasets.map((ds) => `<th scope="col">${esc(ds.label || "Series")}</th>`).join("")
-            + `</tr></thead><tbody>`
-            + d.labels.map((l, i) => `<tr><td>${esc(l)}</td>`
-              + d.datasets.map((ds) => `<td>${esc(fmtV(ds.data ? ds.data[i] : null))}</td>`).join("") + `</tr>`).join("")
-            + `</tbody></table>`;
+          if (!populateChartTable(id, tableWrap)) return;
           tableWrap.hidden = false;
           e.currentTarget.setAttribute("aria-expanded", "true");
         } else {
@@ -1176,6 +1367,7 @@ function ensureChartTools(id) {
   } catch { /* chart tools never break the chart */ }
 }
 function destroyChart(id) {
+  try { delete pendingChartCalls[id]; } catch {}
   if (chartInstances[id]) { try { chartInstances[id].destroy(); } catch (e) {} delete chartInstances[id]; }
   delete chartDataRegistry[id];
   try { refreshChartTools(id); } catch {}
@@ -1198,17 +1390,165 @@ function ensureChartCanvas(id) {
   slot.appendChild(c);
   return c;
 }
+// C4: Chart.js load failure — one script re-inject retry (same
+// CDN host as index.html, no new host), pending charts redraw
+// on load; until then the data table/CSV still work.
+let chartRetryTried = false;
+const pendingChartCalls = {};
+function retryChartScript() {
+  if (chartRetryTried || typeof Chart !== "undefined") return;
+  chartRetryTried = true;
+  try {
+    const sc = document.createElement("script");
+    sc.src = "https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js";
+    sc.onload = () => {
+      Object.entries(pendingChartCalls).forEach(([pid, call]) => {
+        delete pendingChartCalls[pid];
+        try { makeChart(pid, call.type, call.labels, call.datasets, call.opts); } catch {}
+      });
+    };
+    document.head.appendChild(sc);
+  } catch { /* table fallback stays */ }
+}
+function hexToRgba(hex, alpha) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+  if (!m) return `rgba(15,118,110,${alpha})`;
+  const n = parseInt(m[1], 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+// B8/B9/B5 plugins: doughnut centre value, crosshair hairline
+// with date chip, last-point dot + value label on lines.
+const chartPlugins = [
+  {
+    id: "elDoughnutCentre",
+    afterDraw(chart) {
+      if (chart.config.type !== "doughnut") return;
+      const ds = chart.data.datasets[0];
+      const v = ds && ds.data && ds.data[0];
+      if (v == null || !Number.isFinite(Number(v))) return;
+      const { ctx, chartArea } = chart;
+      const cx = (chartArea.left + chartArea.right) / 2;
+      const cy = (chartArea.top + chartArea.bottom) / 2;
+      ctx.save();
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillStyle = themeColor("#18181b", "#fafafa");
+      ctx.font = "600 20px Inter, system-ui, sans-serif";
+      ctx.fillText(`${Math.round(Number(v) * 10) / 10}%`, cx, cy - 8);
+      ctx.font = "11px Inter, system-ui, sans-serif";
+      ctx.fillStyle = themeColor("#595961", "#a8a8b3");
+      ctx.fillText(String((chart.data.labels || [])[0] || ""), cx, cy + 12);
+      ctx.restore();
+    },
+  },
+  {
+    id: "elCrosshair",
+    afterDatasetsDraw(chart) {
+      if (chart.config.type === "doughnut") return;
+      const active = chart.getActiveElements ? chart.getActiveElements() : [];
+      if (!active.length) return;
+      const idx = active[0].index;
+      const xScale = chart.scales.x;
+      if (!xScale) return;
+      const x = xScale.getPixelForValue(idx);
+      const { ctx, chartArea } = chart;
+      ctx.save();
+      ctx.strokeStyle = themeColor("rgba(24,24,27,0.35)", "rgba(250,250,250,0.4)");
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(x, chartArea.top); ctx.lineTo(x, chartArea.bottom); ctx.stroke();
+      const label = String((chart.data.labels || [])[idx] ?? "");
+      if (label) {
+        ctx.font = "600 11px Inter, system-ui, sans-serif";
+        const w = ctx.measureText(label).width + 12;
+        const bx = Math.min(Math.max(x - w / 2, chartArea.left), chartArea.right - w);
+        ctx.fillStyle = themeColor("#18181b", "#fafafa");
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx, chartArea.top + 2, w, 18, 6); else ctx.rect(bx, chartArea.top + 2, w, 18);
+        ctx.fill();
+        ctx.fillStyle = themeColor("#fafafa", "#18181b");
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(label, bx + w / 2, chartArea.top + 11);
+      }
+      ctx.restore();
+    },
+  },
+  {
+    id: "elLastPoint",
+    afterDatasetsDraw(chart) {
+      if (chart.config.type !== "line") return;
+      const { ctx, chartArea } = chart;
+      chart.data.datasets.forEach((ds, di) => {
+        const meta = chart.getDatasetMeta(di);
+        if (!meta || meta.hidden) return;
+        let li = -1;
+        (ds.data || []).forEach((v, i) => { if (v != null && Number.isFinite(Number(v))) li = i; });
+        if (li < 0 || !meta.data[li]) return;
+        const pt = meta.data[li];
+        const color = typeof ds.borderColor === "string" ? ds.borderColor : cc("accent");
+        ctx.save();
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "600 11px Inter, system-ui, sans-serif";
+        ctx.textAlign = pt.x > chartArea.right - 44 ? "right" : "left";
+        ctx.textBaseline = "middle";
+        const val = Math.round(Number(ds.data[li]) * 10) / 10;
+        ctx.fillText(String(val), pt.x + (ctx.textAlign === "right" ? -8 : 8), pt.y - 10);
+        ctx.restore();
+      });
+    },
+  },
+];
 function makeChart(id, type, labels, datasets, opts) {
-  if (typeof Chart === "undefined") return null;
   const canvas = ensureChartCanvas(id);
   if (!canvas) return null;
-  destroyChart(id);
-  // Values must not be hover-only: a text summary rides with the
-  // canvas for screen readers (and anyone who cannot hover).
+  // Register data first (C4): table/CSV work even if Chart.js
+  // never loads.
+  chartDataRegistry[id] = {
+    labels: [...(labels || [])],
+    datasets: (datasets || []).map((ds) => ({ label: ds.label || "Series", data: [...(ds.data || [])] })),
+  };
+  if (chartInstances[id]) { try { chartInstances[id].destroy(); } catch (e) {} delete chartInstances[id]; }
+  // C15: short trend summary, not every value; table follows.
   try {
-    const parts = (datasets || []).map((ds) => `${ds.label || "Series"}: ` +
-      (labels || []).map((l, i) => `${l} ${ds.data && ds.data[i] != null ? ds.data[i] : "—"}`).join(", "));
-    canvas.setAttribute("aria-label", `${canvas.getAttribute("aria-label") || "Chart"}. ${parts.join(". ")}`);
+    if (!canvas.dataset.chartLabel) canvas.dataset.chartLabel = canvas.getAttribute("aria-label") || "Chart";
+    const summaries = (datasets || []).map((ds) => {
+      const pts = (ds.data || []).map((v, i) => ({ v, l: (labels || [])[i] }))
+        .filter((pt) => pt.v != null && Number.isFinite(Number(pt.v)));
+      if (!pts.length) return "";
+      const first = pts[0], last = pts[pts.length - 1];
+      const dir = Number(last.v) > Number(first.v) ? "rising" : Number(last.v) < Number(first.v) ? "falling" : "flat";
+      return pts.length === 1
+        ? `${ds.label || "Series"} ${Math.round(Number(first.v) * 10) / 10}`
+        : `${ds.label || "Series"} ${dir} from ${Math.round(Number(first.v) * 10) / 10} (${first.l}) to ${Math.round(Number(last.v) * 10) / 10} (${last.l})`;
+    }).filter(Boolean);
+    canvas.setAttribute("aria-label",
+      `${canvas.dataset.chartLabel}. ${summaries.join(". ")}${summaries.length ? ". " : ""}Data table follows.`);
+  } catch {}
+  ensureChartTools(id);
+  if (typeof Chart === "undefined") {
+    pendingChartCalls[id] = { type, labels, datasets, opts };
+    // Visible fallback note + populated table.
+    try {
+      const card = canvas.closest(".chart-card, .card, section");
+      const wrap = canvas.closest(".chart-wrap") || canvas;
+      let note = card && card.querySelector(`.chart-load-error[data-chart-error="${id}"]`);
+      if (!note && card) {
+        note = document.createElement("p");
+        note.className = "chart-load-error chart-empty";
+        note.dataset.chartError = id;
+        note.setAttribute("role", "status");
+        wrap.parentNode.insertBefore(note, wrap.nextSibling);
+      }
+      if (note) note.textContent = "Charts couldn't load — data table below.";
+      const tableWrap = document.querySelector(`.chart-data-table[data-chart-table="${id}"]`);
+      if (tableWrap && populateChartTable(id, tableWrap)) tableWrap.hidden = false;
+    } catch {}
+    retryChartScript();
+    return null;
+  }
+  try {
+    const card = canvas.closest(".chart-card, .card, section");
+    const note = card && card.querySelector(`.chart-load-error[data-chart-error="${id}"]`);
+    if (note) note.remove();
   } catch {}
   if (Chart.defaults) {
     Chart.defaults.font = { ...(Chart.defaults.font || {}), family: "Inter, system-ui, sans-serif" };
@@ -1236,8 +1576,6 @@ function makeChart(id, type, labels, datasets, opts) {
       x: { ticks: { font, color: tick }, grid: { display: false }, border: { display: false } },
     },
   };
-  // Caller opts merge over the base (plugins/scales per-key), so
-  // a stacked chart or tooltip callback never loses the theme.
   const o = opts || {};
   const options = { ...base, ...o,
     plugins: { ...base.plugins, ...(o.plugins || {}),
@@ -1251,15 +1589,34 @@ function makeChart(id, type, labels, datasets, opts) {
         ticks: { ...base.scales.y.ticks, ...(((o.scales || {}).y || {}).ticks || {}) },
         grid: { ...base.scales.y.grid, ...(((o.scales || {}).y || {}).grid || {}) } },
     } };
-  const themed = (datasets || []).map((ds) => ({
-    maxBarThickness: 44, pointHoverRadius: 3, ...ds,
-  }));
-  const chart = new Chart(canvas, { type, data: { labels, datasets: themed }, options });
+  const themed = (datasets || []).map((ds) => {
+    const out = { maxBarThickness: 44, pointHoverRadius: 3, ...ds };
+    if (type === "line") {
+      // B5: gradient fill, 2.5px stroke, last-point emphasis
+      // (dot + label drawn by elLastPoint plugin).
+      out.borderWidth = ds.borderWidth || 2.5;
+      out.tension = ds.tension != null ? ds.tension : 0.3;
+      out.fill = ds.fill != null ? ds.fill : true;
+      const lastIdx = (ds.data || []).reduce((acc, v, i) =>
+        (v != null && Number.isFinite(Number(v)) ? i : acc), -1);
+      out.pointRadius = (ctx) => (ctx.dataIndex === lastIdx ? 4 : 0);
+      out.pointHoverRadius = 5;
+      if (!ds.backgroundColor || ds.backgroundColor === "transparent") {
+        const stroke = typeof ds.borderColor === "string" ? ds.borderColor : cc("accent");
+        out.backgroundColor = (ctx) => {
+          const area = ctx.chart && ctx.chart.chartArea;
+          if (!area) return hexToRgba(stroke, 0.14);
+          const g = ctx.chart.ctx.createLinearGradient(0, area.top, 0, area.bottom);
+          g.addColorStop(0, hexToRgba(stroke, 0.22));
+          g.addColorStop(1, hexToRgba(stroke, 0));
+          return g;
+        };
+      }
+    }
+    return out;
+  });
+  const chart = new Chart(canvas, { type, data: { labels, datasets: themed }, options, plugins: chartPlugins });
   chartInstances[id] = chart;
-  chartDataRegistry[id] = {
-    labels: [...(labels || [])],
-    datasets: (datasets || []).map((ds) => ({ label: ds.label || "Series", data: [...(ds.data || [])] })),
-  };
   ensureChartTools(id);
   return chart;
 }
@@ -1268,6 +1625,11 @@ function makeChart(id, type, labels, datasets, opts) {
 // A briefing without the chosen series shows that metric's empty
 // note rather than silently falling back to revenue.
 let trendMetric = "total_revenue";
+// Long-chart range (quarters; 0 = All) slices the cached history
+// payload client-side — no refetch, no recomputation.
+let longRangeQuarters = 0;
+let longHistoryPayload = null;
+let longHistoryLabel = "";
 
 function updateTrendChart() {
   const tables = pivotFacts(lastScoutFacts);
@@ -1285,7 +1647,7 @@ function updateTrendChart() {
   const data = table.cells.map((c) => Number.isFinite(c.value) ? c.value : null);
   setChartEmpty("trend", false);
   makeChart("trend", "bar", labels, [{ label: `${label} (${table.unit || ""})`.trim(), data,
-    backgroundColor: labels.map((_, i) => i === labels.length - 1 ? cc("accent") : cc("accentSoft")),
+    backgroundColor: data.map((v, i) => (v != null && v < 0) ? cc("neg") : i === labels.length - 1 ? cc("accent") : cc("accentSoft")),
     borderRadius: 6 }]);
   setChartsVisible();
 }
@@ -1299,7 +1661,7 @@ function updateGrowthChart() {
     return;
   }
   setChartEmpty("growth", false);
-  const colors = { growth: cc("accent"), margin: cc("ink"), eps: cc("grey"), price: cc("accent"), other: cc("grey") };
+  const colors = { growth: cc("blue"), margin: cc("violet"), eps: cc("amber"), price: cc("accent"), other: cc("grey") };
   // Batch 61: the old label strip ate the spaces around "YoY"
   // ("Revenue YoY growth" -> "Revenuegrowth") and the long labels
   // rotated diagonally. Labels are now the bare metric ("Revenue",
@@ -1365,21 +1727,22 @@ function renderKeyStats() {
       inputs: `${prettyMetric(numMetric)} ${num[period].value} ${num[period].unit} ÷ ${prettyMetric(denMetric)} ${den[period].value} ${den[period].unit}`.trim() };
   };
   const fcfMetric = byMetric.free_cash_flow ? "free_cash_flow" : (byMetric.fcf ? "fcf" : "free_cash_flow");
+  // B2: operating margin already lives in the glance card.
   keyStatsData = [
-    ratio("Operating margin", "operating_income", "total_revenue"),
     ratio("Net margin", "net_income", "total_revenue"),
     ratio("EBITDA margin", "ebitda", "total_revenue"),
     ratio("FCF margin", fcfMetric, "total_revenue"),
     ratio("FCF / net income", fcfMetric, "net_income"),
     ratio("Buybacks / revenue", "buybacks", "total_revenue"),
   ].filter(Boolean);
-  if (keyStatsData.length < 3) { host.hidden = true; host.innerHTML = ""; return; }
+  if (keyStatsData.length < 2) { host.hidden = true; host.innerHTML = ""; return; }
   host.hidden = false;
   host.innerHTML = keyStatsData.map((k, i) =>
     `<button type="button" class="key-stat" data-key-stat="${i}" title="${esc(k.formula)}">`
     + `<span class="key-stat-label">${esc(k.label)}</span>`
     + `<span class="key-stat-value">${esc(signedPct(k.value, "%"))}</span>`
     + `<span class="key-stat-period">${esc(quarterLabel(k.period))}</span></button>`).join("");
+  countUpKpis(host);
   host.querySelectorAll("[data-key-stat]").forEach((btn) => btn.addEventListener("click", () => {
     const k = keyStatsData[Number(btn.dataset.keyStat)];
     if (!k) return;
@@ -1387,6 +1750,56 @@ function renderKeyStats() {
       + `<p class="popover-label">Formula</p><p class="popover-formula"><code>${esc(k.formula)}</code></p>`
       + `<p class="popover-label">Inputs (same period, same unit)</p><p class="popover-source">${esc(k.inputs)}</p>`);
   }));
+}
+// Revenue funnel: Scout filing facts only, latest period where
+// revenue and at least two other lines share period + unit.
+// Bars are scaled to the largest line shown; missing lines are
+// omitted, never estimated. Hidden in the sample (illustrative
+// figures must not pose as filing facts).
+function renderRevenueFunnel() {
+  const sec = $("sec-funnel");
+  if (!sec) return;
+  const hide = () => { show(sec, false); setHTML($("b-funnel"), ""); refreshJumpChips(); };
+  if (sampleActive || !(lastScoutFacts || []).length) { hide(); return; }
+  const byMetric = {};
+  for (const f of lastScoutFacts) {
+    if (!f || !f.metric || !f.period || !Number.isFinite(Number(f.value))) continue;
+    (byMetric[f.metric] = byMetric[f.metric] || {})[f.period] = { value: Number(f.value), unit: f.unit || "" };
+  }
+  const fcfMetric = byMetric.free_cash_flow ? "free_cash_flow" : "fcf";
+  const defs = [["Revenue", "total_revenue", "blue"], ["EBITDA", "ebitda", "violet"],
+    ["Operating income", "operating_income", "amber"], ["Net income", "net_income", "pink"],
+    ["Free cash flow", fcfMetric, "green"]];
+  const rev = byMetric.total_revenue || {};
+  let chosen = null;
+  for (const period of Object.keys(rev).sort().reverse()) {
+    const rows = defs.map(([label, metric, color]) => {
+      const cell = (byMetric[metric] || {})[period];
+      return cell && cell.unit === rev[period].unit
+        ? { label, color, value: cell.value, unit: cell.unit } : null;
+    }).filter(Boolean);
+    if (rows.length >= 3 && rows[0].label === "Revenue") { chosen = { period, rows }; break; }
+  }
+  if (!chosen) { hide(); return; }
+  const maxAbs = Math.max(...chosen.rows.map((r) => Math.abs(r.value)), 0);
+  if (!maxAbs) { hide(); return; }
+  const revenue = chosen.rows[0].value;
+  const fmtVal = (r) => r.unit === "USD_B" ? fmtMoney(r.value * 1e9)
+    : r.unit === "USD" ? fmtMoney(r.value)
+    : `${round1(r.value)} ${r.unit || ""}`.trim();
+  setHTML($("b-funnel"), chosen.rows.map((r) => {
+    const width = Math.max(1.5, Math.abs(r.value) / maxAbs * 100);
+    const share = revenue !== 0 ? ` · ${signedPct(r.value / revenue * 100, "%")} of revenue` : "";
+    return `<div class="funnel-row"><span class="funnel-label">${esc(r.label)}</span>`
+      + `<span class="funnel-track"><span class="funnel-bar${r.value < 0 ? " is-negative" : ""}" style="width:${width.toFixed(1)}%;background:${r.value < 0 ? cc("neg") : cc(r.color)}"></span></span>`
+      + `<span class="funnel-value">${esc(fmtVal(r))}${esc(share)}</span></div>`;
+  }).join(""));
+  setText($("b-funnel-note"),
+    `Scout filing facts for ${quarterLabel(chosen.period)}, same period and unit. `
+    + `Bars scale to the largest line shown. Not a waterfall: EBITDA and free cash flow `
+    + `overlap the other lines, so the bars do not sum. Lines not reported for this period are omitted, never estimated.`);
+  show(sec, true);
+  refreshJumpChips();
 }
 function updateGlance(quarterLabelText) {
   const tables = pivotFacts(lastScoutFacts);
@@ -1405,8 +1818,10 @@ function updateGlance(quarterLabelText) {
   const margin = parsed.find((p) => p.kind === "margin");
   if ($("glance-margin")) $("glance-margin").textContent = margin ? margin.value : "—";
   try { renderKeyStats(); } catch {}
+  try { renderRevenueFunnel(); } catch {}
   const epsClaim = parsed.find((p) => /consensus/i.test(p.metric));
   if ($("glance-eps")) $("glance-eps").textContent = epsClaim ? `${epsClaim.value} (${epsClaim.detail})` : "—";
+  countUpKpis($("glance-card"));
 }
 function updateAllCharts(quarterLabelText) {
   updateTrendChart(); updateGrowthChart(); updateEpsAndMarginCharts(); updateGlance(quarterLabelText);
@@ -1420,6 +1835,9 @@ function clearCharts() {
   lastScoutFacts = []; lastAnalystClaims = [];
   ["glance-quarter", "glance-revenue", "glance-margin", "glance-eps"].forEach((id) => { const el = $(id); if (el) el.textContent = "—"; });
   const ks = $("key-stats"); if (ks) { ks.hidden = true; ks.innerHTML = ""; }
+  show($("sec-funnel"), false); setHTML($("b-funnel"), "");
+  show($("chart-long-range"), false);
+  longHistoryPayload = null;
   setChartsVisible();
 }
 
@@ -1430,6 +1848,7 @@ function setChartsVisible() {
   if (!rail) return;
   rail.classList.toggle("has-facts", (lastScoutFacts || []).length > 0);
   rail.classList.toggle("has-claims", (lastAnalystClaims || []).length > 0);
+  refreshJumpChips();
 }
 
 const LOOP_ORDER = ["scout", "analyst", "critic", "writer", "conductor"];
@@ -1525,7 +1944,39 @@ const STORY_BLOCKS = [
 function storyNorm(t) {
   return String(t || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
+// A3/A18: withheld-claims disclosure. The backend may disclose
+// flagged claims in the story/verdict or as withheld_count; the
+// disclosure is surfaced once as badge + banner (render), never
+// repeated inside the story text itself.
+function withheldInfo(b) {
+  if (!b || typeof b !== "object") return null;
+  const direct = [b.withheld_count, b.withheldCount,
+    b.critic && b.critic.withheld_count, b.critic && b.critic.withheldCount]
+    .find((v) => Number.isFinite(Number(v)) && Number(v) > 0);
+  const texts = [b.disclosure, b.critic_disclosure, b.withheld_disclosure,
+    b.verdict, b.story].filter((t) => typeof t === "string");
+  let count = direct != null ? Number(direct) : null;
+  let disclosed = count != null;
+  for (const t of texts) {
+    const m = t.match(/(\d+)\s+(?:flagged\s+)?claims?\s+(?:were\s+|was\s+)?withheld/i)
+      || t.match(/withheld\s+(\d+)\s+(?:flagged\s+)?claims?/i);
+    if (m) { count = Number(m[1]); disclosed = true; break; }
+    if (/flagged claims? (?:were )?withheld|claims? withheld|verified subset/i.test(t)) disclosed = true;
+  }
+  return disclosed ? { count } : null;
+}
+function stripWithheldDisclosure(text) {
+  return String(text || "").split(/\n\n+/).map((para) => {
+    // Drop whole disclosure paragraphs; strip disclosure
+    // sentences embedded in otherwise-real prose.
+    const sentences = para.split(/(?<=[.!?])\s+/);
+    const kept = sentences.filter((sent) =>
+      !/flagged claims? (?:were )?withheld|claims? (?:were )?withheld|verified subset|withheld (?:by|after) the Critic|Critic (?:flagged|withheld)/i.test(sent));
+    return kept.join(" ").trim();
+  }).filter(Boolean).join("\n\n");
+}
 function storyBlocks(text, b) {
+  text = stripWithheldDisclosure(text);
   const paras = String(text || "").split(/\n\n+/).map((x) => x.trim()).filter(Boolean);
   const blocks = [];
   paras.forEach((para, i) => {
@@ -1598,7 +2049,7 @@ function storyHtml(text, b) {
 // verified-record dump and verdict repeat removed, semicolon
 // blocks as headed bullet lists, call attribution kept.
 function cleanStoryText(text, b) {
-  return storyBlocks(text, b).map((block) => {
+  return storyBlocks(stripWithheldDisclosure(text), b).map((block) => {
     if (block.type === "list") {
       const caption = block.key === "call" ? "\nManagement commentary — not verified results." : "";
       return `### ${block.title}${caption}\n` + block.items.map((it) => `- ${it}`).join("\n");
@@ -1636,6 +2087,8 @@ function humanizeModel(model) {
 function renderStoryStats(b) {
   const el = $("b-story-stats");
   if (!el) return 0;
+  // B2: story pull-stats duplicated the takeaways verbatim.
+  el.innerHTML = ""; show(el, false); return 0;
   const wanted = new Set(takeawaysFor(b));
   const tiles = [];
   const seenMetrics = new Set();
@@ -1679,7 +2132,7 @@ function renderCriticLog(b) {
   }
   body.innerHTML = criticAttempts.map((a) => {
     const issues = a.issues.length
-      ? `${a.issues.length} issue${a.issues.length === 1 ? "" : "s"}<ul class="list">${a.issues.map((i) => `<li>${esc(i)}</li>`).join("")}</ul>`
+      ? `${a.issues.length} issue${a.issues.length === 1 ? "" : "s"}${issueListHtml(a.issues)}`
       : "No issues";
     return `<tr><td>Attempt ${esc(String(a.attempt ?? "—"))}</td><td>${issues}</td>`
       + `<td><span class="critic-pass-pill">${esc(a.verdict || "—")}</span></td></tr>`;
@@ -1691,6 +2144,12 @@ function renderCriticLog(b) {
 let runStartedAt = 0;
 let elapsedTimer = null;
 let analystRuns = 0;
+// A17: snapshot of the original Analyst set, so a terminal
+// Critic FAIL can restore it (refused-stamped) and subset copy
+// only appears while a repair re-check is actually running.
+let originalClaimCount = 0;
+let originalAnalystClaims = [];
+let subsetRepairActive = false;
 let workingAgent = null;
 
 function card(agent) { return $(`card-${agent}`); }
@@ -1703,7 +2162,7 @@ function setStatus(agent, state, timeText) {
   if (pill) pill.textContent = state === "done" ? "Done"
     : state === "working" ? "Working"
     : state === "failed" ? "Failed"
-    : state === "revising" ? "Revising"
+    : state === "revising" ? "Re-checking"
     : state === "queued" ? "Queued"
     : state === "gate" ? "Stopped by check"
     : state === "skipped" ? "Skipped"
@@ -1751,6 +2210,9 @@ function resetCards() {
     setBody(a, `<p class="agent-waiting">${waiting}</p>`);
   });
   analystRuns = 0;
+  originalClaimCount = 0;
+  originalAnalystClaims = [];
+  subsetRepairActive = false;
   workingAgent = null;
   setProvisionalBanners(null);
   criticAttempts = [];
@@ -1818,6 +2280,32 @@ function issueText(issue) {
   }
   return String(issue ?? "");
 }
+// A19: plain-language Critic issue: one readable sentence with
+// rounded numbers and a Blocked/Note severity; the raw check
+// text stays available in a collapsed details block.
+function humanizeIssue(issue) {
+  const raw = issueText(issue);
+  const sevRaw = String((issue && typeof issue === "object" && (issue.severity || issue.level)) || "");
+  const severity = /warn|note|minor|info|rounding/i.test(sevRaw)
+    || (/rounding|minor|note:/i.test(raw) && !/mismatch|does not|failed|invalid|missing|unsupported/i.test(raw))
+    ? "Note" : "Blocked";
+  let plain = raw
+    .replace(/^\s*(FAIL|ERROR|BLOCKED|WARNING|NOTE)\s*[:\-]\s*/i, "")
+    .replace(/\b([a-z]+)_([a-z_]+)\b/g, (m, a, b2) => `${a} ${b2.replace(/_/g, " ")}`)
+    .replace(/-?\d+\.\d{3,}/g, (m) => String(Math.round(Number(m) * 100) / 100))
+    .replace(/\s+/g, " ").trim();
+  plain = plain.charAt(0).toUpperCase() + plain.slice(1);
+  if (plain && !/[.!?]$/.test(plain)) plain += ".";
+  return { severity, plain: plain || raw, raw };
+}
+function issueListHtml(issues) {
+  return `<ul class="list issue-list">${(issues || []).map((i) => {
+    const h = humanizeIssue(i);
+    const rawBlock = h.raw && h.raw !== h.plain
+      ? `<details class="issue-raw"><summary>Raw check</summary><code>${esc(h.raw)}</code></details>` : "";
+    return `<li><span class="issue-severity issue-${h.severity.toLowerCase()}">${h.severity}</span> ${esc(h.plain)}${rawBlock}</li>`;
+  }).join("")}</ul>`;
+}
 
 // Batch 72: one place that turns a stream event into the plain-words
 // status line. Pure (no DOM) so the harness can assert it directly;
@@ -1848,7 +2336,10 @@ function runStatusForEvent(name, ev = {}, ctx = {}) {
       if (ev.verdict === "PASS") {
         return { status: "Writing the story…", detail: "Step 4 of 4 · Next: briefing", state: "running", rail: { agent: "writer" } };
       }
-      return { status: "Revising the claims…", detail: `Critic found ${issues.length} issue${issues.length === 1 ? "" : "s"} · Attempt ${ev.attempt} · Re-checking after the fix`, state: "running", rail: { agent: "analyst" } };
+      if (Number(ev.attempt) >= 2) {
+        return { status: "Critic flagged claims on the final check", detail: `Critic found ${issues.length} issue${issues.length === 1 ? "" : "s"} · Attempt ${ev.attempt} · No briefing will be published from this set`, state: "running", rail: { agent: "critic" } };
+      }
+      return { status: "Critic flagged claims — re-checking the verified subset…", detail: `Critic found ${issues.length} issue${issues.length === 1 ? "" : "s"} · Attempt ${ev.attempt} · Flagged claims withheld; re-checking the verified subset`, state: "running", rail: { agent: "analyst" } };
     case "writer_done":
       return { status: "Assembling the briefing…", detail: "Step 4 of 4 · Almost done", state: "running", rail: { agent: "conductor" } };
     case "briefing":
@@ -1925,8 +2416,12 @@ function onStreamEvent(ev, ticker) {
     analystRuns += 1;
     const claims = ev.claim_list || [];
     lastAnalystClaims = claims;
-    const note = analystRuns > 1
-      ? `<p class="agent-note">Revised after Critic feedback.</p>` : "";
+    if (analystRuns === 1) {
+      originalClaimCount = claims.length;
+      originalAnalystClaims = claims;
+    }
+    const note = analystRuns > 1 && subsetRepairActive
+      ? `<p class="agent-note">Verified subset after the Critic flagged claims — ${Math.max(0, originalClaimCount - claims.length)} of ${originalClaimCount} original claims withheld.</p>` : "";
     const analystEl = card("analyst") && card("analyst").querySelector("[data-body]");
     renderAnalyst("analyst", claims, analystEl, note, lastScoutFacts, { ticker: currentTicker, quarter: currentQuarterLabel });
     updateAllCharts();
@@ -1949,8 +2444,9 @@ function onStreamEvent(ev, ticker) {
     criticLogTicker = ticker || currentTicker;
     const s = runStatusForEvent("critic_attempt", ev);
     if (ev.verdict === "PASS") {
+      subsetRepairActive = false;
       const body = issues.length
-        ? `<ul class="list">${issues.map((i) => `<li>${esc(issueText(i))}</li>`).join("")}</ul>`
+        ? issueListHtml(issues)
         : `<p class="agent-pass">No issues — every claim re-checked and approved.</p>`;
       setBody("critic", body);
       setProvisionalBanners(null);
@@ -1963,20 +2459,31 @@ function onStreamEvent(ev, ticker) {
       setHandoverLine("critic-writer", `Critic → Writer · PASS${tookText(ev.duration_ms)}`);
       addHandover("Critic → Writer: PASS");
     } else {
+      subsetRepairActive = Number(ev.attempt) < 2;
       setBody("critic",
-        `<p class="agent-fail">Attempt ${ev.attempt} — FAIL. Analyst is revising.</p>`
-        + `<ul class="list">${issues.map((i) => `<li>${esc(issueText(i))}</li>`).join("")}</ul>`);
+        `<p class="agent-fail">Attempt ${ev.attempt} — FAIL. Critic flagged claims${subsetRepairActive ? "; flagged claims are withheld while the verified subset is re-checked" : " on the final check — this set will not be published"}.</p>`
+        + issueListHtml(issues));
       setStatus("critic", "revising", "");
-      setStatus("analyst", "working", "");
-      workingAgent = "analyst";
-      setBody("analyst", '<p class="agent-working">Working — revising the claims after Critic feedback…</p>');
+      if (subsetRepairActive) {
+        setStatus("analyst", "working", "");
+        workingAgent = "analyst";
+        setBody("analyst", '<p class="agent-working">Working — withholding flagged claims and re-checking the verified subset…</p>');
+      } else {
+        workingAgent = "critic";
+      }
       // Batch 72: the conductor previously kept saying "Critic —
-      // re-checking" while the Analyst was revising. The status
-      // line now follows the revising step.
+      // re-checking" while flagged claims were withheld. The
+      // status line now follows the re-check step.
       setConductor(s.status, s.detail, s.state);
-      setLoop(s.rail.agent, "Critic failed the claims — Analyst is revising.");
-      setHandoverLine("analyst-critic", `Critic → Analyst · FAIL, revising (attempt ${ev.attempt})`);
-      addHandover("Critic → Analyst: FAIL, revising");
+      setLoop(s.rail.agent, subsetRepairActive
+        ? "Critic flagged claims — withholding them and re-checking the verified subset."
+        : "Critic flagged claims on the final check — nothing will be published.");
+      setHandoverLine("analyst-critic", subsetRepairActive
+        ? `Critic → Analyst · FAIL, flagged claims withheld (attempt ${ev.attempt})`
+        : `Critic → Conductor · final FAIL (attempt ${ev.attempt})`);
+      addHandover(subsetRepairActive
+        ? "Critic → Analyst: FAIL, flagged claims withheld"
+        : "Critic → Conductor: final FAIL");
     }
     return;
   }
@@ -1989,7 +2496,7 @@ function onStreamEvent(ev, ticker) {
       : `<p class="meta">No story text returned — see the verdict and verified claims below once the briefing is rendered.</p>`;
     setBody("writer",
       `<p class="agent-note">Story preview</p>` + preview
-      + `<p class="meta">Story written via: ${esc(humanizeModel(ev.story_model) || "—")}</p>`);
+      + `<p class="meta" title="${esc(ev.story_model || "")}">Story written via: ${esc(humanizeModel(ev.story_model) || "—")}${/failed|failure|fallback|unavailable|timeout/i.test(String(ev.story_model || "")) ? " — AI summary failed checks; deterministic summary shown" : ""}</p>`);
     setStatus("writer", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
     const s = runStatusForEvent("writer_done", ev);
     setConductor(s.status, s.detail, s.state);
@@ -2100,14 +2607,27 @@ function startRetryCooldown(seconds = 20) {
 }
 
 function showCriticFail(ticker, issues) {
+  // Snapshot before any restore/clearCharts overwrites them.
+  const factCount = (lastScoutFacts || []).length;
+  const claimCount = originalClaimCount || (lastAnalystClaims || []).length;
+  subsetRepairActive = false;
   clearStoredRun();
   setBody("critic",
     `<p class="agent-fail">Final attempt — FAIL. No briefing published.</p>`
     + (issues.length
-      ? `<ul class="list">${issues.map((i) => `<li>${esc(issueText(i))}</li>`).join("")}</ul>`
+      ? issueListHtml(issues)
       : ""));
   setStatus("critic", "gate", "");
   setStatus("analyst", "done", "");
+  // A17: restore the original Analyst set under a refused stamp
+  // (the subset/repair copy must not survive a terminal FAIL).
+  if (originalAnalystClaims.length) {
+    const analystEl = card("analyst") && card("analyst").querySelector("[data-body]");
+    renderAnalyst("analyst", originalAnalystClaims, analystEl,
+      `<p class="agent-note refused-stamp">Refused by Critic — not published. Original Analyst set: ${claimCount} claim${claimCount === 1 ? "" : "s"}.</p>`,
+      lastScoutFacts, { ticker: currentTicker, quarter: currentQuarterLabel });
+    lastAnalystClaims = originalAnalystClaims;
+  }
   setProvisionalBanners("Refused by Critic — not published");
   setStatus("writer", "skipped", "");
   workingAgent = null;
@@ -2119,9 +2639,12 @@ function showCriticFail(ticker, issues) {
   markRunFailed();
   setHandoverLine("critic-writer", "Critic → Writer · blocked — gate refused to publish");
   addHandover("Critic → Conductor: FAIL, briefing stopped");
-  $("error-msg").textContent = `No briefing was published for ${ticker}: the Critic found problems `
-    + `in the numbers (listed on the Critic card) and refused to approve them. That refusal is `
-    + `the gate working, not a crash. Try another company, or try this one again later.`;
+  $("error-msg").textContent = `Scout found ${factCount} filing fact${factCount === 1 ? "" : "s"}; `
+    + `Analyst computed ${claimCount} claim${claimCount === 1 ? "" : "s"}; `
+    + `Critic withheld the set${issues.length ? " for the reasons below" : ""}. `
+    + `Nothing published for ${ticker} — that refusal is the gate working, not a crash. `
+    + `Try another company, or run this one again anyway.`;
+  renderErrorExtras(ticker, issues, $("error-msg").textContent);
   clearRetryCooldown();
   closePopover(false);
   setErrorTechnicalDetails("");
@@ -2143,6 +2666,7 @@ function showCriticFail(ticker, issues) {
     }
   } catch { /* restore is best-effort; the refusal already shows */ }
   if (!restored) { clearCharts(); clearBriefingChrome(); hideCacheBanner(); }
+  setRunFailed(!restored);
   document.title = `${ticker} briefing failed | Earnings Ledger`;
   revealError();
 }
@@ -2161,6 +2685,7 @@ function showBriefingError(ticker, message, opts = {}) {
   clearRetryCooldown();
   closePopover(false);
   $("error-msg").textContent = human.text;
+  renderErrorExtras(ticker, [], human.text);
   setErrorTechnicalDetails(human.raw && human.raw !== human.text ? human.raw : "");
   // Retry only when re-running could change the outcome: a broken
   // connection or an upstream rate limit, not a server verdict (FAIL / NOT_REPORTED_YET
@@ -2195,6 +2720,7 @@ function showBriefingError(ticker, message, opts = {}) {
     clearBriefingChrome();
     hideCacheBanner();
   }
+  setRunFailed(!restored);
   document.title = `${ticker} briefing failed | Earnings Ledger`;
   if (isUpstream && retry && !retry.hidden) startRetryCooldown(20);
   revealError();
@@ -2285,6 +2811,7 @@ function showRunAborted(ticker, onError) {
   showBriefingError(ticker, text, { retry: true });
   // showBriefingError humanizes; restore the exact cancel copy.
   $("error-msg").textContent = text;
+  if (lastFailureReport) lastFailureReport.message = text;
   setErrorTechnicalDetails("");
   document.title = `${ticker} briefing ${timeout ? "stopped" : "cancelled"} | Earnings Ledger`;
 }
@@ -2627,6 +3154,8 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     return;
   }
   sampleActive = false;
+  setRunFailed(false);
+  clearErrorExtras();
   closePopover(false);
   clearRetryCooldown();
   const _ae = document.activeElement;
@@ -2793,6 +3322,39 @@ $("log-download").addEventListener("click", () => {
 // it is an explicit fresh run. Only ever shown for connection
 // losses, never for a server verdict (FAIL / NOT_REPORTED_YET
 // would just repeat).
+// Failure actions: run again anyway (fresh run, never a resume
+// of the refused set), company page link (href set per failure),
+// and a copyable failure report.
+const errorRunAnywayBtn = $("error-run-anyway");
+if (errorRunAnywayBtn) errorRunAnywayBtn.addEventListener("click", () => {
+  const t = currentTicker || (lastFailureReport && lastFailureReport.ticker) || "";
+  if (running || !t) return;
+  show($("error"), false);
+  getBriefing(t, currentQuarter, null, "", null, true);
+});
+const errorCopyBtn = $("error-copy-report");
+if (errorCopyBtn) errorCopyBtn.addEventListener("click", async () => {
+  const status = $("error-copy-status");
+  if (!lastFailureReport) { setText(status, "No failure report to copy."); return; }
+  const r = lastFailureReport;
+  const text = [`Earnings Ledger briefing failure — ${r.ticker || "unknown ticker"}`,
+    r.message,
+    ...(r.issues.length ? ["Critic issues:", ...r.issues.map((i) => `- ${i}`)] : []),
+    ...(r.runRef ? [`Run reference: ${r.runRef}`] : []),
+    `Page: ${location.href}`].filter(Boolean).join("\n");
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; }
+  catch {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch { ok = false; }
+  }
+  setText(status, ok ? "Failure report copied." : "Copy failed in this browser.");
+});
 $("error-retry").addEventListener("click", () => {
   if (running || !currentTicker) return;
   show($("error"), false);
@@ -2861,6 +3423,10 @@ function briefingMarkdown(b) {
   const lines = [];
   lines.push(`# ${b.ticker} — ${b.quarter_label} earnings briefing`, "");
   lines.push(`**Verdict:** ${b.verdict}`, "");
+  const withheldMd = withheldInfo(b);
+  if (withheldMd) lines.push(withheldMd.count != null
+    ? `Critic approved with ${withheldMd.count} flagged claim${withheldMd.count === 1 ? "" : "s"} withheld — only the verified subset is shown.`
+    : "Critic approved with flagged claims withheld — only the verified subset is shown.", "");
   lines.push("## Verified claims");
   (b.table || []).forEach((row) => {
     lines.push(`- ${row.claim}`);
@@ -3105,7 +3671,7 @@ function compareTableHtml(tickers, rows) {
   const body = rows.map((r) =>
     `<tr><td>${esc(r.metric)}</td>${r.values.map((v) => `<td class="num">${esc(v)}</td>`).join("")}`
     + (twoWay ? `<td class="num compare-delta">${esc(compareDelta(r.parsed))}</td>` : "") + `</tr>`).join("");
-  return `<table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
+  return `<table class="compare-table"><caption class="visually-hidden">Comparison of verified claims across companies</caption><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
 // The current comparison, for the third-company flow and the
@@ -3443,9 +4009,11 @@ function renderSameTickerQuarters() {
   }
   if (!prev.length) {
     box.innerHTML = `<p class="search-empty">No earlier quarters in this briefing's facts to compare with.</p>`;
+    announceSearchText("compare-results", "No earlier quarters to compare with.");
     show(box, true);
     return;
   }
+  announceSearchText("compare-results", `${prev.length} earlier quarter${prev.length === 1 ? "" : "s"} to compare with.`);
   box.innerHTML = prev.map((l) =>
     `<button type="button" class="btn-secondary quarter-btn" data-q="${esc(l)}">${esc(fiscal ? shortQuarterLabel(l) : l)}</button>`).join("");
   box.querySelectorAll(".quarter-btn").forEach((btn) => {
@@ -3520,8 +4088,9 @@ function renderComparisonError(base, quarterLabel, message) {
   show(sec, true);
 }
 
-function renderCompareResults(matches) {
+function renderCompareResults(matches, query = "") {
   const box = $("compare-results");
+  announceSearch("compare-results", matches.length, query);
   if (!matches.length) {
     box.innerHTML = `<p class="search-empty">No company matched — try a different spelling, or a ticker like NVDA.</p>`;
   } else {
@@ -3584,9 +4153,10 @@ function startCompare3(thirdTicker) {
   });
 }
 
-function renderCompareResults3(matches) {
+function renderCompareResults3(matches, query = "") {
   const box = $("compare-results-3");
   if (!box) return;
+  announceSearch("compare-results-3", matches.length, query);
   if (!matches.length) {
     box.innerHTML = `<p class="search-empty">No company matched — try a different spelling, or a ticker like NVDA.</p>`;
   } else {
@@ -3658,7 +4228,8 @@ function takeawaysFor(b) {
   }));
   const out = [];
   const push = (t) => { if (t && !out.includes(t)) out.push(t); };
-  const yoy = rows.filter((r) => /YoY growth/.test(r.text) && Number.isFinite(r.value));
+  const yoy = rows.filter((r) => /YoY growth/.test(r.text) && Number.isFinite(r.value)
+    && /revenue|operating income|net income|cloud|\bEPS\b/i.test(r.text));
   if (yoy.length) {
     yoy.sort((a, b2) => Math.abs(b2.value) - Math.abs(a.value));
     push(yoy[0].text);
@@ -3917,6 +4488,8 @@ async function renderOwnership(ticker) {
     setOwnershipHead("own-politicians-card", "Politicians",
       polCount ? `${polCount} disclosure${polCount === 1 ? "" : "s"}` : "");
     show(sec, !!(ins || fun || pol));
+    refreshJumpChips();
+    applyPendingSection();
   };
   if (ownershipCache[ticker]) { apply(ownershipCache[ticker]); markSectionOk("ownership", ticker); return; }
   try {
@@ -4019,6 +4592,50 @@ function readLineText(rl) {
   return parts.join("; ") + ".";
 }
 
+// Draws the long chart from the cached payload, sliced to the
+// selected range (1Y/3Y/5Y/All = last 4/12/20/all quarters).
+// Slicing only — values are the payload's own. The read line
+// describes the full series and says so when a range is sliced.
+function paintLongRange(totalQuarters) {
+  const wrap = $("chart-long-range");
+  if (!wrap) return;
+  wrap.hidden = !(totalQuarters > 4);
+  wrap.querySelectorAll("[data-long-range]").forEach((btn) => {
+    const n = Number(btn.dataset.longRange);
+    btn.disabled = n > 0 && n >= totalQuarters;
+    const on = n === longRangeQuarters;
+    btn.classList.toggle("is-active", on);
+    btn.setAttribute("aria-pressed", String(on));
+  });
+}
+function drawLongChart() {
+  const payload = longHistoryPayload;
+  const label = longHistoryLabel || "Revenue";
+  const lng = payload ? longChartData(payload) : null;
+  if (!lng) {
+    destroyChart("long"); setChartEmpty("long", true);
+    show($("chart-long-read"), false);
+    paintLongRange(0);
+    return;
+  }
+  const total = lng.labels.length;
+  const n = longRangeQuarters > 0 ? Math.min(longRangeQuarters, total) : total;
+  const labels = lng.labels.slice(-n);
+  const data = lng.data.slice(-n);
+  setChartEmpty("long", false);
+  makeChart("long", "bar", labels, [{ label, data,
+    backgroundColor: data.map((v, i) => (v != null && v < 0) ? cc("neg")
+      : i === labels.length - 1 ? cc("accent") : cc("accentSoft")),
+    borderRadius: 6 }]);
+  paintLongRange(total);
+  const rl = $("chart-long-read");
+  if (rl) {
+    let text = readLineText(payload.read_line);
+    if (text && n < total) text += ` Showing the last ${n} of ${total} quarters; the read above covers the full series.`;
+    rl.textContent = text;
+    show(rl, !!text);
+  }
+}
 async function renderHistory(ticker) {
   if (!ticker || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return;
   const metric = trendMetric;
@@ -4040,24 +4657,14 @@ async function renderHistory(ticker) {
       setChartEmpty("vs", false);
       makeChart("vs", "line", vs.labels, [
         { label: vs.datasets[0].label, data: vs.datasets[0].data,
-          borderColor: cc("accent"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
+          borderColor: cc("blue"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
         { label: vs.datasets[1].label, data: vs.datasets[1].data,
-          borderColor: cc("ink"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
+          borderColor: cc("violet"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
       ]);
     } else { destroyChart("vs"); setChartEmpty("vs", true); }
-    const lng = longChartData(payload);
-    if (lng) {
-      setChartEmpty("long", false);
-      makeChart("long", "bar", lng.labels, [{ label, data: lng.data,
-        backgroundColor: lng.labels.map((_, i) => i === lng.labels.length - 1 ? cc("accent") : cc("accentSoft")),
-        borderRadius: 6 }]);
-      const rl = $("chart-long-read");
-      if (rl) { const text = readLineText(payload.read_line); rl.textContent = text; show(rl, !!text); }
-    } else {
-      destroyChart("long"); setChartEmpty("long", true);
-      const rl = $("chart-long-read");
-      if (rl) show(rl, false);
-    }
+    longHistoryPayload = payload;
+    longHistoryLabel = label;
+    drawLongChart();
     setChartsVisible();
   };
   if (historyCache[key]) { apply(historyCache[key]); markSectionOk("history", ticker); return; }
@@ -4170,6 +4777,8 @@ async function renderFilings(ticker) {
       }));
     }
     show(sec, true);
+    refreshJumpChips();
+    applyPendingSection();
     markSectionOk("filings", ticker);
   } catch { markSectionFailed("filings", ticker); }
 }
@@ -4419,8 +5028,10 @@ async function renderCashReturn(ticker) {
   const dvData = built.quarters.map((q) => q.dividends_usd == null ? null : q.dividends_usd / 1e9);
   setChartEmpty("cashreturn", false);
   makeChart("cashreturn", "bar", labels, [
-    { label: "Buybacks ($B)", data: bbData, backgroundColor: cc("accent") },
-    { label: "Dividends ($B)", data: dvData, backgroundColor: cc("grey") },
+    { label: "Buybacks ($B)", data: bbData,
+      backgroundColor: bbData.map((v) => (v != null && v < 0) ? cc("neg") : cc("blue")) },
+    { label: "Dividends ($B)", data: dvData,
+      backgroundColor: dvData.map((v) => (v != null && v < 0) ? cc("neg") : cc("amber")) },
   ], {
     scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: (v) => `$${v}B` } } },
     plugins: { tooltip: { callbacks: { label: (ctx) => {
@@ -4524,6 +5135,7 @@ function renderNoteCard(b) {
 }
 function render(b) {
   sampleActive = false;
+  setRunFailed(false);
   setProvisionalBanners(null);
   closePopover(false);
   lastBriefing = b;
@@ -4534,14 +5146,39 @@ function render(b) {
   if (sampleBanner) sampleBanner.remove();
   renderCriticLog(b);
   const criticBadge = $("b-critic-badge");
-  if (criticBadge) criticBadge.textContent = "Critic approved";
+  const withheld = withheldInfo(b);
+  if (criticBadge) criticBadge.textContent = withheld
+    ? (withheld.count != null ? `Critic approved · ${withheld.count} withheld` : "Critic approved · claims withheld")
+    : "Critic approved";
+  // A18: banner under the verdict (created once, guarded).
+  try {
+    let wBanner = $("b-withheld-banner");
+    if (!wBanner) {
+      const verdictEl = $("b-verdict");
+      if (verdictEl && verdictEl.parentNode) {
+        wBanner = document.createElement("p");
+        wBanner.id = "b-withheld-banner";
+        wBanner.className = "withheld-banner";
+        wBanner.setAttribute("role", "status");
+        verdictEl.parentNode.insertBefore(wBanner, verdictEl.nextSibling);
+      }
+    }
+    if (wBanner) {
+      wBanner.hidden = !withheld;
+      wBanner.textContent = withheld
+        ? (withheld.count != null
+          ? `Critic approved this briefing with ${withheld.count} flagged claim${withheld.count === 1 ? "" : "s"} withheld — only the verified subset is shown.`
+          : "Critic approved this briefing with flagged claims withheld — only the verified subset is shown.")
+        : "";
+    }
+  } catch {}
   show($("compare-box"), true);
   // Round 19:06: sample hides the actions row (its Download/Copy
   // would act on the previous live briefing) and the Compare
   // jump chip; a live render restores both.
   show($("briefing-actions"), true);
   show($("briefing-jump"), true);
-  document.querySelectorAll("[data-jump-target]").forEach((chip) => { chip.hidden = false; });
+  refreshJumpChips();
   renderFacts = lastScoutFacts;
   renderQuarterPicker(b.quarter_label);
   // Feature 7: the tab names the company and quarter it shows.
@@ -4619,8 +5256,10 @@ function render(b) {
     if (storyKeys.has("watch")) show($("sec-watch"), false);
     if (takeaways.length > 0 && storyStatCount >= takeaways.length) show($("sec-takeaways"), false);
   }
-  setText($("b-model"), humanizeModel(b.story_model));
-  const modelEl = $("b-model"); if (modelEl) modelEl.title = humanizeModel(b.story_model);
+  const aiFailed = /failed|failure|fallback|unavailable|timeout/i.test(String(b.story_model || ""));
+  setText($("b-model"), humanizeModel(b.story_model)
+    + (aiFailed ? " — AI summary failed checks; deterministic summary shown" : ""));
+  const modelEl = $("b-model"); if (modelEl) modelEl.title = String(b.story_model || "");
   show($("b-model-line"), Boolean(b.story_model));
   setHTML($("b-sources"), (b.sources || []).length ? (b.sources || []).map((s) => {
     const label = esc(s.publisher || "Source");
@@ -4663,7 +5302,17 @@ function render(b) {
   setText($("focus-title"), `${b.ticker} — ${b.quarter_label}`);
   const ft = $("focus-title"); if (ft) ft.title = `${b.ticker} — ${b.quarter_label}`;
   setText($("focus-status"), "Briefing ready — Critic approved");
-  if (document.body.classList.contains("focus-mode")) {
+  refreshJumpChips();
+  const jumpedToSection = applyPendingSection();
+  // Only async sections (ownership/filings) may still land after
+  // render; anything else unresolved now will never resolve for
+  // this briefing, so it must not jump a later one.
+  if (!jumpedToSection && pendingSection
+      && pendingSection !== "ownership" && pendingSection !== "sec-filings") {
+    pendingSection = "";
+  }
+  observeReveal(document);
+  if (!jumpedToSection && document.body.classList.contains("focus-mode")) {
     window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
     const v = $("b-verdict");
     if (v) v.focus({ preventScroll: true });
@@ -4773,6 +5422,7 @@ function logoFallback(img, ticker) {
 
 function renderSearchResults(matches, query, fallback = false) {
   const box = $("company-results");
+  announceSearch("company-results", matches.length, query);
   if (!matches.length) {
     box.innerHTML = fallback
       ? `<p class="search-empty">No company matched "${esc(query)}" in the index or the directory — try a different spelling, `
@@ -4839,6 +5489,11 @@ async function searchCompanies() {
   // Local first: instant, no network. A ticker or name the
   // directory holds never waits on the AI round trip.
   const dir = await loadDirectory();
+  if (directoryFailed()) {
+    showDirectoryFailure(box, () => searchCompanies());
+    announceSearchText("company-results", "Company list couldn't load.");
+    return;
+  }
   const local = localMatches(query, dir);
   if (local.length) {
     searchCache.set(query, { matches: local, fallback: false });
@@ -4855,6 +5510,7 @@ async function searchCompanies() {
   const timer = setTimeout(() => ctrl.abort(), 8000);
   logSearch(query, null);
   box.innerHTML = `<p class="search-empty">Searching…</p>`;
+  announceSearchText("company-results", "Searching…");
   show(box, true);
   try {
     const resp = await fetch(SEARCH_URL, {
@@ -4890,7 +5546,25 @@ async function searchCompanies() {
   } catch (e) {
     // Superseded by a newer search: stay silent, it renders.
     if (ctrl.signal.aborted && searchAbort !== ctrl) return;
-    box.innerHTML = `<p class="search-empty">Company search is unavailable right now (${esc(e.message)}) — try a different spelling, or pick a company from the instant matches above.</p>`;
+    // C11: humanized error, instant matches kept, Retry offered.
+    const offline = navigator.onLine === false;
+    const timedOut = ctrl.signal.aborted;
+    const msg = offline
+      ? "You appear to be offline — company search needs a connection."
+      : timedOut
+        ? "Company search timed out — the index is taking too long."
+        : "Company search is unavailable right now.";
+    const hadMatches = box.querySelector(".search-match");
+    const errorHtml = `<p class="search-empty search-error" role="status">${esc(msg)} `
+      + `<button type="button" class="btn-secondary search-retry">Retry</button></p>`;
+    if (hadMatches) box.insertAdjacentHTML("beforeend", errorHtml);
+    else box.innerHTML = errorHtml;
+    const retryBtn = box.querySelector(".search-retry");
+    if (retryBtn) retryBtn.addEventListener("click", () => {
+      searchCache.delete(query);
+      searchCompanies();
+    });
+    announceSearchText("company-results", msg);
     show(box, true);
   } finally {
     clearTimeout(timer);
@@ -4909,16 +5583,49 @@ $("company-search").addEventListener("keydown", (e) => {
 // Search click/Enter. Clicking an instant match logs and runs
 // its briefing exactly like an AI-search match.
 let directoryCache = null;
-async function loadDirectory() {
+// C5 tri-state: idle/loading/ready/failed. A failure is cached
+// for 30s (no hammering), then the next call retries; Retry
+// buttons force past the cache. Callers distinguish "failed"
+// from "loaded, no matches" via directoryState.
+let directoryState = "idle";
+let directoryFailedAt = 0;
+let directoryPromise = null;
+async function loadDirectory(force = false) {
   if (directoryCache) return directoryCache;
-  try {
-    const resp = await fetch("companies/companies.json");
-    if (!resp.ok) throw new Error(`directory ${resp.status}`);
-    const data = await resp.json();
-    if (!Array.isArray(data)) throw new Error("directory shape");
-    directoryCache = data;
-  } catch { return []; } // failure is not cached as empty; next call retries
-  return directoryCache;
+  if (!force && directoryState === "failed" && Date.now() - directoryFailedAt < 30000) return [];
+  if (directoryPromise) return directoryPromise;
+  directoryState = "loading";
+  directoryPromise = (async () => {
+    try {
+      const resp = await fetch("companies/companies.json",
+        typeof AbortSignal !== "undefined" && AbortSignal.timeout
+          ? { signal: AbortSignal.timeout(5000) } : undefined);
+      if (!resp.ok) throw new Error(`directory ${resp.status}`);
+      const data = await resp.json();
+      if (!Array.isArray(data)) throw new Error("directory shape");
+      directoryCache = data;
+      directoryState = "ready";
+    } catch {
+      directoryState = "failed";
+      directoryFailedAt = Date.now();
+      return [];
+    } finally { directoryPromise = null; }
+    return directoryCache;
+  })();
+  return directoryPromise;
+}
+function directoryFailed() { return directoryState === "failed" && !directoryCache; }
+function showDirectoryFailure(box, onRetry) {
+  if (!box) return;
+  box.innerHTML = `<p class="search-empty search-error" role="status">Company list couldn't load — `
+    + `<button type="button" class="btn-secondary directory-retry">Retry</button></p>`;
+  const btn = box.querySelector(".directory-retry");
+  if (btn) btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    await loadDirectory(true);
+    if (onRetry) onRetry();
+  });
+  show(box, true);
 }
 
 // Feature 11, Batch 66: earnings calendar as a month grid —
@@ -4973,10 +5680,18 @@ function calTimePill(time) {
   if (time === "after") return `<span class="cal-pill cal-pill-after" title="Reports after market close">After close</span>`;
   return "";
 }
-function calEntryHtml(r, names) {
+function calFullDate(dateIso) {
+  if (!dateIso) return "";
+  const d = new Date(`${dateIso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return String(dateIso);
+  return d.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
+}
+function calEntryHtml(r, names, dateIso) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})${r.time === "before" ? ", reports before market open" : r.time === "after" ? ", reports after market close" : ""}${isWatched(t) ? ", on your watchlist" : ""}" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
+  const date = dateIso || r.date || "";
+  const isToday = date && date === calTodayIso();
+  return `<button type="button" class="cal-entry" data-ticker="${esc(t)}"${isToday ? ' aria-current="date"' : ""} aria-label="Run briefing for ${name} (${esc(t)})${date ? `, reporting ${esc(calFullDate(date))}${isToday ? " (today)" : ""}` : ""}${r.time === "before" ? ", reports before market open" : r.time === "after" ? ", reports after market close" : ""}${isWatched(t) ? ", on your watchlist" : ""}" title="${name} — click to run the briefing">${logoImg(t, "logo-img logo-cal")}<span class="cal-ticker">${esc(t)}</span>${calTimePill(r.time)}</button>`;
 }
 function setCalendarBadge(state, label) {
   const badge = $("calendar-status-badge");
@@ -4997,16 +5712,18 @@ function calDayCell(day, tickers, names, todayIso) {
   const num = d.getDate();
   const isToday = day.date === todayIso;
   const weekend = isWeekendDate(d);
+  const todayAttrs = isToday ? ' aria-current="date"' : "";
+  const todaySr = isToday ? '<span class="visually-hidden">(today)</span>' : "";
   if (day.error) {
-    if (weekend) return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span><span class="cal-closed">Closed</span></div>`;
-    return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span><span class="cal-err">Unavailable</span></div>`;
+    if (weekend) return `<div class="cal-cell${isToday ? " cal-today" : ""}"${todayAttrs}><span class="cal-num">${num}${todaySr}</span><span class="cal-closed">Closed</span></div>`;
+    return `<div class="cal-cell${isToday ? " cal-today" : ""}"${todayAttrs}><span class="cal-num">${num}${todaySr}</span><span class="cal-err">Unavailable</span></div>`;
   }
   const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
   const visible = mine.slice(0, CAL_MAX_VISIBLE);
   const extra = mine.length - visible.length;
-  return `<div class="cal-cell${isToday ? " cal-today" : ""}"><span class="cal-num">${num}</span>` +
-    visible.map((r) => calEntryHtml(r, names)).join("") +
-    (extra > 0 ? `<button type="button" class="cal-more" data-date="${esc(day.date)}" aria-expanded="false" aria-label="Show ${extra} more companies reporting on ${esc(day.date)}">+${extra} more</button>` : "") +
+  return `<div class="cal-cell${isToday ? " cal-today" : ""}"${todayAttrs}><span class="cal-num">${num}${todaySr}</span>` +
+    visible.map((r) => calEntryHtml(r, names, day.date)).join("") +
+    (extra > 0 ? `<button type="button" class="cal-more" data-date="${esc(day.date)}" aria-expanded="false" aria-label="Show ${extra} more companies reporting on ${esc(calFullDate(day.date))}${isToday ? " (today)" : ""}">+${extra} more</button>` : "") +
     `</div>`;
 }
 function calGridHtml(monthIso, days, tickers, names, todayIso) {
@@ -5078,7 +5795,7 @@ function calToolsHtml(shown, total) {
   const next = calNextUp();
   const strip = next.length
     ? `<div class="cal-next-strip" aria-label="Next reporting"><span class="cal-next-label">Next up</span>`
-      + next.map((r) => `<button type="button" class="chip cal-next-chip" data-ticker="${esc(r.ticker)}" aria-label="Run briefing for ${esc(calCache.names[r.ticker] || r.ticker)} (${esc(r.ticker)}), reporting ${esc(calRelLabel(r.date))}">${isWatched(r.ticker) ? "★ " : ""}${esc(r.ticker)} <span class="tag tag-gray">${esc(calRelLabel(r.date))}</span>${r.time === "before" ? " Before open" : r.time === "after" ? " After close" : ""}</button>`).join("")
+      + next.map((r) => `<button type="button" class="chip cal-next-chip" data-ticker="${esc(r.ticker)}" aria-label="Run briefing for ${esc(calCache.names[r.ticker] || r.ticker)} (${esc(r.ticker)}), reporting ${esc(calFullDate(r.date))} (${esc(calRelLabel(r.date))})">${isWatched(r.ticker) ? "★ " : ""}${esc(r.ticker)} <span class="tag tag-gray">${esc(calRelLabel(r.date))}</span>${r.time === "before" ? " Before open" : r.time === "after" ? " After close" : ""}</button>`).join("")
       + `</div>`
     : "";
   return strip
@@ -5133,6 +5850,36 @@ function downloadCalendarIcs() {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
+// B14: reporting-this-week tape from the calendar payload.
+// Renders into #week-tape when index provides it; guarded.
+function renderWeekTape() {
+  const tape = $("week-tape");
+  if (!tape || !calCache) return;
+  const todayIso = calTodayIso();
+  const end = new Date(`${todayIso}T00:00:00`);
+  end.setDate(end.getDate() + 7);
+  const endIso = `${end.getFullYear()}-${String(end.getMonth() + 1).padStart(2, "0")}-${String(end.getDate()).padStart(2, "0")}`;
+  const seen = new Set();
+  const rows = [];
+  for (const day of calCache.days || []) {
+    if (!day.date || day.date < todayIso || day.date >= endIso || day.error) continue;
+    for (const r of calDirectoryRows(day)) {
+      const t = String(r.ticker || "").toUpperCase();
+      const k = `${t}|${day.date}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      rows.push({ ...r, ticker: t, date: day.date });
+    }
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.ticker.localeCompare(b.ticker));
+  if (!rows.length) { tape.innerHTML = ""; tape.hidden = true; return; }
+  tape.hidden = false;
+  tape.innerHTML = `<span class="week-tape-label">Reporting this week</span>`
+    + rows.slice(0, 14).map((r) =>
+      `<button type="button" class="chip week-tape-chip" data-ticker="${esc(r.ticker)}" aria-label="Run briefing for ${esc(calCache.names[r.ticker] || r.ticker)} (${esc(r.ticker)}), reporting ${esc(calFullDate(r.date))}">${logoImg(r.ticker, "logo-img logo-chip")}${esc(r.ticker)} <span class="tag tag-gray">${esc(calRelLabel(r.date))}</span>${r.time === "before" ? " Before open" : r.time === "after" ? " After close" : ""}</button>`).join("");
+  tape.querySelectorAll(".week-tape-chip").forEach((btn) =>
+    btn.addEventListener("click", () => getBriefing(btn.dataset.ticker)));
+}
 function paintCalendar(focusSel) {
   const box = $("calendar-grid");
   if (!box || !calCache) return;
@@ -5149,8 +5896,8 @@ function paintCalendar(focusSel) {
       + `</p><button type="button" class="btn-secondary cal-clear-filter">Clear filter</button></div>`
     : "";
   box.innerHTML = (calCache.banner || "") + calToolsHtml(shown, total) + grid + empty;
-  const retryBtn = box.querySelector(".cal-retry-btn");
-  if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+  box.querySelectorAll(".cal-retry-btn").forEach((retryBtn) =>
+    retryBtn.addEventListener("click", async () => { await loadDirectory(true); renderCalendar(); }));
   box.querySelectorAll("[data-cal-filter]").forEach((btn) => {
     btn.addEventListener("click", () => {
       calFilter = btn.dataset.calFilter;
@@ -5186,7 +5933,7 @@ function paintCalendar(focusSel) {
       const day = filtered.find((dd) => dd.date === btn.dataset.date);
       if (!day || !cell) return;
       cell.querySelectorAll(".cal-entry").forEach((e) => e.remove());
-      btn.insertAdjacentHTML("beforebegin", (day.rows || []).map((r) => calEntryHtml(r, calCache.names)).join(""));
+      btn.insertAdjacentHTML("beforebegin", (day.rows || []).map((r) => calEntryHtml(r, calCache.names, day.date)).join(""));
       cell.querySelectorAll(".cal-entry").forEach((b) => b.addEventListener("click", () => getBriefing(b.dataset.ticker)));
       const firstNew = cell.querySelector(".cal-entry");
       btn.remove();
@@ -5195,6 +5942,9 @@ function paintCalendar(focusSel) {
   });
   box.setAttribute("aria-busy", "false");
   calRestoreFocus(box, focusSel);
+  try { renderWeekTape(); } catch {}
+  try { observeReveal(box); } catch {}
+  try { renderWatchlist(); } catch {}
 }
 
 async function renderCalendarGrid() {
@@ -5226,7 +5976,8 @@ async function renderCalendarGrid() {
     for (const c of dir || []) names[String(c.ticker || "").toUpperCase()] = c.name || c.ticker;
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this period. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
+    const banner = (directoryFailed() ? `<div class="cal-outage-banner" role="status"><span>Company list couldn't load — calendar entries are hidden until it does.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "")
+      + (allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this period. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "");
     calCache = { kind: "month", anchor: data.month || monthIso, days, tickers, names, banner };
     paintCalendar(focusSel);
   } catch {
@@ -5277,10 +6028,12 @@ function calWeekTitle(mondayIso) {
   const fmt = (d) => d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
   return `${fmt(mon)} – ${fmt(fri)}, ${fri.getFullYear()}`;
 }
-function calWeekTileHtml(r, names) {
+function calWeekTileHtml(r, names, dateIso) {
   const t = String(r.ticker || "").toUpperCase();
   const name = esc(names[t] || r.name || t);
-  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}" aria-label="Run briefing for ${name} (${esc(t)})${typeof r !== "undefined" && r && r.time === "before" ? ", reports before market open" : typeof r !== "undefined" && r && r.time === "after" ? ", reports after market close" : ""}" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
+  const date = dateIso || r.date || "";
+  const isToday = date && date === calTodayIso();
+  return `<button type="button" class="wk-tile" data-ticker="${esc(t)}"${isToday ? ' aria-current="date"' : ""} aria-label="Run briefing for ${name} (${esc(t)})${date ? `, reporting ${esc(calFullDate(date))}${isToday ? " (today)" : ""}` : ""}${r && r.time === "before" ? ", reports before market open" : r && r.time === "after" ? ", reports after market close" : ""}${isWatched(t) ? ", on your watchlist" : ""}" title="${name} — click to run the briefing"><span class="wk-ticker">${esc(t)}</span><span class="wk-logo">${logoImg(t, "logo-img logo-wk")}</span></button>`;
 }
 function calWeekDayHtml(day, tickers, names, todayIso) {
   const d = new Date(`${day.date}T00:00:00`);
@@ -5290,11 +6043,13 @@ function calWeekDayHtml(day, tickers, names, todayIso) {
   const after = mine.filter((r) => r.time === "after");
   const tba = mine.filter((r) => r.time !== "before" && r.time !== "after");
   const head = `${WEEKDAYS[d.getDay()]} ${d.toLocaleDateString("en-US", { month: "numeric", day: "numeric" })}`;
-  if (day.error) return `<div class="wk-day${isToday ? " wk-today" : ""}"><div class="wk-day-head">${esc(head)}</div><span class="wk-err">Unavailable</span></div>`;
-  return `<div class="wk-day${isToday ? " wk-today" : ""}"><div class="wk-day-head">${esc(head)}</div>` +
-    `<div class="wk-halves"><div class="wk-half"><span class="wk-half-label" title="Reports before market open">☀</span>${before.map((r) => calWeekTileHtml(r, names)).join("")}</div>` +
-    `<div class="wk-half"><span class="wk-half-label" title="Reports after market close">🌙</span>${after.map((r) => calWeekTileHtml(r, names)).join("")}</div></div>` +
-    (tba.length ? `<div class="wk-tba"><span class="wk-tba-label">Time TBA</span>${tba.map((r) => calWeekTileHtml(r, names)).join("")}</div>` : "") +
+  const todayAttrs = isToday ? ' aria-current="date"' : "";
+  const todaySr = isToday ? ' <span class="visually-hidden">(today)</span>' : "";
+  if (day.error) return `<div class="wk-day${isToday ? " wk-today" : ""}"${todayAttrs}><div class="wk-day-head">${esc(head)}${todaySr}</div><span class="wk-err">Unavailable</span></div>`;
+  return `<div class="wk-day${isToday ? " wk-today" : ""}"${todayAttrs}><div class="wk-day-head">${esc(head)}${todaySr}</div>` +
+    `<div class="wk-halves"><div class="wk-half"><span class="wk-half-label" title="Reports before market open">☀</span>${before.map((r) => calWeekTileHtml(r, names, day.date)).join("")}</div>` +
+    `<div class="wk-half"><span class="wk-half-label" title="Reports after market close">🌙</span>${after.map((r) => calWeekTileHtml(r, names, day.date)).join("")}</div></div>` +
+    (tba.length ? `<div class="wk-tba"><span class="wk-tba-label">Time TBA</span>${tba.map((r) => calWeekTileHtml(r, names, day.date)).join("")}</div>` : "") +
     `</div>`;
 }
 function calWeekHtml(mondayIso, days, tickers, names, todayIso) {
@@ -5320,7 +6075,7 @@ function calWeekHtml(mondayIso, days, tickers, names, todayIso) {
   const weekendHtml = weekend.length ? `<div class="wk-weekend">${weekend.map((day) => {
     const d = new Date(`${day.date}T00:00:00`);
     const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
-    return `<span class="wk-weekend-day">${WEEKDAYS[d.getDay()]} ${d.getDate()}</span>` + mine.map((r) => calWeekTileHtml(r, names)).join("");
+    return `<span class="wk-weekend-day">${WEEKDAYS[d.getDay()]} ${d.getDate()}</span>` + mine.map((r) => calWeekTileHtml(r, names, day.date)).join("");
   }).join("")}</div>` : "";
   return `<div class="wk-panel"><div class="wk-nav"><button type="button" class="wk-nav-btn" data-shift="-1" aria-label="Previous week">‹</button><span class="wk-title" role="status" aria-live="polite">${mondayIso === calWeekMonday(null) ? `This week · ${calWeekTitle(mondayIso)}` : calWeekTitle(mondayIso)}</span><button type="button" class="wk-nav-btn" data-shift="1" aria-label="Next week">›</button><button type="button" class="wk-today-btn">This week</button>${calViewToggleHtml()}</div>` +
     `<div class="wk-days">${cols.join("")}</div>${weekendHtml}</div>`;
@@ -5354,7 +6109,8 @@ async function renderCalendarWeek() {
     for (const c of dir || []) names[String(c.ticker || "").toUpperCase()] = c.name || c.ticker;
     const today = new Date();
     const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
-    const banner = allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this week. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "";
+    const banner = (directoryFailed() ? `<div class="cal-outage-banner" role="status"><span>Company list couldn't load — calendar entries are hidden until it does.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "")
+      + (allErr ? `<div class="cal-outage-banner" role="status"><span>Upstream Nasdaq earnings feed is temporarily unavailable for this week. Search any ticker above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>` : "");
     calCache = { kind: "week", anchor: data.week || mondayIso, days, tickers, names, banner };
     paintCalendar(focusSel);
   } catch {
@@ -5386,9 +6142,11 @@ $("company-search").addEventListener("input", (e) => {
     const dir = await loadDirectory();
     // Guard against out-of-order resolves while the user keeps typing.
     if ($("company-search").value.trim().toLowerCase() !== q) return;
+    if (directoryFailed()) { showDirectoryFailure(box, () => $("company-search").dispatchEvent(new Event("input"))); return; }
     const matches = localMatches(q, dir);
     if (!matches.length) {
       box.innerHTML = `<p class="search-empty">No directory match for "${esc(e.target.value.trim())}" yet — press Search to check the full index, or try a ticker like GOOGL.</p>`;
+      announceSearch("company-results", 0, e.target.value.trim());
       show(box, true); return;
     }
     renderSearchResults(matches, e.target.value.trim());
@@ -5404,10 +6162,11 @@ $("compare-search").addEventListener("input", async (e) => {
   if (q.length < 2) { show(box, false); return; }
   const dir = await loadDirectory();
   if ($("compare-search").value.trim().toLowerCase() !== q) return;
+  if (directoryFailed()) { showDirectoryFailure(box, () => $("compare-search").dispatchEvent(new Event("input"))); return; }
   const matches = dir.filter((c) =>
     c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
   ).slice(0, 5);
-  renderCompareResults(matches);
+  renderCompareResults(matches, e.target.value.trim());
 });
 
 // Feature 18: the third-company picker — the same directory
@@ -5427,10 +6186,11 @@ if (search3El) search3El.addEventListener("input", async (e) => {
   if (q.length < 2) { show(box, false); return; }
   const dir = await loadDirectory();
   if ($("compare-search-3").value.trim().toLowerCase() !== q) return;
+  if (directoryFailed()) { showDirectoryFailure(box, () => $("compare-search-3").dispatchEvent(new Event("input"))); return; }
   const matches = dir.filter((c) =>
     c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
   ).slice(0, 5);
-  renderCompareResults3(matches);
+  renderCompareResults3(matches, e.target.value.trim());
 });
 
 // Copy comparison link (Batch 14): the link the compare run
@@ -5451,7 +6211,11 @@ if (shareBtn) shareBtn.addEventListener("click", async () => {
       ta.remove();
     } catch { ok = false; }
   }
-  if (!ok) return;
+  if (!ok) {
+    const st = $("briefing-copy-status") || $("compare-note");
+    if (st) { st.textContent = "Copy failed — copy the address bar URL instead."; show(st, true); }
+    return;
+  }
   const orig = shareBtn.textContent;
   shareBtn.textContent = "Link copied";
   setTimeout(() => { shareBtn.textContent = orig; }, 2000);
@@ -5499,7 +6263,18 @@ if (shareBriefingBtn && navigator.share) {
     if (!lastBriefing || $("sample-preview-banner")) return;
     const url = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
       + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
-    try { await navigator.share({ title: `${lastBriefing.ticker} — Earnings Ledger`, url }); } catch {}
+    const quarter = lastBriefing.quarter_label || currentQuarter || "latest quarter";
+    const verdict = String(lastBriefing.verdict || "").trim();
+    const text = `${lastBriefing.ticker} ${quarter} — ${verdict ? verdict.slice(0, 220) : "Critic-approved earnings briefing."}`;
+    try {
+      await navigator.share({ title: `${lastBriefing.ticker} ${quarter} — Earnings Ledger`, text, url });
+      const st = $("briefing-copy-status");
+      if (st) st.textContent = "Briefing shared.";
+    } catch (e) {
+      if (e && e.name === "AbortError") return; // user cancelled
+      const st = $("briefing-copy-status");
+      if (st) st.textContent = "Share failed — use Copy link instead.";
+    }
   });
 }
 
@@ -5509,10 +6284,14 @@ if (shareBriefingBtn && navigator.share) {
 // section so keyboard/SR users continue from there.
 document.querySelectorAll("[data-jump-target]").forEach((chip) => {
   chip.addEventListener("click", () => {
-    const target = $(chip.dataset.jumpTarget);
-    if (!target || target.hidden) return;
-    target.focus({ preventScroll: true });
-    target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    const id = chip.dataset.jumpTarget;
+    if (!scrollToSection(id)) return;
+    pendingSection = "";
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("section", id);
+      history.replaceState(null, "", url);
+    } catch { /* URL sharing is best-effort */ }
   });
 });
 
@@ -5536,6 +6315,17 @@ document.querySelectorAll("[data-trend-metric]").forEach((btn) => {
   });
 });
 
+// Long-chart range: re-slices the cached payload, no refetch.
+document.querySelectorAll("[data-long-range]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const n = Number(btn.dataset.longRange);
+    if (!Number.isFinite(n) || n === longRangeQuarters) return;
+    longRangeQuarters = n;
+    if (!sampleActive && longHistoryPayload) drawLongChart();
+    else paintLongRange(0);
+  });
+});
+
 // Recent searches strip: what other visitors searched for, from
 // the search log. Clicking a chip runs that search again (which
 // itself gets logged, like any search). Stays hidden when the
@@ -5556,7 +6346,7 @@ function normalizeSearchEntry(entry, dirByTicker) {
     const queryMatchesName = cName.includes(qLower) || (qLower.length >= 3 && cName.split(/\W+/).some((w) => w.startsWith(qLower)));
     if (!queryMatchesTicker && !queryMatchesName) return null;
   }
-  return { ticker: rawTicker, name: canonical.name || rawTicker };
+  return { ticker: rawTicker, name: canonical.name || rawTicker, ts: entry.ts || entry.timestamp || entry.savedAt || entry.created_at || null };
 }
 async function renderRecentSearches() {
   const wrap = $("recent-searches");
@@ -5584,7 +6374,7 @@ async function renderRecentSearches() {
       return;
     }
     chips.innerHTML = items.slice(0, 6).map((s) =>
-      `<button type="button" class="chip search-match" data-ticker="${esc(s.ticker)}">${logoImg(s.ticker, "logo-img logo-chip")}${esc(s.name)} <span class="tag tag-gray">${esc(s.ticker)}</span></button>`).join("");
+      `<button type="button" class="chip search-match disc-row" data-ticker="${esc(s.ticker)}">${logoImg(s.ticker, "logo-img logo-chip")}${esc(s.name)} <span class="tag tag-gray">${esc(s.ticker)}</span>${s.ts ? ` <span class="disc-time">${esc(relativeTimeText(typeof s.ts === "number" ? s.ts : Date.parse(s.ts)))}</span>` : ""}</button>`).join("");
     chips.querySelectorAll(".search-match").forEach((btn) => {
       btn.addEventListener("click", () => {
         if (running) return;
@@ -5615,7 +6405,7 @@ async function renderMostSearched() {
     // showed volume as text; the bar shows it at a glance.
     const max = Math.max(...top.map((t) => t.count));
     chips.innerHTML = top.map((t, i) =>
-      `<button type="button" class="vol-row" data-q="${esc(t.query)}"><span class="vol-rank">${i + 1}</span><span class="vol-query">${esc(t.query)}</span><span class="vol-track"><span class="vol-bar" style="width: ${Math.max(6, Math.round((t.count / max) * 100))}%"></span></span><span class="vol-count">${t.count}</span></button>`).join("");
+      `<button type="button" class="vol-row disc-row" data-q="${esc(t.query)}" data-rank="${i + 1}" aria-label="Rank ${i + 1}: ${esc(t.query)}, searched ${t.count} times"><span class="vol-rank rank-${i + 1}${i < 3 ? ` medal medal-${["gold", "silver", "bronze"][i]}` : ""}" data-rank="${i + 1}">${i + 1}</span><span class="vol-query">${esc(t.query)}</span><span class="vol-track"><span class="vol-bar" style="width: ${Math.max(6, Math.round((t.count / max) * 100))}%"></span></span><span class="vol-count">${t.count}</span></button>`).join("");
     chips.querySelectorAll(".vol-row").forEach((btn) => {
       btn.addEventListener("click", () => {
         $("company-search").value = btn.dataset.q;
@@ -5647,7 +6437,7 @@ function listCachedBriefings() {
         const cut = rest.lastIndexOf("_");
         const ticker = entry.briefing.ticker || (cut > 0 ? rest.slice(0, cut) : rest);
         const q = cut > 0 ? rest.slice(cut + 1) : "";
-        items.push({ ticker, quarter: q === "LATEST" ? "" : q, label: entry.briefing.quarter_label || "", savedAt: entry.savedAt });
+        items.push({ ticker, quarter: q === "LATEST" ? "" : q, label: entry.briefing.quarter_label || "", savedAt: entry.savedAt, verdict: entry.briefing.verdict || "" });
       } catch { /* skip corrupt entries */ }
     }
   } catch { return []; }
@@ -5680,6 +6470,25 @@ function shortQuarterLabel(label) {
   if (!m) return label || "";
   return `${SHORT_MONTHS[Number(m[2]) - 1]} ${m[1]}`;
 }
+function relativeTimeText(ts) {
+  const t = Number(ts);
+  if (!Number.isFinite(t) || t <= 0) return "";
+  const mins = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.round(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.round(hrs / 24);
+  return days === 1 ? "1d ago" : `${days}d ago`;
+}
+function verdictDotHtml(verdict) {
+  const v = String(verdict || "");
+  if (!v) return "";
+  const cls = /beat|grew|growth|rose|strong|record/i.test(v) && !/miss|declin|fell|weak/i.test(v)
+    ? "verdict-dot-positive"
+    : /miss|declin|fell|weak|dropped/i.test(v) ? "verdict-dot-negative" : "verdict-dot-neutral";
+  return `<span class="verdict-dot ${cls}" aria-hidden="true"></span>`;
+}
 function renderRecentBriefings() {
   const wrap = $("recent-briefings");
   const chips = $("recent-briefing-chips");
@@ -5696,7 +6505,7 @@ function renderRecentBriefings() {
     return;
   }
   chips.innerHTML = items.slice(0, 6).map((it) =>
-    `<button type="button" class="chip" data-t="${esc(it.ticker)}" data-q="${esc(it.quarter)}">${logoImg(it.ticker, "logo-img logo-chip")}${esc(it.ticker)}${it.label ? ` <span class="tag tag-gray">${esc(shortQuarterLabel(it.label))}</span>` : ""}</button>`).join("");
+    `<button type="button" class="chip disc-row" data-t="${esc(it.ticker)}" data-q="${esc(it.quarter)}" aria-label="Open saved ${esc(it.ticker)} briefing${it.label ? `, ${esc(it.label)}` : ""}">${verdictDotHtml(it.verdict)}${logoImg(it.ticker, "logo-img logo-chip")}${esc(it.ticker)}${it.label ? ` <span class="tag tag-gray disc-quarter">${esc(shortQuarterLabel(it.label))}</span>` : ""}${it.savedAt ? ` <span class="disc-time">${esc(relativeTimeText(it.savedAt))}</span>` : ""}</button>`).join("");
   if (count) count.textContent = String(items.length);
   chips.querySelectorAll(".chip").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -5966,6 +6775,8 @@ const SAMPLE_AAPL_BRIEFING = {
 function openSampleBriefing(requestedTicker) {
   const requested = String(requestedTicker || "").trim().toUpperCase();
   sampleActive = true;
+  setRunFailed(false);
+  clearErrorExtras();
   clearSectionTracking();
   pendingThirdCompare = null;
   closePopover(false);
@@ -5993,16 +6804,16 @@ function openSampleBriefing(requestedTicker) {
   ["sec-takeaways", "sec-diagram", "sec-drivers", "sec-kpis",
    "sec-fineprint", "sec-market", "sec-past-reactions", "sec-watch",
    "sec-notes", "sec-filings", "sec-news", "sec-trend-table",
-   "ownership", "chart-dividend-card", "chart-yield-card",
+   "ownership", "sec-funnel", "chart-dividend-card", "chart-yield-card",
    "chart-cashreturn-card", "quarter-picker", "fiscal-note",
    "briefing-find", "find-saved-queries", "compare-box", "b-beatmiss", "b-checked", "glance-card",
    "briefing-actions",
   ].forEach((id) => show($(id), false));
-  // Jump chips still help in the sample; Compare has no target there.
+  // Jump chips still help in the sample; chips follow target
+  // visibility (Compare/Ownership/Filings/Funnel have no sample
+  // target, so refreshJumpChips hides them).
   show($("briefing-jump"), true);
-  document.querySelectorAll("[data-jump-target]").forEach((chip) => {
-    chip.hidden = chip.dataset.jumpTarget === "compare-box";
-  });
+  refreshJumpChips();
   clearCharts();
   const noteCard = document.querySelector(".note-card"); if (noteCard) noteCard.hidden = true;
   document.querySelectorAll(".chart-tools, .chart-data-table").forEach((el) => { el.hidden = true; });
@@ -6045,10 +6856,14 @@ function openSampleBriefing(requestedTicker) {
   }
   if ($("b-story")) $("b-story").innerHTML = storyHtml(SAMPLE_AAPL_BRIEFING.story, { verdict: SAMPLE_AAPL_BRIEFING.verdict });
   const sampleStats = $("b-story-stats"); if (sampleStats) { sampleStats.innerHTML = ""; show(sampleStats, false); }
-  if ($("b-model")) $("b-model").textContent = "Static sample preview";
+  if ($("b-model")) { $("b-model").textContent = "Static sample preview"; $("b-model").title = "Static sample preview"; }
+  const wBannerSample = $("b-withheld-banner"); if (wBannerSample) wBannerSample.hidden = true;
   if ($("b-sources")) $("b-sources").innerHTML = `<li>Illustrative preview data — run a live briefing for real SEC filing links.</li>`;
   if ($("b-trace")) $("b-trace").textContent = "sample-preview-local";
   show(article, true);
+  refreshJumpChips();
+  if (applyPendingSection()) return;
+  pendingSection = "";
   window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   const v = $("b-verdict");
   if (v) v.focus({ preventScroll: true });
@@ -6074,11 +6889,14 @@ if (focusSearch) {
     focusSuggestTimer = setTimeout(async () => {
       const dir = await loadDirectory();
       if (focusSearch.value.trim() !== q) return;
+      if (directoryFailed()) { showDirectoryFailure(box, () => focusSearch.dispatchEvent(new Event("input"))); return; }
       const matches = localMatches(q, dir);
       if (!matches.length) {
         box.innerHTML = `<p class="search-empty">No company matched "${esc(q)}" — try a different spelling, or a ticker like GOOGL.</p>`;
+        announceSearch("focus-search-results", 0, q);
         show(box, true); return;
       }
+      announceSearch("focus-search-results", matches.length, q);
       box.innerHTML = matches.map((m) =>
         `<button type="button" class="chip search-match" data-ticker="${esc(m.ticker)}">`
         + `${logoImg(m.ticker, "logo-img logo-chip")}${esc(m.name)} (${esc(m.ticker)})</button>`).join("");
@@ -6144,6 +6962,31 @@ function readWatchlist() {
   catch { return []; }
 }
 function isWatched(t) { return readWatchlist().includes(String(t || "").toUpperCase()); }
+// Next earnings from the calendar data already loaded — never a
+// fetch, never a guess. Outside the loaded window (or before it
+// loads) the chip says so instead of inventing a date.
+function nextEarningsFor(ticker) {
+  if (typeof calCache === "undefined" || !calCache || !Array.isArray(calCache.days)) return null;
+  const t = String(ticker || "").toUpperCase();
+  const todayIso = calTodayIso();
+  let best = null;
+  for (const day of calCache.days) {
+    if (!day || !day.date || day.date < todayIso || day.error) continue;
+    for (const r of day.rows || []) {
+      if (String(r.ticker || "").toUpperCase() !== t) continue;
+      if (!best || day.date < best.date) best = { date: day.date, time: r.time || "" };
+    }
+  }
+  return best;
+}
+function watchNextText(ticker) {
+  const next = nextEarningsFor(ticker);
+  if (!next) return "Next earnings not in this window";
+  const d = new Date(`${next.date}T00:00:00`);
+  const when = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const timing = next.time === "before" ? " before open" : next.time === "after" ? " after close" : "";
+  return `Next earnings ${when}${timing}`;
+}
 function renderWatchlist() {
   const card = $("watchlist-card"), chips = $("watchlist-chips"), count = $("watchlist-count");
   const list = readWatchlist();
@@ -6152,10 +6995,25 @@ function renderWatchlist() {
   if (chips && !list.length) {
     chips.innerHTML = `<p class="disc-empty">Star a briefing to pin it here — watchlist stays in this browser.</p>`;
   } else if (chips) {
-    chips.innerHTML = list.map((t) =>
-      `<button type="button" class="chip" data-watch-ticker="${esc(t)}" aria-label="Run briefing for ${esc(t)}">${logoImg(t, "logo-img logo-chip")}<span>${esc(t)}</span></button>`).join("");
+    chips.innerHTML = list.map((t) => {
+      const next = watchNextText(t);
+      return `<span class="chip watch-chip">`
+        + `<button type="button" class="watch-run" data-watch-ticker="${esc(t)}" aria-label="Run briefing for ${esc(t)}. ${esc(next)}">${logoImg(t, "logo-img logo-chip")}<span>${esc(t)}</span><span class="watch-next">${esc(next)}</span></button>`
+        + `<button type="button" class="watch-remove" data-watch-remove="${esc(t)}" aria-label="Remove ${esc(t)} from watchlist">×</button></span>`;
+    }).join("");
     chips.querySelectorAll("[data-watch-ticker]").forEach((b) =>
       b.addEventListener("click", () => getBriefing(b.dataset.watchTicker)));
+    chips.querySelectorAll("[data-watch-remove]").forEach((b, idx) =>
+      b.addEventListener("click", () => {
+        const t = b.dataset.watchRemove;
+        const next = readWatchlist().filter((x) => x !== t);
+        try { localStorage.setItem("el:watchlist", JSON.stringify(next)); } catch {}
+        renderWatchlist();
+        setText($("watchlist-status"), `${t} removed from your watchlist.`);
+        const removes = chips.querySelectorAll("[data-watch-remove]");
+        const focusEl = removes[Math.min(idx, removes.length - 1)] || $("watchlist-card");
+        if (focusEl) focusEl.focus({ preventScroll: true });
+      }));
   }
   const btn = $("briefing-watch");
   if (btn && lastBriefing) {
@@ -6222,17 +7080,53 @@ renderRecentCompares();
 wireComparisonSwap();
 
 // Glossary search: filter the existing definitions, live count.
+// C14: empty state + Clear, count debounced so SR users are not
+// spammed per keystroke.
 const glossSearch = $("glossary-search");
-if (glossSearch) glossSearch.addEventListener("input", () => {
-  const q = glossSearch.value.trim().toLowerCase();
-  let shown = 0;
-  document.querySelectorAll("#glossary-items > div").forEach((d) => {
-    const hit = !q || d.textContent.toLowerCase().includes(q);
-    d.hidden = !hit; if (hit) shown++;
-  });
-  const c = $("glossary-count");
-  if (c) c.textContent = q ? `${shown} term${shown === 1 ? "" : "s"} match “${glossSearch.value.trim()}”.` : "";
-});
+if (glossSearch) {
+  let glossCountTimer = null;
+  let glossEmpty = $("glossary-empty");
+  if (!glossEmpty && glossaryItems && glossaryItems.parentNode) {
+    glossEmpty = document.createElement("div");
+    glossEmpty.id = "glossary-empty";
+    glossEmpty.className = "glossary-empty";
+    glossEmpty.hidden = true;
+    glossEmpty.innerHTML = `<p>No glossary terms match your search.</p>`
+      + `<button type="button" class="btn-secondary glossary-clear-btn">Clear search</button>`;
+    glossaryItems.parentNode.insertBefore(glossEmpty, glossaryItems.nextSibling);
+  }
+  let glossClear = $("glossary-clear");
+  if (!glossClear && glossSearch.parentNode) {
+    glossClear = document.createElement("button");
+    glossClear.type = "button";
+    glossClear.id = "glossary-clear";
+    glossClear.className = "btn-secondary glossary-clear";
+    glossClear.textContent = "Clear";
+    glossClear.hidden = true;
+    glossSearch.parentNode.insertBefore(glossClear, glossSearch.nextSibling);
+  }
+  const paintGlossary = () => {
+    const q = glossSearch.value.trim().toLowerCase();
+    let shown = 0;
+    document.querySelectorAll("#glossary-items > div").forEach((d) => {
+      const hit = !q || d.textContent.toLowerCase().includes(q);
+      d.hidden = !hit; if (hit) shown++;
+    });
+    if (glossEmpty) glossEmpty.hidden = !(q && shown === 0);
+    document.querySelectorAll("#glossary-clear").forEach((b) => { b.hidden = !q; });
+    clearTimeout(glossCountTimer);
+    glossCountTimer = setTimeout(() => {
+      const c = $("glossary-count");
+      if (c) c.textContent = q ? `${shown} term${shown === 1 ? "" : "s"} match “${glossSearch.value.trim()}”.` : "";
+    }, 200);
+  };
+  glossSearch.addEventListener("input", paintGlossary);
+  document.querySelectorAll("#glossary-clear, .glossary-clear-btn").forEach((b) => b.addEventListener("click", () => {
+    glossSearch.value = "";
+    paintGlossary();
+    glossSearch.focus({ preventScroll: true });
+  }));
+}
 
 // ---- Round 20:19: resume-after-refresh, combobox keys, saved find queries ----
 // Resume: run_started stamps sessionStorage; a reload within
@@ -6292,8 +7186,8 @@ try {
 // Combobox arrow keys for the four search inputs. Capture-phase
 // on document so Enter-on-highlight wins over the inputs' own
 // Enter handlers; otherwise existing behavior is untouched.
-// Containers keep role=status/aria-live (no listbox role, so
-// live announcements keep working); highlight is .is-active +
+// Containers are not live regions (the visually-hidden
+// announcers carry match counts); highlight is .is-active +
 // aria-current, input carries aria-expanded/activedescendant.
 function wireComboboxKeys(inputId, boxId) {
   const input = $(inputId);
@@ -6306,9 +7200,11 @@ function wireComboboxKeys(inputId, boxId) {
     list.forEach((el, i) => {
       const on = i === idx;
       el.classList.toggle("is-active", on);
+      el.setAttribute("role", "option");
+      el.setAttribute("aria-selected", String(on));
+      if (!el.id) el.id = `${boxId}-opt-${i}`;
       if (on) {
         el.setAttribute("aria-current", "true");
-        if (!el.id) el.id = `${boxId}-opt-${i}`;
         input.setAttribute("aria-activedescendant", el.id);
         el.scrollIntoView({ block: "nearest" });
       } else {
@@ -6326,6 +7222,10 @@ function wireComboboxKeys(inputId, boxId) {
     const i = items().indexOf(btn);
     if (i >= 0 && i !== idx) { idx = i; paint(); }
   });
+  input.setAttribute("role", "combobox");
+  input.setAttribute("aria-haspopup", "listbox");
+  input.setAttribute("aria-controls", boxId);
+  box.setAttribute("role", "listbox");
   input.setAttribute("aria-expanded", "false");
   input.setAttribute("aria-autocomplete", "list");
   document.addEventListener("keydown", (e) => {
@@ -6420,6 +7320,43 @@ function renderFindQueries() {
 })();
 
 
+// C8: print — open collapsed details, swap charts for their
+// data tables with a light palette, restore everything after.
+let printState = null;
+window.addEventListener("beforeprint", () => {
+  try {
+    const details = [...document.querySelectorAll("details")].map((d) => ({ d, open: d.open }));
+    details.forEach(({ d }) => { d.open = true; });
+    const tables = [...document.querySelectorAll(".chart-data-table")].map((t) => ({ t, hidden: t.hidden }));
+    Object.keys(chartDataRegistry).forEach((id) => {
+      const tw = document.querySelector(`.chart-data-table[data-chart-table="${id}"]`);
+      if (tw && chartHasData(id) && populateChartTable(id, tw)) tw.hidden = false;
+    });
+    const wasDark = document.documentElement.dataset.theme === "dark";
+    printState = { details, tables, wasDark };
+    document.body.classList.add("printing");
+    if (wasDark) {
+      document.documentElement.dataset.theme = "light";
+      if (typeof Chart !== "undefined" && Chart.defaults) Chart.defaults.animation = false;
+      if (lastScoutFacts.length || lastAnalystClaims.length) updateAllCharts();
+    }
+  } catch { /* print never breaks the page */ }
+});
+window.addEventListener("afterprint", () => {
+  try {
+    document.body.classList.remove("printing");
+    if (!printState) return;
+    printState.details.forEach(({ d, open }) => { d.open = open; });
+    printState.tables.forEach(({ t, hidden }) => { t.hidden = hidden; });
+    if (printState.wasDark) {
+      document.documentElement.dataset.theme = "dark";
+      if (lastScoutFacts.length || lastAnalystClaims.length) updateAllCharts();
+      if (typeof Chart !== "undefined" && Chart.defaults) delete Chart.defaults.animation;
+    }
+    printState = null;
+  } catch {}
+});
+
 // Density toggle (markup owned by index.html; guard if absent).
 (function wireDensityToggle() {
   const btn = $("density-toggle");
@@ -6436,3 +7373,6 @@ function renderFindQueries() {
     paint();
   });
 })();
+
+// B11/C11 initial paint hooks.
+try { observeReveal(document); paintOnlineBanner(); } catch {}

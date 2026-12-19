@@ -13,7 +13,10 @@ Worker proof and by tests.
 """
 import asyncio
 
-from .critic import _pct
+from .critic import (_pct, beat_miss_recompute_issues,
+                     future_and_lag_issues, growth_recompute_issues,
+                     minimum_evidence_issues,
+                     omission_disclosed as _omission_disclosed)
 from .schemas import Analysis, Critique, EvidencePack
 
 
@@ -60,6 +63,9 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
     def find_claim(prefix: str):
         return next((c for c in analysis.claims if c.text.startswith(prefix)), None)
 
+    def omission_disclosed(label: str) -> bool:
+        return _omission_disclosed(analysis, label)
+
     for c in analysis.claims:
         m = _re.search(r"(YoY|QoQ) growth \(([^)]+) -> ([^)]+)\)", c.text)
         if m:
@@ -75,15 +81,24 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
 
     for metric, label in [("total_revenue", "Revenue"), ("operating_income", "Operating income"),
                           ("cloud_revenue", "Cloud revenue"), ("gaap_eps", "GAAP EPS")]:
-        fs_raw = facts_by_metric.get(metric, [])
-        fs = sorted([(parse_period(f.period), f) for f in fs_raw if parse_period(f.period) is not None], key=lambda x: x[0])
+        # Pack order mirrors the Analyst's _by_metric (duplicate
+        # periods resolve identically on both sides).
+        fs = sorted([(parse_period(f.period), f) for f in pack.facts
+                     if f.metric == metric and parse_period(f.period) is not None], key=lambda x: x[0])
         yoy = _pair(fs, 12)
         if yoy is not None:
             prev, cur = yoy
             expected = _pct(cur.value, prev.value)
             c = find_claim(f"{label} YoY growth")
             if c is None:
-                fail("omission", f"Pack has a 12-month pair for {label} but Analysis has no YoY claim for it.")
+                from datetime import timedelta as _td
+                cur_d = parse_period(cur.period)
+                if pack.quarter_end and cur_d is not None and cur_d < pack.quarter_end - _td(days=200):
+                    warn("omission", f"{label} YoY pair ends {cur.period}, more than 200 days before quarter_end — correctly not claimed.")
+                elif omission_disclosed(label):
+                    warn("omission", f"{label} YoY claim withheld and disclosed in risks_and_watch — not a silent omission.")
+                else:
+                    fail("omission", f"Pack has a 12-month pair for {label} but Analysis has no YoY claim for it.")
             elif c.value is None or expected is None or abs(c.value - expected) > 0.5:
                 fail("arithmetic", f"{label} YoY claim {c.value} does not match recomputed {expected} from pack facts.")
         else:
@@ -95,18 +110,25 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
     if revs and opincs:
         # Mirror of the sync Critic's common-period margin rule
         # (see critic.py): no fallback to an unmatched period.
-        rev_periods = {f.period for f in revs}
-        opinc_by_period = {f.period: f for f in opincs}
-        common = sorted(p for p in rev_periods if p in opinc_by_period)
+        # Parity with the Analyst (mirror of critic.py): date-keyed
+        # dicts in pack order, last duplicate wins, common periods
+        # by parsed date, not period string.
+        rev_by_date = {parse_period(f.period): f for f in pack.facts
+                       if f.metric == "total_revenue" and parse_period(f.period) is not None}
+        opinc_by_date = {parse_period(f.period): f for f in pack.facts
+                         if f.metric == "operating_income" and parse_period(f.period) is not None}
+        common = sorted(set(rev_by_date) & set(opinc_by_date))
         c = find_claim("Operating margin")
         if not common:
             if c is not None:
                 fail("margin", "Operating margin claim exists but revenue and operating income share no filed period — the margin cannot be recomputed.")
         else:
-            cur_rev = next(f for f in revs if f.period == common[-1])
-            cur_op = opinc_by_period[common[-1]]
+            cur_rev = rev_by_date[common[-1]]
+            cur_op = opinc_by_date[common[-1]]
             expected = cur_op.value / cur_rev.value * 100.0 if cur_rev.value else None
-            if c is None:
+            if c is None and omission_disclosed("Operating margin"):
+                warn("omission", "Operating margin claim withheld and disclosed in risks_and_watch — not a silent omission.")
+            elif c is None:
                 fail("omission", "Pack has revenue + operating income for a common period but Analysis has no margin claim.")
             elif c.value is None or expected is None or abs(c.value - expected) > 0.5:
                 fail("arithmetic", f"Operating margin claim {c.value} does not match recomputed {expected}.")
@@ -123,13 +145,15 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
     # discriminating pack to the live endpoint.
     from datetime import timedelta
     if pack.quarter_end:
-        cutoff = pack.quarter_end - timedelta(days=365)
+        # 400 days (mirror of critic.py): Saturday fiscal ends sit
+        # before the normalised quarter_end.
+        cutoff = pack.quarter_end - timedelta(days=400)
         facts_by_id = {f.id: f for f in pack.facts}
         for c in analysis.claims:
             periods = [parse_period(facts_by_id[e].period) for e in c.evidence_ids
                        if e in facts_by_id and parse_period(facts_by_id[e].period) is not None]
             if periods and max(periods) < cutoff:
-                fail("staleness", f"Claim '{c.text[:60]}' cites only facts up to {max(periods)} — more than a year before the reported quarter ending {pack.quarter_end}.")
+                fail("staleness", f"Claim '{c.text[:60]}' cites only facts up to {max(periods)} — more than 400 days before the reported quarter ending {pack.quarter_end}.")
 
     # 3+4. EPS basis and consensus reflection
     cons = pack.consensus or {}
@@ -143,7 +167,7 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
             match = [b for b in eps_entries if b.get("estimate") == float(cons["eps_estimate"]) and b.get("actual") == float(cons["eps_reported"])]
             if not match:
                 fail("beat_miss", "Pack Nasdaq consensus (EPS estimate + reported) is not reflected in beat_miss.")
-            elif expected is not None and abs(match[0].get("diff_pct", 0) - round(expected, 2)) > 0.5:
+            elif expected is not None and abs(match[0].get("diff_pct", 0) - round(expected, 2)) > 0.15:
                 fail("arithmetic", f"Nasdaq EPS beat/miss {match[0].get('diff_pct')} does not match recomputed {expected}.")
         av = cons.get("alpha_vantage_cross_check") or {}
         if av.get("eps_reported") is not None and av.get("eps_estimate") is not None:
@@ -170,15 +194,28 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
     pr = pack.price_reaction or {}
     closes = pr.get("closes") if isinstance(pr, dict) else None
     price_entries = [b for b in analysis.beat_miss if b.get("metric") == "price_reaction"]
-    if closes and len(closes) >= 2 and price_entries:
+    if closes and price_entries:
+        # Parity with sync critic/analyst: sort closes (input may
+        # be unsorted), base = last close on/before report_date,
+        # reaction = first close after it (weekend/holiday safe).
+        # The old exact-date index silently skipped recomputation
+        # when the report date had no close row.
         report_date = pack.report_date.date().isoformat() if hasattr(pack.report_date, "date") else str(pack.report_date)[:10]
-        idx = next((i for i, c in enumerate(closes) if c.get("date") == report_date), None)
-        if idx is not None and idx + 1 < len(closes):
-            expected = _pct(float(closes[idx + 1]["close"]), float(closes[idx]["close"]))
+        ordered = sorted((c for c in closes if c.get("date")), key=lambda c: c["date"])
+        prev = next((c for c in reversed(ordered) if c["date"] <= report_date), None)
+        cur = next((c for c in ordered if c["date"] > report_date), None)
+        if prev is not None and cur is not None:
+            expected = _pct(float(cur["close"]), float(prev["close"]))
             if expected is not None and abs(price_entries[0].get("diff_pct", 0) - round(expected, 2)) > 0.5:
                 fail("arithmetic", f"Price reaction {price_entries[0].get('diff_pct')} does not match recomputed {expected} from closes.")
     if price_entries and not closes:
         fail("overclaim", "Price reaction claim exists but pack has no closes to compute it from.")
+
+    # Round 21:20 shared checks (mirror of critic.py).
+    issues.extend(growth_recompute_issues(pack, analysis))
+    issues.extend(beat_miss_recompute_issues(pack, analysis))
+    issues.extend(future_and_lag_issues(pack, analysis))
+    issues.extend(minimum_evidence_issues(pack, analysis))
 
     # 7. Independent re-query (best effort, recorded honestly).
     # The three calls are independent, so they run concurrently
@@ -223,5 +260,13 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
         except Exception as e:
             warn("requery", f"estimates-news-mcp re-query failed: {e}.")
 
+    # Generic + legacy checks can raise the identical issue;
+    # publish each distinct issue once.
+    _seen = set(); _deduped = []
+    for _i in issues:
+        _k = (_i.get("severity"), _i.get("check"), _i.get("message"))
+        if _k not in _seen:
+            _seen.add(_k); _deduped.append(_i)
+    issues = _deduped
     verdict = "FAIL" if any(i["severity"] == "fail" for i in issues) else "PASS"
     return Critique(verdict=verdict, issues=issues, rechecked_facts=rechecked)

@@ -30,7 +30,7 @@ Rules now, enforced here and re-checked by Critic:
 """
 import calendar
 import re
-from datetime import date
+from datetime import date, timedelta
 
 from .schemas import Analysis, Claim, EvidencePack
 
@@ -164,11 +164,45 @@ def analyse(pack: EvidencePack) -> Analysis:
                           ("cloud_revenue", "Cloud revenue"), ("gaap_eps", "GAAP EPS")]:
         fs = _by_metric(pack, metric)
         growth[metric] = {}
+        stale_noted = False
         for months, kind in [(12, "YoY"), (3, "QoQ")]:
             pair = _pair(fs, months)
             if pair is None:
                 continue
             prev, cur = pair
+            # Recency floor: a pair whose current period ends more
+            # than 200 days before the reported quarter is not a
+            # claim about that quarter (e.g. cash missing the
+            # current quarter leaves a year-old YoY pair). Skip it
+            # and say so once per metric, rather than publishing a
+            # stale claim for the Critic to fail the whole briefing.
+            cur_d = parse_period(cur.period)
+            if (pack.quarter_end and cur_d is not None
+                    and cur_d < pack.quarter_end - timedelta(days=200)):
+                if not stale_noted:
+                    stale_noted = True
+                    risks.append(
+                        f"{label}: latest available pair ends {cur.period}, more than 200 days "
+                        f"before the reported quarter ending {pack.quarter_end} — stale, so no "
+                        f"{label} growth claim is made for this quarter.")
+                continue
+            if prev.value == 0:
+                risks.append(
+                    f"{label} {kind} growth ({prev.period} -> {cur.period}): base period value is zero, "
+                    f"so a percentage change is undefined — no {label} {kind} growth claim is made "
+                    f"({_fmt(prev.value, prev.unit)} -> {_fmt(cur.value, cur.unit)}).")
+                continue
+            if (prev.value < 0 < cur.value) or (cur.value < 0 < prev.value):
+                # Sign crossing: a % change across zero (e.g. -$1B
+                # to +$2B = "+300%") is arithmetically definable
+                # but economically meaningless. State the swing,
+                # value None, and keep it out of growth[] so
+                # drivers/verdict never quote the fake percentage.
+                add_claim(
+                    f"{label} {kind} growth ({prev.period} -> {cur.period}): swung from {_fmt(prev.value, prev.unit)} to {_fmt(cur.value, cur.unit)}",
+                    None, f"Sign-crossing change from facts {cur.id} and {prev.id}; percentage change across zero is not meaningful, so no % is claimed.",
+                    [cur.id, prev.id])
+                continue
             pct = _pct(cur.value, prev.value)
             if pct is None:
                 continue
@@ -200,7 +234,12 @@ def analyse(pack: EvidencePack) -> Analysis:
     rev_by_period = {d: f for d, f in revs}
     opinc_by_period = {d: f for d, f in opincs}
     common = sorted(set(rev_by_period) & set(opinc_by_period))
-    if common:
+    if common and pack.quarter_end and common[-1] < pack.quarter_end - timedelta(days=200):
+        risks.append(
+            f"Operating margin: latest common revenue/operating-income period ends {common[-1]}, "
+            f"more than 200 days before the reported quarter ending {pack.quarter_end} — stale, "
+            "so no Operating margin claim is made for this quarter.")
+    elif common:
         cur_rev, cur_op = rev_by_period[common[-1]], opinc_by_period[common[-1]]
         if cur_rev.value:
             margin = cur_op.value / cur_rev.value * 100.0
@@ -224,7 +263,15 @@ def analyse(pack: EvidencePack) -> Analysis:
     cons = pack.consensus or {}
     if revs and isinstance(cons, dict):
         cur_rev = revs[-1][1]
-        if cons.get("revenue_usd_b") is not None:
+        _rev_d = parse_period(cur_rev.period)
+        if pack.quarter_end and _rev_d is not None and _rev_d < pack.quarter_end - timedelta(days=200) and (
+                cons.get("revenue_usd_b") is not None
+                or (cons.get("revenue_estimate_low_b") is not None and cons.get("revenue_estimate_high_b") is not None)):
+            risks.append(
+                f"Revenue vs consensus: latest revenue fact ends {cur_rev.period}, more than 200 days "
+                f"before the reported quarter ending {pack.quarter_end} — stale, so no revenue "
+                "beat/miss claim is made for this quarter.")
+        elif cons.get("revenue_usd_b") is not None:
             est = float(cons["revenue_usd_b"])
             diff = _pct(cur_rev.value, est)
             if diff is not None:
@@ -264,13 +311,23 @@ def analyse(pack: EvidencePack) -> Analysis:
         if av.get("eps_reported") is not None and av.get("eps_estimate") is not None:
             eps_entry(float(av["eps_reported"]), float(av["eps_estimate"]),
                       "Alpha Vantage cross-check: adjusted reported vs Alpha Vantage estimate")
-        if cons.get("eps_usd") is not None and _by_metric(pack, "gaap_eps"):
+        _gaaps_all = _by_metric(pack, "gaap_eps")
+        _gaap_d = parse_period(_gaaps_all[-1][1].period) if _gaaps_all else None
+        _gaap_stale = bool(pack.quarter_end and _gaap_d is not None
+                           and _gaap_d < pack.quarter_end - timedelta(days=200))
+        if _gaap_stale and (cons.get("eps_usd") is not None
+                            or (cons.get("eps_estimate_low") is not None and cons.get("eps_estimate_high") is not None)):
+            risks.append(
+                f"EPS vs consensus: latest GAAP EPS fact ends {_gaaps_all[-1][1].period}, more than 200 days "
+                f"before the reported quarter ending {pack.quarter_end} — stale, so no GAAP-EPS-based "
+                "beat/miss claim is made for this quarter.")
+        if cons.get("eps_usd") is not None and _gaaps_all and not _gaap_stale:
             if not any(b.get("metric") == "eps" for b in beat_miss):
                 eps_entry(float(_by_metric(pack, "gaap_eps")[-1][1].value), float(cons["eps_usd"]),
                           "pack.consensus.eps_usd (basis as labelled in pack.consensus)")
         if cons.get("eps_estimate_low") is not None and cons.get("eps_estimate_high") is not None:
             gaaps = _by_metric(pack, "gaap_eps")
-            if gaaps:
+            if gaaps and not _gaap_stale:
                 lo, hi = float(cons["eps_estimate_low"]), float(cons["eps_estimate_high"])
                 actual = gaaps[-1][1].value
                 pos = "within" if lo <= actual <= hi else ("below" if actual < lo else "above")
@@ -333,11 +390,29 @@ def analyse(pack: EvidencePack) -> Analysis:
         verdict_parts.append(f"Revenue {_up_down(rev_g['qoq'])} QoQ (latest available period — see claims)")
     margin_claims = [c for c in claims if c.text.startswith("Operating margin")]
     if margin_claims:
-        verdict_parts.append(f"operating margin {margin_claims[0].value:.1f}%")
+        _mp = re.search(r"Operating margin \(([^)]+)\)", margin_claims[0].text)
+        verdict_parts.append(
+            f"operating margin {margin_claims[0].value:.1f}%"
+            + (f" ({_mp.group(1)})" if _mp else ""))
     eps_entries = [b for b in beat_miss if b.get("metric") == "eps"]
     if eps_entries:
-        e = eps_entries[0]
-        verdict_parts.append(f"EPS {e['diff_pct']:+.1f}% vs consensus ({e['basis']})")
+        # Range entries carry position/estimate_range, no diff_pct —
+        # indexing diff_pct on one raised KeyError and killed the run.
+        e = next((b for b in eps_entries if b.get("diff_pct") is not None), None)
+        def _short_basis(basis: str) -> str:
+            b = str(basis or "")
+            if b.startswith("Nasdaq"):
+                return "Nasdaq"
+            if b.startswith("Alpha Vantage"):
+                return "Alpha Vantage"
+            if "range" in b:
+                return "consensus range"
+            return "pack consensus"
+        if e is not None:
+            verdict_parts.append(f"EPS {e['diff_pct']:+.1f}% vs consensus ({_short_basis(e['basis'])})")
+        elif eps_entries[0].get("position"):
+            verdict_parts.append(
+                f"EPS {eps_entries[0]['position']} the consensus range ({_short_basis(eps_entries[0].get('basis', 'range'))})")
     verdict_draft = "; ".join(verdict_parts) + "." if verdict_parts else "Insufficient evidence in the pack to draft a verdict — see claims and risks."
 
     return Analysis(ticker=pack.ticker, quarter_label=pack.quarter_label,

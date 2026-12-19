@@ -76,6 +76,16 @@ _QUOTE_RE = re.compile(r'"([^"]{10,})"|\u201c([^\u201d]{10,})\u201d')
 # (a missing module, a failed fetch). The Pages frontend
 # partitions these into Data notes with the same pattern.
 _TOOL_NOTE_RE = re.compile(r"No module named|failed:")
+# Data-honesty disclosures (withheld claims, stale-pair skips,
+# prune-repair notes) belong in guidance_and_watch / Data notes,
+# never in the story's "What to watch" — they describe the
+# pipeline's evidence limits, not what to watch next quarter.
+_DISCLOSURE_RE = re.compile(
+    r"Withheld after Critic review|withheld_count|Prune-repair:|"
+    r"more than 200 days before the reported quarter|"
+    r"latest available pair ends|stale, so no .* claim is made|"
+    r"No fact in this pack is for the reported quarter|"
+    r"no common filed period", re.I)
 # Recommendation language, as word-boundary regexes so ordinary
 # earnings prose survives: "buybacks" and "holdings" must not
 # trip the buy/hold rules.
@@ -204,8 +214,31 @@ def deterministic_story(pack, analysis) -> str:
     a transcript takeaway already in the pack."""
     parts = [analysis.verdict_draft]
     if analysis.claims:
+        # Headline = revenue YoY + operating margin + EPS vs
+        # consensus (the three numbers a reader scans for), not
+        # whatever the Analyst happened to emit first. Fill any
+        # remaining slots in claim order.
+        def _pick(prefixes):
+            for pre in prefixes:
+                for c in analysis.claims:
+                    if c.text.startswith(pre) and c not in picked:
+                        return c
+            return None
+        picked: list = []
+        for prefixes in (("Revenue YoY growth", "Revenue QoQ growth"),
+                         ("Operating margin",),
+                         ("EPS vs consensus", "GAAP EPS vs consensus",
+                          "Revenue vs consensus")):
+            c = _pick(prefixes)
+            if c is not None:
+                picked.append(c)
+        for c in analysis.claims:
+            if len(picked) >= 3:
+                break
+            if c not in picked:
+                picked.append(c)
         headline = []
-        for c in analysis.claims[:3]:
+        for c in picked[:3]:
             s = str(c.text).strip()
             headline.append(s if s.endswith((".", "!", "?")) else s + ".")
         parts.append(" ".join(headline))
@@ -228,7 +261,7 @@ def deterministic_story(pack, analysis) -> str:
     # here; if nothing but tool notes remains, the block is
     # dropped, not printed empty.
     watch = [r for r in analysis.risks_and_watch
-             if not _TOOL_NOTE_RE.search(r)]
+             if not _TOOL_NOTE_RE.search(r) and not _DISCLOSURE_RE.search(r)]
     if watch:
         parts.append(_list_block("What to watch:", watch[:3]))
     return "\n\n".join(parts)
