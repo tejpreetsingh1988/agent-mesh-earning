@@ -46,7 +46,15 @@ async def critique_async(pack: EvidencePack, analysis: Analysis, mcp_call=None) 
     # 6. Staleness / consistency
     try:
         if pack.report_date.date() < pack.quarter_end:
-            fail("staleness", f"report_date {pack.report_date.date()} is before quarter_end {pack.quarter_end} — inconsistent pack.")
+            # quarter_end is often estimated (month-end/label-derived);
+            # a report a few days before it (WMT: report 2026-11-19,
+            # quarter_end 2026-11-25) is an estimate artefact, not a
+            # bad pack. Warn within 45d, fail only when grossly off.
+            gap = (pack.quarter_end - pack.report_date.date()).days
+            if gap <= 45:
+                warn("staleness", f"report_date {pack.report_date.date()} is {gap}d before estimated quarter_end {pack.quarter_end}.")
+            else:
+                fail("staleness", f"report_date {pack.report_date.date()} is before quarter_end {pack.quarter_end} — inconsistent pack.")
     except Exception:
         pass
 
