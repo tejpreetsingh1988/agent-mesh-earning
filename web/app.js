@@ -89,6 +89,7 @@ let suppressFocusPush = false;
 function enterFocusMode(title, status) {
   const wasFocus = document.body.classList.contains("focus-mode");
   document.body.classList.add("focus-mode");
+  syncParticles();
   const bar = $("focus-bar");
   if (bar) bar.hidden = false;
   if (title) { setText($("focus-title"), title); const ft = $("focus-title"); if (ft) ft.title = title; }
@@ -109,6 +110,7 @@ function exitFocusMode(fromPopstate) {
   if (focusHistoryPushed && !fromPopstate) { history.back(); return; }
   focusHistoryPushed = false;
   document.body.classList.remove("focus-mode");
+  syncParticles();
   const bar = $("focus-bar");
   if (bar) bar.hidden = true;
   show($("workspace-empty-state"), true);
@@ -325,7 +327,7 @@ function analystTableHtml(key, claims) {
   else if (st.sort === "metric") sorted.sort((a, b) => a.metric.localeCompare(b.metric));
   else sorted.sort((a, b) => a._i - b._i);
   const filters = [["all", "All"], ["growth", "Growth"], ["margin", "Margin"], ["eps", "EPS / consensus"], ["price", "Price"], ["other", "Other"]];
-  const kindColor = { growth: "#1d4ed8", margin: "#6d28d9", eps: "#b45309", price: "#0f766e", other: "#71717a" };
+  const kindColor = { growth: cc("accent"), margin: cc("ink"), eps: cc("grey"), price: cc("accent"), other: cc("grey") };
   if (!parsed.length) return `<p class="agent-waiting">No claims returned.</p>`;
   // Glossary: first occurrence of each term per table render.
   const glossUsed = new Set();
@@ -333,7 +335,7 @@ function analystTableHtml(key, claims) {
     const copyLabel = `Copy claim: ${p.metric} ${p.value}`.slice(0, 80);
     const openLabel = `Show formula and source for ${p.metric} ${p.value}`.slice(0, 120);
     return `<tr data-idx="${p._i}" title="Click to see its formula and source">`
-      + `<td class="metric-cell"><span class="kind-dot" aria-hidden="true" style="background:${kindColor[p.kind] || "#71717a"}"></span>`
+      + `<td class="metric-cell"><span class="kind-dot" aria-hidden="true" style="background:${kindColor[p.kind] || cc("grey")}"></span>`
       + `<button type="button" class="claim-open" data-open-idx="${p._i}" aria-haspopup="dialog" aria-expanded="false" aria-controls="claim-popover" aria-label="${esc(openLabel)}">${esc(p.metric)}</button></td>`
       + `<td class="period-cell">${esc(p.period)}</td>`
       + `<td class="result-cell"><span class="result-pill kind-${p.kind}${(p.valueNum || 0) < 0 ? " negative" : ""}">${esc(p.value)}${p.arrow}</span></td>`
@@ -673,6 +675,20 @@ function wireGlossButtons(container) {
 // with the second company's facts.
 let findHits = [];
 let findIdx = -1;
+let findMatchCount = 0;
+function updateFindUi() {
+  const prev = $("briefing-find-prev");
+  const next = $("briefing-find-next");
+  if (prev) prev.disabled = !findHits.length;
+  if (next) next.disabled = !findHits.length;
+  const countEl = $("briefing-find-count");
+  const input = $("briefing-find-input");
+  if (!countEl) return;
+  if (!input || !input.value.trim()) { countEl.textContent = ""; return; }
+  if (!findMatchCount) { countEl.textContent = "No matches in claims, story or sources"; return; }
+  countEl.textContent = `${findMatchCount} match${findMatchCount === 1 ? "" : "es"} in claims, story & sources`
+    + (findHits.length ? ` · ${findIdx + 1} of ${findHits.length}` : "");
+}
 function clearFindMarks() {
   document.querySelectorAll("#b-story mark.find-mark").forEach((m) => {
     m.replaceWith(document.createTextNode(m.textContent));
@@ -683,10 +699,14 @@ function resetFind() {
   clearFindMarks();
   findHits = [];
   findIdx = -1;
+  findMatchCount = 0;
   const input = $("briefing-find-input");
-  if (input) input.value = "";
-  const countEl = $("briefing-find-count");
-  if (countEl) countEl.textContent = "";
+  if (input) {
+    input.value = "";
+    input.placeholder = "Find in claims, story & sources…";
+    input.setAttribute("aria-label", "Find in claims, story and sources");
+  }
+  updateFindUi();
 }
 function wrapStoryMatches(el, ql) {
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
@@ -726,13 +746,13 @@ function runFind() {
   clearFindMarks();
   findHits = [];
   findIdx = -1;
-  const countEl = $("briefing-find-count");
-  if (!q) { if (countEl) countEl.textContent = ""; return; }
+  findMatchCount = 0;
+  if (!q) { updateFindUi(); return; }
   const storyEl = $("b-story");
   const storyText = storyEl ? storyEl.textContent : "";
   const n = countFindMatches(q, lastAnalystClaims, renderFacts, storyText);
-  if (countEl) countEl.textContent = n === 1 ? "1 match" : `${n} matches`;
-  if (!n) return;
+  findMatchCount = n;
+  if (!n) { updateFindUi(); return; }
   const ql = q.toLowerCase();
   const table = $("b-table");
   if (table) {
@@ -756,11 +776,13 @@ function runFind() {
     if (sec) findHits.push(sec.closest("section") || sec);
   }
   if (findHits.length) { findIdx = 0; highlightFindHit(); }
+  updateFindUi();
 }
 function stepFind(dir) {
   if (!findHits.length) return;
   findIdx = (findIdx + dir + findHits.length) % findHits.length;
   highlightFindHit();
+  updateFindUi();
 }
 
 const analystTableFacts = {};
@@ -844,6 +866,22 @@ function renderAnalyst(key, claims, el, noteHtml, facts, ctx) {
 function themeColor(light, dark) {
   return document.documentElement.dataset.theme === "dark" ? dark : light;
 }
+// Single chart palette (Quartr-like restraint): one teal accent,
+// greys/ink for context series, red only for negatives. Every
+// chart colour goes through cc() so light/dark pairs stay in
+// one place — no per-chart rainbow hexes.
+const CHART = {
+  accent: ["#0f766e", "#2dd4bf"],
+  accentSoft: ["#99d5cf", "#134e4a"],
+  grey: ["#a1a1aa", "#71717a"],
+  ink: ["#27272a", "#e4e4e7"],
+  neg: ["#b91c1c", "#f87171"],
+  rest: ["#e4e4e7", "#3f3f46"],
+};
+function cc(name) {
+  const pair = CHART[name] || CHART.grey;
+  return themeColor(pair[0], pair[1]);
+}
 let lastScoutFacts = [];
 let lastAnalystClaims = [];
 let renderFacts = [];
@@ -882,13 +920,51 @@ function makeChart(id, type, labels, datasets, opts) {
       (labels || []).map((l, i) => `${l} ${ds.data && ds.data[i] != null ? ds.data[i] : "—"}`).join(", "));
     canvas.setAttribute("aria-label", `${canvas.getAttribute("aria-label") || "Chart"}. ${parts.join(". ")}`);
   } catch {}
-  const chart = new Chart(canvas, { type, data: { labels, datasets },
-    options: { responsive: true, maintainAspectRatio: false,
-      animation: reducedMotion() ? false : undefined,
-      plugins: { legend: { labels: { font: { size: 11 } } },
-        tooltip: { titleFont: { size: 12 }, bodyFont: { size: 12 } } },
-      scales: type === "doughnut" ? {} : { y: { ticks: { font: { size: 11 } } }, x: { ticks: { font: { size: 11 } } } },
-      ...(opts || {}) } });
+  if (Chart.defaults) {
+    Chart.defaults.font = { ...(Chart.defaults.font || {}), family: "Inter, system-ui, sans-serif" };
+  }
+  const font = { family: "Inter, system-ui, sans-serif", size: 11 };
+  const grid = themeColor("rgba(24,24,27,0.07)", "rgba(250,250,250,0.08)");
+  const tick = themeColor("#595961", "#a8a8b3");
+  const base = {
+    responsive: true, maintainAspectRatio: false,
+    animation: reducedMotion() ? false : undefined,
+    interaction: { mode: "index", intersect: false },
+    elements: { point: { hoverRadius: 3 }, bar: { maxBarThickness: 44 } },
+    plugins: {
+      legend: { labels: { font, color: tick, usePointStyle: true, pointStyle: "circle", boxWidth: 6, boxHeight: 6 } },
+      tooltip: {
+        backgroundColor: themeColor("#18181b", "#fafafa"),
+        titleColor: themeColor("#fafafa", "#18181b"),
+        bodyColor: themeColor("#fafafa", "#18181b"),
+        titleFont: { ...font, size: 12, weight: "600" }, bodyFont: { ...font, size: 12 },
+        padding: 10, cornerRadius: 8, displayColors: true, usePointStyle: true,
+      },
+    },
+    scales: type === "doughnut" ? {} : {
+      y: { ticks: { font, color: tick }, grid: { color: grid, lineWidth: 1 }, border: { display: false } },
+      x: { ticks: { font, color: tick }, grid: { display: false }, border: { display: false } },
+    },
+  };
+  // Caller opts merge over the base (plugins/scales per-key), so
+  // a stacked chart or tooltip callback never loses the theme.
+  const o = opts || {};
+  const options = { ...base, ...o,
+    plugins: { ...base.plugins, ...(o.plugins || {}),
+      legend: { ...base.plugins.legend, ...((o.plugins || {}).legend || {}) },
+      tooltip: { ...base.plugins.tooltip, ...((o.plugins || {}).tooltip || {}) } },
+    scales: type === "doughnut" ? (o.scales || {}) : {
+      x: { ...base.scales.x, ...((o.scales || {}).x || {}),
+        ticks: { ...base.scales.x.ticks, ...(((o.scales || {}).x || {}).ticks || {}) },
+        grid: { ...base.scales.x.grid, ...(((o.scales || {}).x || {}).grid || {}) } },
+      y: { ...base.scales.y, ...((o.scales || {}).y || {}),
+        ticks: { ...base.scales.y.ticks, ...(((o.scales || {}).y || {}).ticks || {}) },
+        grid: { ...base.scales.y.grid, ...(((o.scales || {}).y || {}).grid || {}) } },
+    } };
+  const themed = (datasets || []).map((ds) => ({
+    maxBarThickness: 44, pointHoverRadius: 3, ...ds,
+  }));
+  const chart = new Chart(canvas, { type, data: { labels, datasets: themed }, options });
   chartInstances[id] = chart;
   return chart;
 }
@@ -914,7 +990,7 @@ function updateTrendChart() {
   const data = table.cells.map((c) => Number.isFinite(c.value) ? c.value : null);
   setChartEmpty("trend", false);
   makeChart("trend", "bar", labels, [{ label: `${label} (${table.unit || ""})`.trim(), data,
-    backgroundColor: labels.map((_, i) => i === labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : themeColor("#93c5fd", "#1e3a8a")),
+    backgroundColor: labels.map((_, i) => i === labels.length - 1 ? cc("accent") : cc("accentSoft")),
     borderRadius: 6 }]);
   setChartsVisible();
 }
@@ -928,15 +1004,15 @@ function updateGrowthChart() {
     return;
   }
   setChartEmpty("growth", false);
-  const colors = { growth: themeColor("#1d4ed8", "#60a5fa"), margin: themeColor("#6d28d9", "#a78bfa"), eps: themeColor("#b45309", "#fbbf24"), price: themeColor("#0f766e", "#2dd4bf"), other: themeColor("#71717a", "#a1a1aa") };
+  const colors = { growth: cc("accent"), margin: cc("ink"), eps: cc("grey"), price: cc("accent"), other: cc("grey") };
   // Batch 61: the old label strip ate the spaces around "YoY"
   // ("Revenue YoY growth" -> "Revenuegrowth") and the long labels
   // rotated diagonally. Labels are now the bare metric ("Revenue",
   // "Operating income", "GAAP EPS") and never rotate.
   makeChart("growth", "bar", rows.map((r) => r.metric.replace(/\s*YoY\s*/i, " ").replace(/\s*growth\s*/i, "").replace(/\s+/g, " ").trim()),
     [{ label: "YoY %", data: rows.map((r) => r.valueNum),
-      backgroundColor: rows.map((r) => colors[r.kind] || "#71717a"), borderRadius: 6 }],
-    { scales: { y: { ticks: { font: { size: 11 } } }, x: { ticks: { font: { size: 11 }, maxRotation: 0 } } } });
+      backgroundColor: rows.map((r) => (r.valueNum !== null && r.valueNum < 0) ? cc("neg") : (colors[r.kind] || cc("grey"))), borderRadius: 6 }],
+    { scales: { x: { ticks: { maxRotation: 0 } } } });
 }
 function updateEpsAndMarginCharts() {
   const parsed = (lastAnalystClaims || []).map(parseClaim);
@@ -948,14 +1024,14 @@ function updateEpsAndMarginCharts() {
     setChartEmpty("eps", false);
     makeChart("eps", "bar", ["Reported", "Forecast"],
       [{ label: "EPS ($)", data: [Number(epsMatch[1].replace("$", "")), Number(epsMatch[2].replace("$", ""))],
-        backgroundColor: [themeColor("#b45309", "#fbbf24"), themeColor("#fde68a", "#92400e")], borderRadius: 6 }]);
+        backgroundColor: [cc("accent"), cc("grey")], borderRadius: 6 }]);
   } else { destroyChart("eps"); setChartEmpty("eps", true); }
   const margin = parsed.find((p) => p.kind === "margin");
   if (margin && margin.valueNum !== null && margin.valueNum >= 0 && margin.valueNum <= 100) {
     setChartEmpty("margin", false);
     makeChart("margin", "doughnut", ["Operating margin", "Rest"],
       [{ data: [margin.valueNum, Math.max(0, 100 - margin.valueNum)],
-        backgroundColor: [themeColor("#6d28d9", "#a78bfa"), themeColor("#e4e4e7", "#3f3f46")], borderWidth: 0 }]);
+        backgroundColor: [cc("accent"), cc("rest")], borderWidth: 0 }], { cutout: "72%" });
   } else {
     // Outside 0-100% a doughnut would draw a negative or
     // overflowing arc; show the signed figure as text instead.
@@ -1084,6 +1160,17 @@ function addHandover(text) {
   feed.prepend(li);
   while (feed.children.length > 8) feed.removeChild(feed.lastChild);
 }
+let particlesContainer = null;
+function syncParticles() {
+  // Decorative only: pause when the tab is hidden or a briefing
+  // owns the screen (focus mode), resume otherwise.
+  if (!particlesContainer) return;
+  try {
+    if (document.hidden || document.body.classList.contains("focus-mode")) particlesContainer.pause();
+    else particlesContainer.play();
+  } catch {}
+}
+document.addEventListener("visibilitychange", syncParticles);
 function initBackground() {
   // tsParticles slim bundle (MIT). If the CDN is blocked, the CSS
   // mesh blobs behind it still give the page its colour — the
@@ -1093,31 +1180,180 @@ function initBackground() {
   try {
     const tp = window.tsParticles;
     if (!tp || typeof tp.load !== "function") return;
-    tp.load({ id: "bg-particles", options: {
-      fpsLimit: 60, background: { color: { value: "transparent" } },
+    const loaded = tp.load({ id: "bg-particles", options: {
+      fpsLimit: 30, background: { color: { value: "transparent" } },
       particles: { number: { value: 55, density: { enable: true, area: 900 } },
         color: { value: ["#a1a1aa"] },
         links: { enable: true, color: "#d4d4d8", distance: 140, opacity: 0.5 },
         move: { enable: true, speed: 0.6, direction: "none", outModes: "out" },
         opacity: { value: 0.55 }, size: { value: { min: 2, max: 4 } } },
       detectRetina: true } });
+    if (loaded && typeof loaded.then === "function") {
+      loaded.then((c) => { particlesContainer = c || null; syncParticles(); }).catch(() => {});
+    }
   } catch (e) { /* background is decorative; never break the page */ }
 }
 
-function storyHtml(text) {
-  // LLM stories use markdown bold for lead-ins. The page renders
-  // plain text, so convert matched **bold** to <strong> (after
-  // escaping, so this cannot inject markup) and drop any stray
-  // markers instead of showing literal asterisks.
-  return String(text || "").split(/\n\n+/).map((p) => {
-    const html = esc(p).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "");
-    return `<p>${html}</p>`;
+// ---- Structured story renderer ----
+// The Writer's story mixes LLM prose with deterministic blocks
+// ("What drove the quarter: a; b; c", the earnings-call block,
+// "What to watch: ...") and a trailing "The verified record in
+// full:" dump that duplicates the claims table. Rendering that
+// as wall-of-text paragraphs buried the structure. storyBlocks
+// parses it once; storyHtml renders it, cleanStoryText exports
+// the same cleaned record as plain/markdown text. Nothing is
+// reworded: blocks are split, never rewritten.
+const STORY_BLOCKS = [
+  { re: /^What drove the quarter\s*:\s*/i, title: "What drove the quarter", key: "drivers" },
+  { re: /^On the earnings call, management highlighted\s*:\s*/i, title: "On the earnings call", key: "call" },
+  { re: /^What to watch\s*:\s*/i, title: "What to watch", key: "watch" },
+];
+function storyNorm(t) {
+  return String(t || "").replace(/\*\*/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+}
+function storyBlocks(text, b) {
+  const paras = String(text || "").split(/\n\n+/).map((x) => x.trim()).filter(Boolean);
+  const blocks = [];
+  paras.forEach((para, i) => {
+    // The verified-record dump duplicates the claims table.
+    if (/^The verified record in full\s*:/i.test(para)) return;
+    // A first paragraph that merely repeats the verdict (shown
+    // directly above the story) is dropped when we have it.
+    if (i === 0 && b && b.verdict && storyNorm(para) === storyNorm(b.verdict)) return;
+    const head = STORY_BLOCKS.find((h) => h.re.test(para));
+    if (head) {
+      const rest = para.replace(head.re, "").trim();
+      const items = rest.split(/;\s+(?=[A-Z])/).map((x) => x.trim().replace(/;$/, "")).filter(Boolean);
+      if (items.length) { blocks.push({ type: "list", key: head.key, title: head.title, items }); return; }
+    }
+    blocks.push({ type: "para", text: para });
+  });
+  return blocks;
+}
+function storyInlineHtml(text) {
+  // LLM stories use markdown bold for lead-ins: convert matched
+  // **bold** to <strong> (after escaping, so no markup can be
+  // injected) and drop stray markers.
+  return esc(text).replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>").replace(/\*\*/g, "");
+}
+function storyHtml(text, b) {
+  const blocks = storyBlocks(text, b);
+  if (!blocks.length) {
+    return `<p class="story-empty">No story was returned for this briefing — the verified claims are the record.</p>`;
+  }
+  let ledeUsed = false;
+  return blocks.map((block) => {
+    if (block.type === "list") {
+      const caption = block.key === "call"
+        ? `<p class="story-caption">Management commentary — not verified results</p>` : "";
+      return `<h4 class="story-head">${esc(block.title)}</h4>${caption}`
+        + `<ul class="story-list">${block.items.map((it) => `<li>${storyInlineHtml(it)}</li>`).join("")}</ul>`;
+    }
+    // **Bold lead-in** at the start of a paragraph is promoted:
+    // a short lead ending in a colon (or standing alone) becomes
+    // a heading; otherwise it stays a strong lead-in.
+    const lead = block.text.match(/^\*\*([^*]{2,80})\*\*:?\s*([\s\S]*)$/);
+    const lede = ledeUsed ? "" : " story-lede";
+    if (lead && (/:$/.test(lead[1].trim()) || !lead[2].trim())) {
+      const rest = lead[2].trim();
+      const head = `<h4 class="story-head">${storyInlineHtml(lead[1].trim().replace(/:$/, ""))}</h4>`;
+      if (!rest) return head;
+      ledeUsed = true;
+      return head + `<p class="story-para${lede}">${storyInlineHtml(rest)}</p>`;
+    }
+    ledeUsed = true;
+    if (lead) {
+      return `<p class="story-para${lede}"><strong class="story-lead-in">${storyInlineHtml(lead[1].trim())}</strong> ${storyInlineHtml(lead[2].trim())}</p>`;
+    }
+    return `<p class="story-para${lede}">${storyInlineHtml(block.text)}</p>`;
   }).join("");
+}
+// The same cleaned story as text (markdown export / sample):
+// verified-record dump and verdict repeat removed, semicolon
+// blocks as headed bullet lists, call attribution kept.
+function cleanStoryText(text, b) {
+  return storyBlocks(text, b).map((block) => {
+    if (block.type === "list") {
+      const caption = block.key === "call" ? "\nManagement commentary — not verified results." : "";
+      return `### ${block.title}${caption}\n` + block.items.map((it) => `- ${it}`).join("\n");
+    }
+    return block.text;
+  }).join("\n\n");
+}
+// Humanize a raw model id ("@cf/meta/llama-3.1-8b-instruct",
+// "llama-3.3-70b-versatile") for the byline; the raw id stays
+// available as the element title where it is rendered.
+function humanizeModel(model) {
+  const raw = String(model || "").trim();
+  if (!raw) return "";
+  const last = raw.split("/").pop();
+  return last.replace(/[-_]+/g, " ").split(" ").filter(Boolean).map((w) => {
+    if (/^(gpt|llm|ai|api)$/i.test(w)) return w.toUpperCase();
+    if (/^\d+(\.\d+)?b$/i.test(w)) return w.toUpperCase();
+    if (/^\d/.test(w)) return w;
+    return w.charAt(0).toUpperCase() + w.slice(1);
+  }).join(" ");
+}
+// Pull-stats tiles above the story: the takeaways selection
+// (biggest YoY move, margin, EPS vs consensus) resolved back to
+// b.table rows ONLY — never KPIs, never invented. Absent values
+// are omitted, not dashed.
+function renderStoryStats(b) {
+  const el = $("b-story-stats");
+  if (!el) return 0;
+  const wanted = new Set(takeawaysFor(b));
+  const tiles = [];
+  const seenMetrics = new Set();
+  for (const row of (b.table || [])) {
+    const claimText = String(row.claim ?? row.text ?? "");
+    if (!wanted.has(claimText)) continue;
+    const parsed = parseClaim({ text: claimText, value: row.value });
+    if (parsed.valueNum === null || parsed.value === "—") continue;
+    if (seenMetrics.has(parsed.metric)) continue;
+    seenMetrics.add(parsed.metric);
+    tiles.push({ metric: parsed.metric, value: parsed.value + (parsed.arrow || "") });
+    if (tiles.length >= 4) break;
+  }
+  // Direct children of #b-story-stats (its grid), each a dl tile.
+  el.innerHTML = tiles.map((t) =>
+    `<dl class="story-stat"><dt><small>${esc(t.metric)}</small></dt>`
+    + `<dd><strong class="story-num">${esc(t.value)}</strong></dd></dl>`).join("");
+  show(el, tiles.length > 0);
+  return tiles.length;
 }
 
 // ---- Agent cards ----
 
 const AGENT_ORDER = ["scout", "analyst", "critic", "writer"];
+// Real Critic attempts from THIS run's stream, for the
+// verification log. A cache restore has no stream, so it must
+// hide the log rather than show a previous run's attempts.
+let criticAttempts = [];
+let criticLogTicker = "";
+let hideCriticLogOnRender = false;
+function renderCriticLog(b) {
+  const sec = $("sec-critic-log");
+  const body = $("b-critic-log-body");
+  if (!sec || !body) return;
+  if (hideCriticLogOnRender || !criticAttempts.length || criticLogTicker !== b.ticker) {
+    hideCriticLogOnRender = false;
+    criticAttempts = [];
+    body.innerHTML = "";
+    show(sec, false);
+    return;
+  }
+  body.innerHTML = criticAttempts.map((a) => {
+    const summary = `<tr><td>Attempt ${esc(String(a.attempt ?? "—"))}</td><td>—</td><td>—</td>`
+      + `<td>${a.issues.length} issue${a.issues.length === 1 ? "" : "s"}</td>`
+      + `<td><span class="critic-pass-pill">${esc(a.verdict || "—")}</span></td></tr>`;
+    const issues = a.issues.map((i) =>
+      `<tr><td colspan="4">${esc(i)}</td><td><span class="critic-pass-pill">ISSUE</span></td></tr>`).join("");
+    return summary + issues;
+  }).join("");
+  const pill = $("critic-log-status");
+  if (pill) pill.textContent = criticAttempts[criticAttempts.length - 1].verdict || "—";
+  show(sec, true);
+}
 let runStartedAt = 0;
 let elapsedTimer = null;
 let analystRuns = 0;
@@ -1163,6 +1399,8 @@ function resetCards() {
   });
   analystRuns = 0;
   workingAgent = null;
+  criticAttempts = [];
+  criticLogTicker = "";
   const feed = $("handover-feed");
   if (feed) feed.innerHTML = "";
   document.querySelectorAll(".handover-line").forEach((el) => { el.hidden = true; el.textContent = ""; });
@@ -1345,6 +1583,9 @@ function onStreamEvent(ev, ticker) {
   }
   if (name === "critic_attempt") {
     const issues = ev.issue_list || [];
+    criticAttempts.push({ attempt: ev.attempt, verdict: ev.verdict,
+      issues: issues.map(issueText), duration_ms: ev.duration_ms });
+    criticLogTicker = ticker || currentTicker;
     const s = runStatusForEvent("critic_attempt", ev);
     if (ev.verdict === "PASS") {
       const body = issues.length
@@ -1380,7 +1621,7 @@ function onStreamEvent(ev, ticker) {
   if (name === "writer_done") {
     setBody("writer",
       `<div class="story">${storyHtml(ev.story || "")}</div>`
-      + `<p class="meta">Story written via: ${esc(ev.story_model || "—")}</p>`);
+      + `<p class="meta">Story written via: ${esc(humanizeModel(ev.story_model) || "—")}</p>`);
     setStatus("writer", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
     const s = runStatusForEvent("writer_done", ev);
     setConductor(s.status, s.detail, s.state);
@@ -1524,6 +1765,7 @@ function showCriticFail(ticker, issues) {
   try {
     const cached = readBriefingCache(ticker, currentQuarter);
     if (cached && cached.briefing) {
+      hideCriticLogOnRender = true;
       lastScoutFacts = cached.facts || [];
       render(cached.briefing);
       showCacheBanner(ticker, cached, currentQuarter);
@@ -1568,6 +1810,7 @@ function showBriefingError(ticker, message, opts = {}) {
   try {
     const cached = readBriefingCache(ticker, currentQuarter);
     if (cached && cached.briefing) {
+      hideCriticLogOnRender = true;
       lastScoutFacts = cached.facts || [];
       render(cached.briefing);
       showCacheBanner(ticker, cached, currentQuarter);
@@ -1592,10 +1835,92 @@ function showBriefingError(ticker, message, opts = {}) {
 // given (Feature 17 same-quarter compare), receives the server
 // verdict instead of the standalone error UI, so the comparison
 // can show that side's error.
+// Run cancellation + stall watchdog. One AbortController per
+// live run, passed to the stream and POST fetches. The reason
+// distinguishes a user cancel from the 6-minute hard stop, so
+// the message never blames the connection for either.
+let runAbort = null;
+let runAbortReason = null; // "user" | "timeout" | null
+let watchdogTimer = null;
+let lastRunActivityAt = 0;
+let stallNoted = false;
+function wireRunCancel() {
+  const btn = $("run-cancel");
+  if (!btn || btn.dataset.wired) return;
+  btn.dataset.wired = "1";
+  btn.addEventListener("click", () => {
+    if (runAbort && !runAbort.signal.aborted) {
+      runAbortReason = "user";
+      runAbort.abort();
+    }
+  });
+}
+function setRunCancelVisible(on) {
+  wireRunCancel();
+  const btn = $("run-cancel");
+  if (btn) { btn.hidden = !on; btn.disabled = !on; }
+}
+function startWatchdog() {
+  stopWatchdog();
+  lastRunActivityAt = Date.now();
+  stallNoted = false;
+  watchdogTimer = setInterval(() => {
+    if (!running || !runAbort || runAbort.signal.aborted) return;
+    const now = Date.now();
+    if (runStartedAt && now - runStartedAt > 6 * 60 * 1000) {
+      runAbortReason = "timeout";
+      runAbort.abort();
+      return;
+    }
+    if (!stallNoted && now - lastRunActivityAt > 45 * 1000) {
+      stallNoted = true;
+      setConductor("Still working — no update for 45 seconds",
+        "The pipeline can be quiet between steps · Cancel run is available if you do not want to wait", "running");
+    }
+  }, 5000);
+}
+function stopWatchdog() {
+  if (watchdogTimer) clearInterval(watchdogTimer);
+  watchdogTimer = null;
+}
+function noteRunActivity() {
+  lastRunActivityAt = Date.now();
+  stallNoted = false;
+}
+function isRunAborted(e) {
+  return !!runAbortReason || (e && e.name === "AbortError");
+}
+// Distinct end state for cancel/timeout: never the connection-
+// lost copy, never a resume offer for a run the user stopped.
+function showRunAborted(ticker, onError) {
+  stopElapsed();
+  const timeout = runAbortReason === "timeout";
+  const text = timeout
+    ? `Stopped the ${ticker} run after 6 minutes with no finished briefing. Nothing was published — try again, or try another company.`
+    : `You cancelled the ${ticker} run. Nothing was published — run it again whenever you are ready.`;
+  setConductor(timeout ? "Stopped — run took over 6 minutes" : "Run cancelled",
+    "No briefing was published", "alert");
+  if (workingAgent) setStatus(workingAgent, "paused", "");
+  workingAgent = null;
+  if (onError) { onError(text); return; }
+  showBriefingError(ticker, text, { retry: true });
+  // showBriefingError humanizes; restore the exact cancel copy.
+  $("error-msg").textContent = text;
+  setErrorTechnicalDetails("");
+  document.title = `${ticker} briefing ${timeout ? "stopped" : "cancelled"} | Earnings Ledger`;
+}
+
 async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = "", onError = null) {
   const q = quarter ? `&quarter=${encodeURIComponent(quarter)}` : "";
   const r = resumeRunId ? `&resume_run_id=${encodeURIComponent(resumeRunId)}` : "";
-  const resp = await fetch(`${ORCHESTRATOR_URL}/tasks/stream?ticker=${encodeURIComponent(ticker)}${q}${r}`);
+  let resp;
+  try {
+    resp = await fetch(`${ORCHESTRATOR_URL}/tasks/stream?ticker=${encodeURIComponent(ticker)}${q}${r}`,
+      runAbort ? { signal: runAbort.signal } : undefined);
+  } catch (e) {
+    if (isRunAborted(e)) { showRunAborted(ticker, onError); return true; }
+    return false;
+  }
   if (!resp.ok || !resp.body) return false;
   const reader = resp.body.getReader();
   const decoder = new TextDecoder();
@@ -1613,6 +1938,7 @@ async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = 
         for (const line of block.split("\n")) {
           if (!line.startsWith("data: ")) continue;
           sawEvent = true;
+          noteRunActivity();
           const ev = JSON.parse(line.slice(6));
           if (ev.event === "briefing") {
             // A render failure is a display failure, not a lost
@@ -1680,6 +2006,7 @@ async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = 
       }
     }
   } catch (e) {
+    if (isRunAborted(e)) { showRunAborted(ticker, onError); return true; }
     // A display failure is not a lost connection: render() threw
     // while drawing a briefing that fully arrived (hotfix Nov 4,
     // 2026 — the missing-section throw). Show the real error and
@@ -1743,6 +2070,7 @@ async function runPost(ticker, quarter = "", onBriefing = null) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
+    ...(runAbort ? { signal: runAbort.signal } : {}),
   });
   const body = await resp.json();
   if (!resp.ok || body.state !== "completed") {
@@ -1845,6 +2173,15 @@ function hideCacheBanner() {
   const b = $("cache-banner");
   if (b) show(b, false);
 }
+function relativeAge(savedAt) {
+  const mins = Math.max(0, Math.round((Date.now() - savedAt) / 60000));
+  if (mins < 1) return "just now";
+  if (mins < 60) return `${mins} min ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
+  const days = Math.round(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} ago`;
+}
 function showCacheBanner(ticker, cached, quarter) {
   let banner = $("cache-banner");
   if (!banner) {
@@ -1859,7 +2196,11 @@ function showCacheBanner(ticker, cached, quarter) {
   // later save can tell whether it is the banner to refresh.
   banner.dataset.ticker = ticker;
   banner.dataset.quarter = quarter || "";
-  banner.innerHTML = `Showing a saved ${esc(ticker)} briefing from ${esc(when)} for ${esc(label)}. `
+  banner.setAttribute("role", "status");
+  const stale = Date.now() - cached.savedAt > 7 * 24 * 60 * 60 * 1000;
+  banner.classList.toggle("cache-stale", stale);
+  banner.innerHTML = `Showing a saved ${esc(ticker)} briefing from ${esc(relativeAge(cached.savedAt))} (${esc(when)}) for ${esc(label)}. `
+    + (stale ? `<strong>This saved copy is over a week old — figures may be out of date.</strong> ` : "")
     + `<button type="button" class="btn-secondary" id="cache-refresh">Refresh for latest data</button>`;
   banner.querySelector("#cache-refresh").addEventListener("click", () => {
     // Batch 61: refresh must NOT delete the saved briefing first.
@@ -1871,6 +2212,8 @@ function showCacheBanner(ticker, cached, quarter) {
     // the saved copy intact, and showBriefingError restores it.
     hideCacheBanner();
     getBriefing(ticker, quarter, null, "", null, true);
+    const ft = $("focus-title");
+    if (ft) ft.focus({ preventScroll: true });
   });
   show(banner, true);
 }
@@ -1923,6 +2266,7 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   // A forced run (Refresh button) skips the cache and goes live.
   const cached = readBriefingCache(ticker, quarter);
   if (cached && !force) {
+    hideCriticLogOnRender = true;
     lastScoutFacts = cached.facts || [];
     try { render(cached.briefing); } catch (e) { const msg = "Could not display the saved briefing: " + (e && e.message ? e.message : String(e)); if (onError) { onError(msg); return; } showBriefingError(ticker, msg); return; }
     show($("agents"), false);
@@ -1936,7 +2280,11 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
   }
   hideCacheBanner();
   clearBriefingChrome();
+  runAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
+  runAbortReason = null;
   running = true;
+  setRunCancelVisible(true);
+  startWatchdog();
   $("company-go").disabled = true;
   $("compare-search").disabled = true;
   // Focus-bar controls too: picking another ticker mid-run used
@@ -1972,7 +2320,8 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     try {
       streamed = await runStream(ticker, quarter, onDone, resumeRunId, onError);
     } catch (e) {
-      streamed = false;
+      if (isRunAborted(e)) { showRunAborted(ticker, onError); streamed = true; }
+      else streamed = false;
     }
     if (!streamed) {
       setConductor("Fetching the final briefing…", "Live stream did not speak — no step-by-step view for this run", "running");
@@ -1985,7 +2334,8 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
         stopElapsed();
       } catch (e) {
         stopElapsed();
-        if (onError) onError(e.message);
+        if (isRunAborted(e)) showRunAborted(ticker, onError);
+        else if (onError) onError(e.message);
         else {
           // Batch 61: same leg rule as the stream error path —
           // no leg stays Waiting after a failed run.
@@ -2004,6 +2354,10 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
       }
     }
   } finally {
+    stopWatchdog();
+    setRunCancelVisible(false);
+    runAbort = null;
+    runAbortReason = null;
     stopElapsed($("conductor-time").textContent || undefined);
     $("company-go").disabled = false;
     $("compare-search").disabled = false;
@@ -2144,8 +2498,9 @@ function briefingMarkdown(b) {
   if (b.market_reaction) {
     lines.push("## Market reaction", b.market_reaction, "");
   }
-  if (b.story) {
-    lines.push("## Story", b.story, "");
+  const cleanedStory = b.story ? cleanStoryText(b.story, b) : "";
+  if (cleanedStory) {
+    lines.push("## Story", cleanedStory, "");
   }
   const isNote = (w) => /No module named|failed:/.test(w);
   const watch = (b.guidance_and_watch || []).filter((w) => !isNote(w));
@@ -2160,7 +2515,7 @@ function briefingMarkdown(b) {
     notes.forEach((w) => lines.push(`- ${w}`));
     lines.push("");
   }
-  lines.push("---", `Story written via: ${b.story_model || "—"}`);
+  lines.push("---", `Story written via: ${humanizeModel(b.story_model) || "—"}`);
   (b.sources || []).forEach((s) => {
     lines.push(`Source: ${s.publisher || "Source"}${s.url ? ` (${s.url})` : ""}`);
   });
@@ -2278,7 +2633,7 @@ function renderFiscalNote() {
 // lists. Values shown are the backend's own claim values
 // (parseClaim's rounded display value) — the frontend computes
 // no numbers, it only aligns two briefings' claims by metric.
-function claimValueMap(claims) {
+function claimParsedMap(claims) {
   const map = new Map();
   (claims || []).forEach((c) => {
     // Briefing table rows carry `claim`, not `text` (the Analysis
@@ -2286,22 +2641,43 @@ function claimValueMap(claims) {
     // fallback every row parses to a blank metric and the
     // comparison collapses to a single nameless row.
     const p = parseClaim({ ...c, text: c.text ?? c.claim ?? "" });
+    if (!map.has(p.metric)) map.set(p.metric, p);
+  });
+  return map;
+}
+function claimValueMap(claims) {
+  const map = new Map();
+  for (const [metric, p] of claimParsedMap(claims)) {
     // Value plus its direction arrow: parseClaim's value drops the
     // "+" (the Analyst table shows direction via the arrow), but a
     // standalone comparison table needs the direction in the cell.
-    if (!map.has(p.metric)) map.set(p.metric, p.value + (p.arrow || ""));
-  });
+    map.set(metric, p.value + (p.arrow || ""));
+  }
   return map;
+}
+// Delta for a 2-way row: only when both sides parsed to a number
+// in the same unit (both % or both bare) and the same claim kind.
+// Anything else is "—", never a cross-unit subtraction.
+function compareDelta(parsed) {
+  if (!parsed || parsed.length !== 2) return "—";
+  const [a, b] = parsed;
+  if (!a || !b || a.valueNum === null || b.valueNum === null) return "—";
+  const unit = (x) => (String(x.value).endsWith("%") ? "%" : "");
+  if (unit(a) !== unit(b) || a.kind !== b.kind) return "—";
+  const d = Math.round((b.valueNum - a.valueNum) * 10) / 10;
+  const signed = `${d > 0 ? "+" : ""}${d.toFixed(1)}`;
+  return unit(a) === "%" ? `${signed} pp` : signed;
 }
 
 // Feature 18: the aligner is N-way — rows carry a values array,
 // one per briefing, so the same code renders 2-way and 3-way
 // comparisons. A metric missing from a briefing shows "—".
 function alignClaims(...claimLists) {
-  const maps = claimLists.map((c) => claimValueMap(c));
+  const maps = claimLists.map((c) => claimParsedMap(c));
   return [...new Set(maps.flatMap((m) => [...m.keys()]))].map((metric) => ({
     metric,
-    values: maps.map((m) => (m.has(metric) ? m.get(metric) : "—")),
+    values: maps.map((m) => (m.has(metric) ? m.get(metric).value + (m.get(metric).arrow || "") : "—")),
+    parsed: maps.map((m) => (m.has(metric) ? m.get(metric) : null)),
   }));
 }
 
@@ -2312,11 +2688,20 @@ function headlineValue(claims, test) {
   }
   return "—";
 }
+function headlineParsed(claims, test) {
+  for (const [metric, p] of claimParsedMap(claims)) {
+    if (test(metric)) return p;
+  }
+  return null;
+}
 
 function compareTableHtml(tickers, rows) {
-  const head = `<tr><th scope="col">Metric</th>${tickers.map((t) => `<th scope="col" class="num">${esc(t)}</th>`).join("")}</tr>`;
+  const twoWay = tickers.length === 2;
+  const head = `<tr><th scope="col">Metric</th>${tickers.map((t) => `<th scope="col" class="num">${esc(t)}</th>`).join("")}`
+    + (twoWay ? `<th scope="col" class="num">Δ ${esc(tickers[1])} − ${esc(tickers[0])}</th>` : "") + `</tr>`;
   const body = rows.map((r) =>
-    `<tr><td>${esc(r.metric)}</td>${r.values.map((v) => `<td class="num">${esc(v)}</td>`).join("")}</tr>`).join("");
+    `<tr><td>${esc(r.metric)}</td>${r.values.map((v) => `<td class="num">${esc(v)}</td>`).join("")}`
+    + (twoWay ? `<td class="num compare-delta">${esc(compareDelta(r.parsed))}</td>` : "") + `</tr>`).join("");
   return `<table class="compare-table"><thead>${head}</thead><tbody>${body}</tbody></table>`;
 }
 
@@ -2358,14 +2743,16 @@ function renderComparisonN(briefings, opts = {}) {
     + `</div><p class="body-text">${esc(b.verdict)}</p></div>`).join("");
   const removeBtn = $("comparison-remove-third");
   if (removeBtn) removeBtn.addEventListener("click", () => removeThirdComparison());
-  const headlineRows = [
-    { metric: "Revenue YoY growth",
-      values: briefings.map((b) => headlineValue(b.table, (m) => m === "Revenue YoY growth")) },
-    { metric: "Operating margin",
-      values: briefings.map((b) => headlineValue(b.table, (m) => m === "Operating margin")) },
-    { metric: "EPS vs consensus",
-      values: briefings.map((b) => headlineValue(b.table, (m) => m.includes("vs consensus"))) },
+  const headlineDefs = [
+    ["Revenue YoY growth", (m) => m === "Revenue YoY growth"],
+    ["Operating margin", (m) => m === "Operating margin"],
+    ["EPS vs consensus", (m) => m.includes("vs consensus")],
   ];
+  const headlineRows = headlineDefs.map(([metric, test]) => ({
+    metric,
+    values: briefings.map((b) => headlineValue(b.table, test)),
+    parsed: briefings.map((b) => headlineParsed(b.table, test)),
+  }));
   $("comparison-headline").innerHTML = compareTableHtml(tickers, headlineRows);
   $("comparison-table").innerHTML = compareTableHtml(
     tickers, alignClaims(...briefings.map((b) => b.table)));
@@ -2374,6 +2761,8 @@ function renderComparisonN(briefings, opts = {}) {
   show(sec, true);
   show($("comparison-share"), true);
   show($("compare-third-box"), briefings.length === 2 && !opts.sameTicker);
+  if (briefings.length === 2 && !opts.sameTicker) saveRecentCompare(tickers[0], tickers[1]);
+  wireComparisonSwap();
   renderUnitEconomics(tickers);
   // The growth race compares companies' revenue paths — it has
   // nothing to draw when both sides are the same company.
@@ -2383,6 +2772,63 @@ function renderComparisonN(briefings, opts = {}) {
   } else {
     renderGrowthRace(tickers);
   }
+}
+
+// Recent comparisons (local only) + swap. Chips render only if
+// a container exists in the page; saving is unconditional and
+// harmless without one.
+function readRecentCompares() {
+  try {
+    const v = JSON.parse(localStorage.getItem("el:recent-compares") || "[]");
+    return Array.isArray(v) ? v.filter((x) => x && /^[A-Z.\-]{1,12}$/.test(x.a || "") && /^[A-Z.\-]{1,12}$/.test(x.b || "")) : [];
+  } catch { return []; }
+}
+let suppressRecentCompareSave = false;
+function saveRecentCompare(a, b) {
+  if (suppressRecentCompareSave || !a || !b || a === b) return;
+  const list = readRecentCompares().filter((x) => !(x.a === a && x.b === b));
+  list.unshift({ a, b, at: Date.now() });
+  try { localStorage.setItem("el:recent-compares", JSON.stringify(list.slice(0, 6))); } catch {}
+  renderRecentCompares();
+}
+function renderRecentCompares() {
+  const box = $("recent-compare-chips") || $("recent-compares") || $("comparison-recent");
+  if (!box) return;
+  const list = readRecentCompares();
+  box.innerHTML = list.map((x) =>
+    `<button type="button" class="chip" data-compare-a="${esc(x.a)}" data-compare-b="${esc(x.b)}">${esc(x.a)} vs ${esc(x.b)}</button>`).join("");
+  show(box, list.length > 0);
+  box.querySelectorAll("[data-compare-a]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      if (running) return;
+      const { compareA: a, compareB: b } = btn.dataset;
+      if (lastBriefing && lastBriefing.ticker === a) startCompare(b);
+      else getBriefing(a, "", () => startCompare(b));
+    });
+  });
+}
+function swapComparison() {
+  const cur = lastComparison;
+  if (!cur || cur.briefings.length !== 2 || cur.sameTicker) return;
+  const [second, base] = cur.briefings;
+  suppressRecentCompareSave = true;
+  try { renderComparisonN([second, base]); } finally { suppressRecentCompareSave = false; }
+  lastComparisonLink = `${location.origin}${location.pathname}?ticker=${second.ticker}&compare=${base.ticker}`;
+  try {
+    const url = new URL(location.href);
+    url.searchParams.set("ticker", second.ticker);
+    url.searchParams.set("compare", base.ticker);
+    url.searchParams.delete("compare2");
+    url.searchParams.delete("quarter");
+    history.replaceState(null, "", url);
+  } catch { /* URL sharing is best-effort */ }
+}
+function wireComparisonSwap() {
+  const btn = $("comparison-swap") || $("compare-swap");
+  if (!btn) return;
+  const canSwap = !!(lastComparison && lastComparison.briefings.length === 2 && !lastComparison.sameTicker);
+  show(btn, canSwap);
+  btn.onclick = canSwap ? swapComparison : null;
 }
 
 // Feature 18: dropping the third company returns to the 2-way
@@ -2467,14 +2913,13 @@ async function renderGrowthRace(tickers) {
     return;
   }
   if (empty) empty.hidden = true;
-  const colors = ["#1d4ed8", "#0f766e", "#b45309"];
-  const darkColors = ["#60a5fa", "#2dd4bf", "#f59e0b"];
+  const colors = ["accent", "ink", "grey"];
   const datasets = built.lines.map((line, i) => {
     const growth = line.totalGrowth != null
       ? `${line.totalGrowth >= 0 ? "+" : ""}${line.totalGrowth.toFixed(1)}%` : "—";
     const cagr = line.cagr != null ? `CAGR ${line.cagr.toFixed(1)}%` : "CAGR —";
     return { label: `${line.ticker} (${growth}, ${cagr})`, data: line.data,
-      borderColor: themeColor(colors[i % colors.length], darkColors[i % darkColors.length]),
+      borderColor: cc(colors[i % colors.length]),
       backgroundColor: "transparent", tension: 0.2, pointRadius: 0 };
   });
   makeChart("growth-race", "line", built.labels, datasets);
@@ -3003,9 +3448,17 @@ function politiciansCardHtml(rows) {
   return `<ul class="list">${items}</ul>${more}`;
 }
 
+function setOwnershipHead(cardId, label, countText) {
+  const cardEl = $(cardId);
+  const head = cardEl && cardEl.querySelector("h4");
+  if (head) head.textContent = countText ? `${label} · ${countText}` : label;
+}
 async function renderOwnership(ticker) {
   const sec = $("ownership");
   if (!sec || !ticker) return;
+  setOwnershipHead("own-insiders-card", "Insiders", "");
+  setOwnershipHead("own-funds-card", "Funds", "");
+  setOwnershipHead("own-politicians-card", "Politicians", "");
   // Clear stale content before the async fetch: without this,
   // the previous briefing's cards stay visible until this
   // ticker's data arrives, and the section can end up headed
@@ -3022,10 +3475,20 @@ async function renderOwnership(ticker) {
     const pol = politiciansCardHtml(data.politicians);
     show($("own-insiders-card"), !!ins);
     setHTML($("own-insiders"), ins);
+    const insCount = data.insiders
+      ? (data.insiders.total_records || (data.insiders.recent || []).length || 0) : 0;
+    setOwnershipHead("own-insiders-card", "Insiders",
+      insCount ? `${insCount} transaction${Number(insCount) === 1 ? "" : "s"}` : "");
     show($("own-funds-card"), !!fun);
     setHTML($("own-funds"), fun);
+    const fundCount = data.funds && (data.funds.top || []).length;
+    setOwnershipHead("own-funds-card", "Funds",
+      fundCount ? `${fundCount} largest holder${fundCount === 1 ? "" : "s"}` : "");
     show($("own-politicians-card"), !!pol);
     setHTML($("own-politicians"), pol);
+    const polCount = (data.politicians || []).length;
+    setOwnershipHead("own-politicians-card", "Politicians",
+      polCount ? `${polCount} disclosure${polCount === 1 ? "" : "s"}` : "");
     show(sec, !!(ins || fun || pol));
   };
   if (ownershipCache[ticker]) { apply(ownershipCache[ticker]); return; }
@@ -3145,16 +3608,16 @@ async function renderHistory(ticker) {
       setChartEmpty("vs", false);
       makeChart("vs", "line", vs.labels, [
         { label: vs.datasets[0].label, data: vs.datasets[0].data,
-          borderColor: themeColor("#1d4ed8", "#60a5fa"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
+          borderColor: cc("accent"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
         { label: vs.datasets[1].label, data: vs.datasets[1].data,
-          borderColor: themeColor("#0f766e", "#2dd4bf"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
+          borderColor: cc("ink"), backgroundColor: "transparent", tension: 0.2, pointRadius: 0 },
       ]);
     } else { destroyChart("vs"); setChartEmpty("vs", true); }
     const lng = longChartData(payload);
     if (lng) {
       setChartEmpty("long", false);
       makeChart("long", "bar", lng.labels, [{ label, data: lng.data,
-        backgroundColor: lng.labels.map((_, i) => i === lng.labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : themeColor("#93c5fd", "#1e3a8a")),
+        backgroundColor: lng.labels.map((_, i) => i === lng.labels.length - 1 ? cc("accent") : cc("accentSoft")),
         borderRadius: 6 }]);
       const rl = $("chart-long-read");
       if (rl) { const text = readLineText(payload.read_line); rl.textContent = text; show(rl, !!text); }
@@ -3483,8 +3946,8 @@ async function renderCashReturn(ticker) {
   const dvData = built.quarters.map((q) => q.dividends_usd == null ? null : q.dividends_usd / 1e9);
   setChartEmpty("cashreturn", false);
   makeChart("cashreturn", "bar", labels, [
-    { label: "Buybacks ($B)", data: bbData, backgroundColor: "#1d4ed8" },
-    { label: "Dividends ($B)", data: dvData, backgroundColor: "#60a5fa" },
+    { label: "Buybacks ($B)", data: bbData, backgroundColor: cc("accent") },
+    { label: "Dividends ($B)", data: dvData, backgroundColor: cc("grey") },
   ], {
     scales: { x: { stacked: true }, y: { stacked: true, ticks: { callback: (v) => `$${v}B` } } },
     plugins: { tooltip: { callbacks: { label: (ctx) => {
@@ -3553,7 +4016,7 @@ function render(b) {
   // both; nothing else re-shows them).
   const sampleBanner = $("sample-preview-banner");
   if (sampleBanner) sampleBanner.remove();
-  show($("sec-critic-log"), false);
+  renderCriticLog(b);
   const criticBadge = $("b-critic-badge");
   if (criticBadge) criticBadge.textContent = "Critic approved";
   show($("compare-box"), true);
@@ -3624,8 +4087,22 @@ function render(b) {
   renderCashReturn(b.ticker);
   show($("sec-market"), Boolean(b.market_reaction));
   setText($("b-reaction"), b.market_reaction || "");
-  setHTML($("b-story"), storyHtml(b.story || ""));
-  setText($("b-model"), b.story_model || ""); show($("b-model-line"), Boolean(b.story_model));
+  setHTML($("b-story"), storyHtml(b.story || "", b));
+  const storyStatCount = renderStoryStats(b);
+  // Sections the structured story now carries are not repeated
+  // below it — but only the ones it actually absorbed: drivers /
+  // watch hide when their block is in the story, takeaways when
+  // the pull-stats tiles replaced them. An empty story hides
+  // nothing.
+  const storyKeys = new Set(storyBlocks(b.story || "", b).filter((x) => x.type === "list").map((x) => x.key));
+  if (String(b.story || "").trim()) {
+    if (storyKeys.has("drivers")) show($("sec-drivers"), false);
+    if (storyKeys.has("watch")) show($("sec-watch"), false);
+    if (storyStatCount > 0) show($("sec-takeaways"), false);
+  }
+  setText($("b-model"), humanizeModel(b.story_model));
+  const modelEl = $("b-model"); if (modelEl) modelEl.title = b.story_model || "";
+  show($("b-model-line"), Boolean(b.story_model));
   setHTML($("b-sources"), (b.sources || []).map((s) => {
     const label = esc(s.publisher || "Source");
     return safeHttpUrl(s.url) ? `<li><a href="${esc(safeHttpUrl(s.url))}" target="_blank" rel="noopener">${label}</a></li>`
@@ -3751,13 +4228,6 @@ function logoUrl(ticker) {
   return `https://assets.parqet.com/logos/symbol/${encodeURIComponent(ticker)}`;
 }
 
-const MONOGRAM_COLORS = ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#db2777", "#059669", "#4f46e5", "#0284c7"];
-function monogramColor(ticker) {
-  const s = String(ticker || "").toUpperCase();
-  let hash = 0;
-  for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash) + s.charCodeAt(i);
-  return MONOGRAM_COLORS[Math.abs(hash) % MONOGRAM_COLORS.length];
-}
 function logoImg(ticker, cls) {
   const t = String(ticker || "").toUpperCase();
   return `<img src="${logoUrl(t)}" alt="" class="${cls}" width="28" height="28" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-logo-ticker="${esc(t)}" onload="logoCheckLoaded(this, this.dataset.logoTicker)" onerror="logoFallback(this, this.dataset.logoTicker)">`;
@@ -3771,9 +4241,10 @@ function logoFallback(img, ticker) {
   if (!img || !img.parentNode) return;
   const t = String(ticker || "").toUpperCase();
   const span = document.createElement("span");
-  span.className = img.className.replace("logo-img", "logo-initials");
+  span.className = img.className.replace("logo-img", "logo-initials") + " logo-monogram-neutral";
   span.textContent = t.slice(0, 2) || "?";
-  span.style.background = monogramColor(t);
+  // Neutral monogram (no inline rainbow): colour comes from the
+  // .logo-monogram-neutral class so it follows the theme.
   span.setAttribute("aria-hidden", "true");
   img.replaceWith(span);
 }
@@ -3942,6 +4413,28 @@ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const CAL_MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const CAL_MAX_VISIBLE = 3;
 let calMonth = null; // "YYYY-MM"; null = current month
+// Sequence guard: rapid ‹ › clicks race their fetches; only the
+// newest request may paint. Focus restore: nav buttons are
+// re-created per render, so remember which one had focus and
+// put it back on its replacement.
+let calSeq = 0;
+function calCaptureFocus(box) {
+  const el = document.activeElement;
+  if (!el || !box.contains(el)) return null;
+  if (el.dataset && el.dataset.shift !== undefined) {
+    return `.cal-nav-btn[data-shift="${el.dataset.shift}"], .wk-nav-btn[data-shift="${el.dataset.shift}"]`;
+  }
+  if (el.dataset && el.dataset.view) return `.cal-view-btn[data-view="${el.dataset.view}"]`;
+  if (el.classList.contains("cal-today-btn")) return ".cal-today-btn";
+  if (el.classList.contains("wk-today-btn")) return ".wk-today-btn";
+  if (el.classList.contains("cal-retry-btn")) return ".cal-retry-btn";
+  return null;
+}
+function calRestoreFocus(box, selector) {
+  if (!selector) return;
+  const el = box.querySelector(selector);
+  if (el) el.focus({ preventScroll: true });
+}
 function calMonthParts(monthIso) {
   const d = monthIso ? new Date(`${monthIso}-01T00:00:00`) : new Date();
   return { y: d.getFullYear(), m: d.getMonth() };
@@ -3997,7 +4490,7 @@ function calGridHtml(monthIso, days, tickers, names, todayIso) {
   const firstWeekday = new Date(y, m, 1).getDay();
   const blanks = Array.from({ length: firstWeekday }, () => `<div class="cal-cell cal-blank"></div>`).join("");
   const cells = days.map((day) => calDayCell(day, tickers, names, todayIso)).join("");
-  return `<div class="cal-nav"><button type="button" class="cal-nav-btn" data-shift="-1" aria-label="Previous month">‹</button><span class="cal-title">${CAL_MONTHS[m]} ${y}</span><button type="button" class="cal-nav-btn" data-shift="1" aria-label="Next month">›</button><button type="button" class="cal-today-btn">Today</button>${calViewToggleHtml()}</div>` +
+  return `<div class="cal-nav"><button type="button" class="cal-nav-btn" data-shift="-1" aria-label="Previous month">‹</button><span class="cal-title" role="status" aria-live="polite">${CAL_MONTHS[m]} ${y}</span><button type="button" class="cal-nav-btn" data-shift="1" aria-label="Next month">›</button><button type="button" class="cal-today-btn">Today</button>${calViewToggleHtml()}</div>` +
     `<div class="cal-weekdays">${WEEKDAYS.map((w) => `<span>${w}</span>`).join("")}</div>` +
     `<div class="cal-grid">${blanks}${cells}</div>` +
     `<p class="cal-legend"><span><span class="cal-pill cal-pill-before">Before open</span> reports before the market opens</span><span><span class="cal-pill cal-pill-after">After close</span> reports after the market closes</span></p>`;
@@ -4005,6 +4498,9 @@ function calGridHtml(monthIso, days, tickers, names, todayIso) {
 async function renderCalendarGrid() {
   const box = $("calendar-grid");
   if (!box) return;
+  const seq = ++calSeq;
+  const focusSel = calCaptureFocus(box);
+  box.setAttribute("aria-busy", "true");
   const monthIso = calMonth || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
   setCalendarBadge("loading", "Loading");
   box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
@@ -4015,6 +4511,7 @@ async function renderCalendarGrid() {
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
     const data = await resp.json();
+    if (seq !== calSeq) return; // superseded by a newer navigation
     const days = data.days || [];
     const weekdays = days.filter((dy) => !isWeekendDate(new Date(`${dy.date}T00:00:00`)));
     const allErr = weekdays.length > 0 && weekdays.every((dy) => dy.error);
@@ -4048,14 +4545,21 @@ async function renderCalendarGrid() {
         cell.querySelectorAll(".cal-entry").forEach((e) => e.remove());
         btn.insertAdjacentHTML("beforebegin", mine.map((r) => calEntryHtml(r, names)).join(""));
         cell.querySelectorAll(".cal-entry").forEach((b) => b.addEventListener("click", () => getBriefing(b.dataset.ticker)));
+        const firstNew = cell.querySelector(".cal-entry");
         btn.remove();
+        if (firstNew) firstNew.focus({ preventScroll: true });
       });
     });
+    box.setAttribute("aria-busy", "false");
+    calRestoreFocus(box, focusSel);
   } catch {
+    if (seq !== calSeq) return;
+    box.setAttribute("aria-busy", "false");
     setCalendarBadge("outage", "Unavailable");
     box.innerHTML = `<div class="cal-outage-banner" role="status"><span>Earnings calendar feed is temporarily unreachable. Search any company above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>`;
     const retryBtn = box.querySelector(".cal-retry-btn");
     if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+    calRestoreFocus(box, focusSel);
   }
 }
 // Feature 11, Batch 67: the TipRanks-style week view — the
@@ -4141,12 +4645,15 @@ function calWeekHtml(mondayIso, days, tickers, names, todayIso) {
     const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
     return `<span class="wk-weekend-day">${WEEKDAYS[d.getDay()]} ${d.getDate()}</span>` + mine.map((r) => calWeekTileHtml(r, names)).join("");
   }).join("")}</div>` : "";
-  return `<div class="wk-panel"><div class="wk-nav"><button type="button" class="wk-nav-btn" data-shift="-1" aria-label="Previous week">‹</button><span class="wk-title">${mondayIso === calWeekMonday(null) ? `This week · ${calWeekTitle(mondayIso)}` : calWeekTitle(mondayIso)}</span><button type="button" class="wk-nav-btn" data-shift="1" aria-label="Next week">›</button><button type="button" class="wk-today-btn">This week</button>${calViewToggleHtml()}</div>` +
+  return `<div class="wk-panel"><div class="wk-nav"><button type="button" class="wk-nav-btn" data-shift="-1" aria-label="Previous week">‹</button><span class="wk-title" role="status" aria-live="polite">${mondayIso === calWeekMonday(null) ? `This week · ${calWeekTitle(mondayIso)}` : calWeekTitle(mondayIso)}</span><button type="button" class="wk-nav-btn" data-shift="1" aria-label="Next week">›</button><button type="button" class="wk-today-btn">This week</button>${calViewToggleHtml()}</div>` +
     `<div class="wk-days">${cols.join("")}</div>${weekendHtml}</div>`;
 }
 async function renderCalendarWeek() {
   const box = $("calendar-grid");
   if (!box) return;
+  const seq = ++calSeq;
+  const focusSel = calCaptureFocus(box);
+  box.setAttribute("aria-busy", "true");
   const mondayIso = calWeek || calWeekMonday(null);
   setCalendarBadge("loading", "Loading");
   box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
@@ -4157,6 +4664,7 @@ async function renderCalendarWeek() {
     ]);
     if (!resp.ok) throw new Error("calendar fetch failed");
     const data = await resp.json();
+    if (seq !== calSeq) return; // superseded by a newer navigation
     const days = data.days || [];
     const weekdays = days.filter((dy) => !isWeekendDate(new Date(`${dy.date}T00:00:00`)));
     const allErr = weekdays.length > 0 && weekdays.every((dy) => dy.error);
@@ -4181,11 +4689,16 @@ async function renderCalendarWeek() {
     box.querySelectorAll(".wk-tile").forEach((btn) => {
       btn.addEventListener("click", () => getBriefing(btn.dataset.ticker));
     });
+    box.setAttribute("aria-busy", "false");
+    calRestoreFocus(box, focusSel);
   } catch {
+    if (seq !== calSeq) return;
+    box.setAttribute("aria-busy", "false");
     setCalendarBadge("outage", "Unavailable");
     box.innerHTML = `<div class="cal-outage-banner" role="status"><span>Earnings calendar feed is temporarily unreachable. Search any company above to run a briefing directly.</span><button type="button" class="btn-secondary cal-retry-btn">Retry</button></div>`;
     const retryBtn = box.querySelector(".cal-retry-btn");
     if (retryBtn) retryBtn.addEventListener("click", () => renderCalendar());
+    calRestoreFocus(box, focusSel);
   }
 }
 function renderCalendar() {
@@ -4555,6 +5068,15 @@ function applyTheme(theme, persist) {
     Chart.defaults.borderColor = theme === "dark" ? "#26262a" : "#e6e6e3";
   }
   if (lastScoutFacts.length || lastAnalystClaims.length) updateAllCharts();
+  // History / cash-return / race canvases carry baked-in colours
+  // too — redraw them from their caches on a theme flip.
+  if (!sampleActive && lastBriefing && lastBriefing.ticker) {
+    if (chartInstances.vs || chartInstances.long) renderHistory(lastBriefing.ticker);
+    if (chartInstances.cashreturn) renderCashReturn(lastBriefing.ticker);
+  }
+  if (!sampleActive && lastComparison && chartInstances["growth-race"]) {
+    renderGrowthRace(lastComparison.briefings.map((b) => b.ticker));
+  }
 }
 const themeToggle = $("theme-toggle");
 if (themeToggle) themeToggle.addEventListener("click", () =>
@@ -4639,8 +5161,13 @@ try {
 // so a CDN failure can never block search or the briefing.
 document.querySelectorAll(".loop-leg").forEach((btn) => {
   btn.addEventListener("click", () => {
+    collapseRunDetails(true);
+    show($("agents"), true);
     const target = $(`card-${btn.dataset.jump}`);
-    if (target) target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    if (!target) return;
+    if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+    target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
+    target.focus({ preventScroll: true });
   });
 });
 // Baton steps are status list items, not controls — the
@@ -4649,7 +5176,18 @@ document.querySelectorAll(".loop-leg").forEach((btn) => {
 // Find box (Feature 3): input + Prev/Next, wired once; render()
 // resets its state per briefing.
 const findInput = $("briefing-find-input");
-if (findInput) findInput.addEventListener("input", runFind);
+if (findInput) {
+  findInput.placeholder = "Find in claims, story & sources…";
+  findInput.setAttribute("aria-label", "Find in claims, story and sources");
+  findInput.addEventListener("input", runFind);
+  findInput.addEventListener("keydown", (e) => {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    if (!findHits.length) runFind();
+    else stepFind(e.shiftKey ? -1 : 1);
+  });
+}
+updateFindUi();
 const findPrev = $("briefing-find-prev");
 if (findPrev) findPrev.addEventListener("click", () => stepFind(-1));
 const findNext = $("briefing-find-next");
@@ -4680,6 +5218,13 @@ document.addEventListener("keydown", (e) => {
     if (cr && !cr.hidden) { show(cr, false); return; }
     const cpr = $("compare-results");
     if (cpr && !cpr.hidden) { show(cpr, false); return; }
+    const cpr3 = $("compare-results-3");
+    if (cpr3 && !cpr3.hidden) {
+      show(cpr3, false);
+      const s3 = $("compare-search-3");
+      if (s3) s3.focus({ preventScroll: true });
+      return;
+    }
     if (!inField && document.body.classList.contains("focus-mode")) exitFocusMode();
   }
 });
@@ -4818,6 +5363,7 @@ function openSampleBriefing(requestedTicker) {
         `<tr><td><strong>${esc(c.metric)}</strong></td><td>${esc(c.value)}</td><td>${esc(c.change)}</td><td><code>${esc(c.formula)}</code></td><td>${esc(c.source)}</td></tr>`
       ).join("") + `</tbody></table></div>`;
   }
+  criticAttempts = []; criticLogTicker = "";
   const criticSec = $("sec-critic-log");
   const criticBody = $("b-critic-log-body");
   if (criticSec && criticBody) {
@@ -4826,7 +5372,8 @@ function openSampleBriefing(requestedTicker) {
     ).join("");
     show(criticSec, true);
   }
-  if ($("b-story")) $("b-story").innerHTML = `<p>${esc(SAMPLE_AAPL_BRIEFING.story)}</p>`;
+  if ($("b-story")) $("b-story").innerHTML = storyHtml(SAMPLE_AAPL_BRIEFING.story, { verdict: SAMPLE_AAPL_BRIEFING.verdict });
+  const sampleStats = $("b-story-stats"); if (sampleStats) { sampleStats.innerHTML = ""; show(sampleStats, false); }
   if ($("b-model")) $("b-model").textContent = "Static sample preview";
   if ($("b-sources")) $("b-sources").innerHTML = `<li>Illustrative preview data — run a live briefing for real SEC filing links.</li>`;
   if ($("b-trace")) $("b-trace").textContent = "sample-preview-local";
@@ -4956,7 +5503,7 @@ if (watchBtn) watchBtn.addEventListener("click", () => {
 renderWatchlist();
 // Keep the star honest when a new briefing renders.
 const _renderWatchOrig = render;
-render = function (b) { _renderWatchOrig(b); renderWatchlist(); };
+render = function (b, ...rest) { _renderWatchOrig(b, ...rest); renderWatchlist(); };
 
 // Claims CSV: the verified table, exportable, derivation included.
 const csvBtn = $("briefing-claims-csv");
@@ -4994,6 +5541,9 @@ if (mdBtn) mdBtn.addEventListener("click", async () => {
   try { await navigator.clipboard.writeText(text); ok = true; } catch {}
   if (st) st.textContent = ok ? "Briefing copied as Markdown." : "Copy failed in this browser.";
 });
+
+renderRecentCompares();
+wireComparisonSwap();
 
 // Glossary search: filter the existing definitions, live count.
 const glossSearch = $("glossary-search");

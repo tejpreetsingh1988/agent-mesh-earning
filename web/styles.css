@@ -1371,3 +1371,145 @@ table.analyst-table th{background:var(--card)}
 }
 
 #watchlist-card{margin-top:12px}
+
+/* ---- Theme polish (cache 20261218j): neutral links, tokenised
+   calendar/claim remnants, card hierarchy, story structure,
+   micro-interactions and 360px fixes. Appended last so equal-
+   specificity rules win over the blocks they polish. ---- */
+
+/* Dark links: neutral text, accent underline (overrides the
+   #93c5fd blue at the audit-patch block). Light links follow. */
+a{color:var(--foreground);text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+a:hover{opacity:1;text-decoration-thickness:2px}
+.hint a,.meta a,.body-text a,.breadcrumb a{color:var(--foreground);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+[data-theme="dark"] .hint a,
+[data-theme="dark"] .meta a,
+[data-theme="dark"] .body-text a,
+[data-theme="dark"] footer a,
+[data-theme="dark"] .sources a{color:var(--foreground);text-decoration:underline;text-decoration-color:var(--accent);text-decoration-thickness:1px;text-underline-offset:3px}
+[data-theme="dark"] .hint a:hover,
+[data-theme="dark"] .meta a:hover,
+[data-theme="dark"] .body-text a:hover,
+[data-theme="dark"] footer a:hover,
+[data-theme="dark"] .sources a:hover{color:var(--foreground);text-decoration-thickness:2px}
+/* Chrome links stay un-underlined (nav, directory, brand). */
+.top-nav a,.top-nav-link,.dir-card,.cal-entry{text-decoration:none}
+
+/* Week calendar: tokenise the orange / dark-panel remnants. */
+.wk-panel{background:var(--card);border-color:var(--border);color:var(--foreground)}
+.wk-nav .cal-toggle{border-color:var(--border)}
+.wk-nav .cal-view-btn{background:transparent;color:var(--muted-foreground)}
+.wk-nav .cal-view-btn.is-on{background:var(--muted);color:var(--foreground)}
+.wk-nav-btn,.wk-today-btn{border-color:var(--border);background:var(--card);color:var(--foreground)}
+.wk-nav-btn:hover,.wk-today-btn:hover{background:var(--muted)}
+.wk-day{border-top-color:var(--border-strong)}
+.wk-day.wk-today{border-top-color:var(--accent)}
+.wk-day-head,.wk-today .wk-day-head,.wk-weekend-day{color:var(--foreground)}
+.wk-half:first-child .wk-half-label,.wk-half:last-child .wk-half-label{color:var(--muted-foreground)}
+.wk-ticker{color:var(--foreground)}
+.wk-logo{background:var(--surface-2);border:1px solid var(--border)}
+.wk-tile:hover .wk-logo{box-shadow:0 0 0 2px var(--accent)}
+.wk-tba{border-top-color:var(--border)}
+.wk-tba-label{color:var(--muted-foreground)}
+.wk-weekend{border-top-color:var(--border)}
+.wk-err{color:var(--warning)}
+.cal-pill-before,.cal-pill-after{background:var(--muted);color:var(--muted-foreground);border-color:var(--border)}
+.cal-more{color:var(--foreground);text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
+
+/* Claim kinds: neutral pills, dots and legacy claim accents.
+   Beat/miss and negative semantics keep their colour. */
+.result-pill.kind-growth,.result-pill.kind-margin,.result-pill.kind-eps,
+.result-pill.kind-price,.result-pill.kind-other{background:transparent;color:var(--foreground)}
+.result-pill.negative{color:var(--destructive)}
+table.analyst-table td.metric-cell .kind-dot{background:var(--muted-foreground)}
+.claim-growth,.claim-margin,.claim-eps,.claim-price,.claim-other{--claim:var(--muted-foreground)}
+.claim{border-left-color:var(--border-strong)}
+.claim-value{background:var(--muted);color:var(--foreground);border:1px solid var(--border)}
+.metric-revenue,.metric-opinc,.metric-eps,.metric-other{--metric:var(--muted-foreground)}
+.metric-dot{background:var(--muted-foreground)}
+.metric-table th.latest-col,.metric-table td.latest-col{background:var(--muted)}
+
+/* Glance: EPS small detail + mobile border fix (row-start tiles
+   lose the left hairline so it never doubles the card edge). */
+#glance-eps small,.glance dd small,.glance-eps-detail{display:block;margin-top:2px;font-size:12px;font-weight:500;letter-spacing:0;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+@media (max-width:720px){
+  .glance div:nth-child(odd){border-left:0;padding-left:0}
+  .glance div:nth-child(even){border-left:1px solid var(--border);padding-left:14px}
+}
+
+/* Card hierarchy: glance/story lead, comparison title is a real
+   title (not an eyebrow), ownership sub-heads are eyebrows. */
+#glance-card,#sec-story{border-color:var(--border-strong)}
+#glance-card>h3,#sec-story>h3{color:var(--foreground)}
+#sec-story{padding-top:32px}
+@media (max-width:560px){#sec-story{padding-top:22px}}
+#comparison>#comparison-title,.card #comparison-title{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.25;text-transform:none;color:var(--foreground)}
+#ownership .card>h4{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground);margin:0 0 12px}
+
+/* Story structure: kicker, lede, eyebrow sub-heads, lists,
+   pull-stats. */
+.story-kicker{margin:0 0 6px;color:var(--accent)}
+#b-story-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:18px 0 22px}
+#b-story-stats:empty{display:none}
+#b-story-stats>*{border-left:1px solid var(--border);padding:2px 0 2px 14px;min-width:0}
+#b-story-stats strong,#b-story-stats .story-num{display:block;font-size:clamp(20px,3vw,28px);font-weight:700;letter-spacing:-.02em;line-height:1.15;color:var(--foreground)}
+#b-story-stats small,#b-story-stats span{display:block;margin-top:3px;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground)}
+.story-num{font-variant-numeric:tabular-nums}
+.story .story-lede,.story p.story-lede{font-size:19px;line-height:1.6;font-weight:500;color:var(--foreground)}
+.story h4{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted-foreground);margin:26px 0 10px}
+.story h4:first-child{margin-top:0}
+.story ul{margin:0 0 16px;padding-left:20px}
+.story li{margin:0 0 8px;font-size:16px;line-height:1.65;color:color-mix(in srgb,var(--foreground) 92%,transparent)}
+.story li:last-child{margin-bottom:0}
+.story li::marker{color:var(--accent)}
+@media (max-width:480px){
+  #b-story-stats{grid-template-columns:1fr;gap:12px}
+  #b-story-stats>*{border-left:0;border-top:1px solid var(--border);padding:10px 0 0}
+  #b-story-stats>*:first-child{border-top:0;padding-top:0}
+}
+
+/* Neutral monogram tile (overrides the blue #3b82f6 fill). */
+.logo-initials{background:var(--muted);color:var(--foreground);border:1px solid var(--border)}
+.wk-logo .logo-initials{background:var(--muted);color:var(--foreground);border-color:var(--border)}
+
+/* Cache banner, stale state: warning tokens, both themes. */
+.cache-banner{background:var(--surface-2);border-color:var(--border);color:var(--foreground)}
+.cache-banner.cache-stale,.cache-stale{background:var(--warning-bg);border:1px solid var(--warning-border);border-radius:var(--radius);color:var(--foreground)}
+.cache-banner.cache-stale strong,.cache-stale strong{color:var(--warning)}
+[data-theme="dark"] .cache-banner{background:var(--surface-2);border-color:var(--border)}
+[data-theme="dark"] .cache-banner.cache-stale,[data-theme="dark"] .cache-stale{background:var(--warning-bg);border-color:var(--warning-border)}
+
+/* Cancel run (focus bar): quiet pill, destructive on hover. */
+#run-cancel{flex:none;margin:0;min-height:36px;padding:0 14px;font:inherit;font-size:13px;font-weight:600;color:var(--foreground);background:transparent;border:1px solid var(--input);border-radius:999px;cursor:pointer;white-space:nowrap}
+#run-cancel[hidden]{display:none}
+#run-cancel:hover{background:var(--muted);border-color:var(--destructive);color:var(--destructive)}
+#run-cancel:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.shortcuts-note{margin-top:10px}
+
+/* Micro-interactions. */
+button,.chip{transition:background-color .15s,border-color .15s,color .15s,opacity .15s,transform .1s ease}
+button:active,.chip:active{transform:translateY(1px)}
+.dir-card:hover{border-color:var(--accent)}
+@media (prefers-reduced-motion:reduce){
+  button,.chip,.dir-card{transition:none}
+  button:active,.chip:active,.dir-card:hover{transform:none}
+}
+
+/* 360px: actions become a 2-col grid; chart switch scrolls. */
+@media (max-width:480px){
+  .briefing-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .briefing-actions .btn-secondary{width:100%;min-width:0;padding:0 8px;white-space:normal}
+  .chart-switch{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .chart-switch::-webkit-scrollbar{display:none}
+  .chart-switch-btn{flex:none;white-space:nowrap}
+  #run-cancel{min-height:44px}
+}
+
+/* Print: story sub-heads stay with their text; stats/list items
+   never split across pages. */
+@media print{
+  .story h4{break-after:avoid;color:#52525b}
+  .story li,#b-story-stats,#b-story-stats>*{break-inside:avoid}
+  .story-kicker{color:#0b6e63}
+  #run-cancel{display:none!important}
+}

@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218i">
+<link rel="stylesheet" href="styles.css?v=20261218j">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
@@ -51,7 +51,7 @@
     publishes without the Critic&rsquo;s pass.</p>
   </header>
 
-  <main class="launcher-block" id="launcher-main" aria-label="Start a briefing">
+  <section class="launcher-block" id="launcher-main" aria-label="Start a briefing">
   <!-- Phase 1, Feature 4: first-visit explainer card. Shown on
        load only when localStorage.ame_explainer_dismissed is
        unset; "Got it" dismisses it for good. -->
@@ -126,7 +126,7 @@
     <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
 
-  </main>
+  </section>
 
   <div class="focus-bar" id="focus-bar" hidden>
     <button type="button" class="btn-secondary focus-back" id="focus-new-search">&larr; New search</button>
@@ -141,6 +141,7 @@
       <li data-focus-step="writer">Writer</li>
     </ol>
     <span class="focus-time" id="focus-time" aria-hidden="true"></span>
+    <button id="run-cancel" type="button" hidden>Cancel run</button>
     <div class="focus-search-wrap">
       <input id="focus-search" type="search" aria-controls="focus-search-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="Run another ticker…  ( / )" aria-label="Run another company briefing">
       <div id="focus-search-results" class="search-results focus-results" role="status" aria-live="polite" aria-label="Company search results" hidden></div>
@@ -329,7 +330,9 @@
         </div>
         <p class="meta" id="fiscal-note" hidden></p>
         <section class="card" id="sec-story" tabindex="-1">
+          <p class="eyebrow story-kicker">The quarter in 30 seconds</p>
           <h3>Story</h3>
+          <div id="b-story-stats"></div>
           <div id="b-story" class="story"></div>
           <p class="meta" id="b-model-line" hidden>Story written via: <span id="b-model"></span></p>
           <p class="meta" id="b-checked" hidden></p>
@@ -339,6 +342,7 @@
           <div id="b-table"></div>
         </section>
         <div id="compare-box" class="compare-box" tabindex="-1">
+          <div id="recent-compare-chips" class="recent-compare-chips" aria-label="Recent comparisons"></div>
           <label class="label" for="compare-search">Compare with</label>
           <input id="compare-search" type="search" aria-controls="compare-results" maxlength="100" autocomplete="off" spellcheck="false" enterkeyhint="search" autocapitalize="off" placeholder="e.g. Nvidia, Costco, or NVDA">
           <div id="compare-results" class="search-results" role="status" aria-live="polite" aria-label="Compare company results" hidden></div>
@@ -451,7 +455,7 @@
         <h4>All claims</h4>
         <div id="comparison-table"></div>
         <div id="comparison-units" hidden></div>
-        <div class="briefing-actions"><button type="button" class="btn-secondary" id="comparison-share">Copy comparison link</button></div>
+        <div class="briefing-actions"><button type="button" class="btn-secondary" id="comparison-share">Copy comparison link</button><button type="button" class="btn-secondary" id="comparison-swap">Swap order</button></div>
       </section>
 
       <section id="ownership" hidden>
@@ -562,7 +566,7 @@
     Background: <a href="https://github.com/tsparticles/tsparticles">tsParticles</a> (MIT, slim bundle).
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
     <a href="companies/">Browse the company directory</a> · Built for educational verification demos.</p>
-    <p class="meta">Shortcuts: `/` or `Ctrl/⌘ K` focuses search · `Esc` closes overlays, then exits the briefing.
+    <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K search.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
   </footer>
@@ -580,6 +584,6 @@
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218i"></script>
+<script defer src="app.js?v=20261218j"></script>
 </body>
 </html>
