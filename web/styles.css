@@ -1084,3 +1084,38 @@ body.focus-mode .shell { padding-top: 12px; }
 /* Round 18:38: disabled focus-bar controls during a run must
    read as locked, not broken. */
 .focus-back:disabled, #focus-search:disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Round 18:51 (backlog #2): mobile focus bar + iOS input zoom.
+   At <=720px the sticky focus bar wrapped into three tall rows
+   (~168px, hence the old scroll-margin) — a fifth of a 360px
+   phone's viewport stayed covered while reading the briefing.
+   It is now an explicit compact grid: back/title/time, stepper,
+   search, with tighter padding, single-line title/status, and
+   smaller stepper pills (~134px). Touch targets stay >=44px.
+   Separately, every text input/select was 12-14px, so iOS Safari
+   auto-zoomed on focus; form controls are 16px on small screens,
+   which stops the zoom without changing desktop density. */
+@media (max-width: 720px) {
+  .focus-bar { display: grid; gap: 6px 8px; padding: 8px 10px; margin-bottom: 10px;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "back main time" "steps steps steps" "search search search"; }
+  .focus-bar[hidden] { display: none; }
+  .focus-back { grid-area: back; min-height: 44px; padding: 0 10px; }
+  .focus-bar-main { grid-area: main; justify-content: center; }
+  .focus-title { font-size: 15px; line-height: 1.25; }
+  .focus-status { font-size: 12px; line-height: 1.3; white-space: nowrap; }
+  .focus-steps { grid-area: steps; width: auto; overflow-x: auto; scrollbar-width: none; }
+  .focus-steps::-webkit-scrollbar { display: none; }
+  .focus-steps li { font-size: 11px; line-height: 1.4; padding: 2px 8px; white-space: nowrap; }
+  .focus-time { grid-area: time; align-self: center; min-width: 0; font-size: 12px; }
+  .focus-search-wrap { grid-area: search; width: auto; }
+  #focus-search { width: 100%; min-height: 44px; }
+  #briefing section, #briefing .card, #error, .agent-card, #run-details, #glance-card {
+    scroll-margin-top: 144px; }
+}
+@media (max-width: 720px), (pointer: coarse) {
+  /* pointer:coarse also covers iPad portrait above 720px. */
+  input, select, textarea,
+  .search-row input, #focus-search, #briefing-find input,
+  .compare-box input, .dir-search, .analyst-sort { font-size: 16px; }
+}
