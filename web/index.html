@@ -22,8 +22,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>/* Theme before first paint (round 20:19): dark is the default; only an explicit ame_theme_v2 choice overrides it. The old ame_theme key is ignored. */try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#0a0a0c":"#f7f7f5";}catch(e){document.documentElement.dataset.theme="dark";}</script>
-<link rel="stylesheet" href="styles.css?v=20261218p">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218p">
+<link rel="stylesheet" href="styles.css?v=20261218q">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261218q">
   <link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
@@ -60,7 +60,7 @@
         <span class="hero-preview-ticker">AAPL &middot; sample briefing</span>
         <span class="tag tag-green">Critic approved</span>
       </div>
-      <p class="hero-preview-verdict">Revenue grew, margins held &mdash; and every figure was re-checked before the story was written.</p>
+      <p class="hero-preview-verdict" aria-hidden="true">Revenue grew, margins held &mdash; and every figure was re-checked before the story was written.</p>
       <dl class="hero-preview-stats" aria-hidden="true">
         <div><dt>Revenue YoY</dt><dd>+8.0%</dd></div>
         <div><dt>Operating margin</dt><dd>30.0%</dd></div>
@@ -362,6 +362,7 @@
           <button id="briefing-download" type="button" class="btn-secondary action-export">Download briefing (.md)</button>
           <button id="briefing-copy-link" type="button" class="btn-secondary action-export">Copy briefing link</button>
           <button id="briefing-share" type="button" class="btn-secondary action-primary" hidden>Share briefing</button>
+          <button id="briefing-share-card" type="button" class="btn-secondary action-export">Share card (PNG)</button>
           <button id="briefing-watch" type="button" class="btn-secondary action-primary" aria-pressed="false">☆ Watch</button>
           <button id="briefing-claims-csv" type="button" class="btn-secondary action-export">Claims CSV</button>
           <button id="briefing-copy-md" type="button" class="btn-secondary action-export">Copy as Markdown</button>
@@ -550,9 +551,14 @@
           <button type="button" class="chart-switch-btn" data-trend-metric="operating_income" aria-pressed="false">Operating income</button>
           <button type="button" class="chart-switch-btn" data-trend-metric="net_income" aria-pressed="false">Net income</button>
           <button type="button" class="chart-switch-btn" data-trend-metric="ebitda" aria-pressed="false">EBITDA</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="operating_cash_flow" aria-pressed="false">Operating cash flow</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="free_cash_flow" aria-pressed="false">Free cash flow</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="buybacks" aria-pressed="false">Buybacks</button>
+          <button type="button" class="chart-switch-btn" data-trend-metric="shares_outstanding" aria-pressed="false">Shares outstanding</button>
         </div>
         <div class="chart-wrap"><div class="chart-slot" data-chart-canvas="chart-trend" data-height="190"></div></div>
         <p class="chart-empty" id="chart-trend-empty">Run a briefing — this chart fills from its Scout facts.</p>
+        <p class="meta" id="trend-metric-caption">Source: Scout filing facts for the selected metric; long-history charts use the Orchestrator /history series for the same metric.</p>
       </section>
 
       <section class="card chart-card" id="chart-growth-card">
@@ -677,14 +683,28 @@
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
     <a href="companies/">Browse the company directory</a> &middot; <a href="#calendar-grid-card">Reporting calendar</a> &middot; <a href="#methodology">Methodology &amp; data</a> &middot; <a href="#glossary-list">Glossary</a> · Built for educational verification demos.</p>
-    <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K search.
+    <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K search · ? all shortcuts.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
     <details class="data-manager-wrap"><summary>Your data on this device</summary><div id="data-manager"></div><p class="meta">The items above (watchlist, saved briefings, theme, recent searches) live only in this browser&rsquo;s local storage and are not uploaded. Separately, search queries and picked tickers are logged to a shared search log for &ldquo;Most searched&rdquo;, and page loads contact Parqet (logos), Veridion, Nasdaq, Google Fonts, and jsDelivr &mdash; see <a href="#data-third-parties">Data &amp; third parties</a>.</p></details>
   </footer>
 
 </div>
+<div id="compare-tray" class="compare-tray" hidden aria-label="Compare tray"></div>
+<dialog id="shortcuts-dialog" class="shortcuts-dialog" aria-labelledby="shortcuts-heading">
+  <h2 id="shortcuts-heading">Keyboard shortcuts</h2>
+  <ul>
+    <li><kbd>/</kbd> Focus company search</li>
+    <li><kbd>Cmd/Ctrl</kbd> + <kbd>K</kbd> Focus company search</li>
+    <li><kbd>Esc</kbd> Close popover / results, then leave focus mode (locked while a run is running)</li>
+    <li><kbd>?</kbd> Open this shortcuts dialog</li>
+    <li><kbd>g</kbd> then <kbd>c</kbd> Go to reporting calendar</li>
+    <li><kbd>g</kbd> then <kbd>g</kbd> Open glossary</li>
+    <li><kbd>g</kbd> then <kbd>h</kbd> Go home / launcher</li>
+  </ul>
+  <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
+</dialog>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218p"></script>
+<script defer src="app.js?v=20261218q"></script>
 </body>
 </html>

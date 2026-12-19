@@ -41,8 +41,11 @@ from mesh.shareholder_yield import shareholder_yield_for_ticker
 from mesh.past_reactions import past_reactions_for_ticker
 from mesh.calendar import calendar_for_month, calendar_for_week_of
 from mesh.news_rss import news_for_ticker
+from mesh.llm import deterministic_story
 from mesh.orchestrator_async import error_event, run_briefing_async
 from mesh.ownership import fetch_ownership_async
+from mesh.schemas import Analysis, EvidencePack
+from mesh.writer import write_briefing
 from mesh.worker_http import fetch_json, post_json
 
 URLS = {
@@ -53,6 +56,9 @@ URLS = {
 }
 
 AGENT_TIMEOUT_S = 300
+# staging-2235: per-agent timeouts per attempt (was 300 for all).
+# Scout fetches EDGAR (60s); Analyst/Critic are deterministic (30s).
+AGENT_TIMEOUTS_S = {"scout": 60, "analyst": 30, "critic": 30}
 # staging-2210 A2: writer phase global deadline + per-step
 # budgets (mirror mesh/worker_ai.py; not vendored here).
 WRITER_GLOBAL_DEADLINE_S = 120
@@ -70,16 +76,16 @@ STREAM_LOG_URL = os.environ.get(
 async def _log_stream_event(run_id: str, seq: int, event: dict) -> None:
     """Batch 31: append one stream event to the run's event log.
     Best-effort — a failed POST never breaks the stream; it only
-    means a later resume replays fewer steps. The event is logged
-    BEFORE it is queued (see _on_event), so a disconnect that
-    cancels the pipeline task cannot lose an event the client
-    already saw: the log is the resume's source of truth."""
+    means a later resume replays fewer steps. Queue-first
+    (staging-2235): the client sees the event immediately; the
+    D1 log POST follows with a 500ms cap so logging latency
+    never stalls the stream."""
     try:
         await asyncio.wait_for(
             post_json(f"{STREAM_LOG_URL.rstrip('/')}/event", {
                 "run_id": run_id, "seq": seq, "event": event,
             }, headers=auth_headers()),
-            timeout=2)
+            timeout=0.5)
     except Exception:
         pass
 
@@ -185,15 +191,19 @@ async def _writer_steps(pack, analysis, trace_id, on_event=None):
     run_briefing_async to assemble into the Briefing."""
     deadline = time.monotonic() + WRITER_GLOBAL_DEADLINE_S
 
-    async def _emit_step(mode, state, duration_ms=None):
+    async def _emit_step(mode, state, duration_ms=None, reason=None):
         # A4 writer_step events. The stream path passes a
         # queue-only emitter (no D1 log), so these are live
         # progress only and never enter resume replay.
+        # staging-2235: state is truthful — done|failed|timeout|
+        # skipped, with a reason on non-done terminal states.
         if on_event is None:
             return
         ev = {"event": "writer_step", "step": mode, "state": state}
         if duration_ms is not None:
             ev["duration_ms"] = duration_ms
+        if reason:
+            ev["reason"] = reason
         try:
             r = on_event(ev)
             if asyncio.iscoroutine(r):
@@ -201,10 +211,26 @@ async def _writer_steps(pack, analysis, trace_id, on_event=None):
         except Exception:
             pass
 
+    def _story_fallback(reason):
+        # staging-2235: a story transport failure must not kill a
+        # Critic-PASSed run — deterministic story, labelled.
+        pack_obj = EvidencePack.model_validate(pack)
+        analysis_obj = Analysis.model_validate(analysis)
+        return {"story": deterministic_story(pack_obj, analysis_obj),
+                "model": f"deterministic (fallback: {reason})",
+                "tokens_in": None, "tokens_out": None, "latency_s": None}
+
     async def _step(mode, key, fallback=None):
         # Per-step budget + 5s transport grace, hard-capped by
         # the 120s global writer deadline (A2).
         remaining = deadline - time.monotonic()
+        if remaining < 5:
+            await _emit_step(mode, "skipped", 0,
+                             reason="writer deadline nearly exhausted "
+                                    f"({remaining:.1f}s left)")
+            if fallback is not None:
+                return fallback
+            return _story_fallback("story step skipped, deadline")
         timeout_s = max(1.0, min(WRITER_STEP_BUDGETS_S[mode] + 5, remaining))
         await _emit_step(mode, "started")
         t0 = time.monotonic()
@@ -214,12 +240,35 @@ async def _writer_steps(pack, analysis, trace_id, on_event=None):
                                     timeout_s=timeout_s)
             await _emit_step(mode, "done", int((time.monotonic() - t0) * 1000))
             return res[key]
-        except Exception:
-            await _emit_step(mode, "done", int((time.monotonic() - t0) * 1000))
-            if fallback is None:
-                raise
-            return fallback
+        except Exception as e:
+            state = ("timeout" if isinstance(e, (TimeoutError, asyncio.TimeoutError))
+                     else "failed")
+            await _emit_step(mode, state, int((time.monotonic() - t0) * 1000),
+                             reason=f"{type(e).__name__}: {e}"[:200])
+            if fallback is not None:
+                return fallback
+            return _story_fallback(f"story step {state}")
     story = await _step("story", "story_result")
+    if on_event is not None:
+        # Second publish-after-Critic update: story landed,
+        # KPI + fine print still pending. Queue-only (live).
+        try:
+            partial = write_briefing(
+                EvidencePack.model_validate(pack),
+                Analysis.model_validate(analysis), trace_id,
+                story_result=story,
+                kpi_result={"items": [], "diagram": None, "source_url": ""},
+                fine_print_result={"items": [], "source_urls": []})
+            pdata = partial.model_dump(mode="json")
+            pdata["partial"] = True
+            pdata["pending"] = ["kpi", "fineprint"]
+            r = on_event({"event": "briefing_update", "partial": True,
+                          "pending": ["kpi", "fineprint"],
+                          "briefing": pdata})
+            if asyncio.iscoroutine(r):
+                await r
+        except Exception:
+            pass
     kpi = await _step("kpi", "kpi_result", {"items": [], "diagram": None, "source_url": ""})
     if not kpi.get("items"):
         # Batch 43: retry the KPI call ONCE on exhaustion. The
@@ -237,9 +286,11 @@ async def _writer_steps(pack, analysis, trace_id, on_event=None):
         # first attempt fails (phase ~230s, run ~245s, inside
         # the 300s stream gap limit).
         dbg = kpi.get("debug") or {}
-        # A2: retry only with >=40s of the global deadline left.
+        # Retry only with KPI budget + fine-print reserve left
+        # (40+30s, staging-2235) so fine print is never starved.
         if (dbg.get("settled_on") in (None, "exhausted")
-                and deadline - time.monotonic() >= WRITER_STEP_BUDGETS_S["kpi"]):
+                and deadline - time.monotonic()
+                >= WRITER_STEP_BUDGETS_S["kpi"] + WRITER_STEP_BUDGETS_S["fineprint"]):
             retry = await _step("kpi", "kpi_result", {"items": [], "diagram": None, "source_url": ""})
             if retry.get("items") or retry.get("debug"):
                 kpi = retry
@@ -264,9 +315,12 @@ async def _handler(payload: dict) -> dict:
         raise ValueError("Orchestrator task needs a ticker, e.g. {\"ticker\": \"GOOGL\"}")
     briefing = await run_briefing_async(
         ticker,
-        scout_fn=lambda t: _agent_call("scout", _scout_payload(t, quarter)),
-        analyst_fn=lambda pack: _agent_call("analyst", {"evidence_pack": pack}),
-        critic_fn=lambda pack, analysis: _agent_call("critic", {"evidence_pack": pack, "analysis": analysis}),
+        scout_fn=lambda t: _agent_call("scout", _scout_payload(t, quarter),
+                                       timeout_s=AGENT_TIMEOUTS_S["scout"]),
+        analyst_fn=lambda pack: _agent_call("analyst", {"evidence_pack": pack},
+                                            timeout_s=AGENT_TIMEOUTS_S["analyst"]),
+        critic_fn=lambda pack, analysis: _agent_call("critic", {"evidence_pack": pack, "analysis": analysis},
+                                                     timeout_s=AGENT_TIMEOUTS_S["critic"]),
         writer_steps_fn=_writer_steps,
     )
     dumped = briefing.model_dump(mode="json")
@@ -274,7 +328,36 @@ async def _handler(payload: dict) -> dict:
     return dumped
 
 
-app = create_app("orchestrator", async_handler=_handler, cors=True)
+async def _deep_health() -> dict:
+    """GET /health?deep=1: aggregate the five agent builds.
+    Best-effort, 3s per agent, concurrent; never breaks plain
+    /health (agent_app swallows deep failures too)."""
+    async def _one(name, url):
+        try:
+            body = await asyncio.wait_for(
+                fetch_json(f"{url.rstrip('/')}/health"), timeout=3)
+            return name, (body or {}).get("build")
+        except Exception:
+            return name, None
+    pairs = await asyncio.gather(
+        *[_one(n, u) for n, u in URLS.items()])
+    agents = dict(pairs)
+    agents["orchestrator"] = "20261218q"
+    builds = set(agents.values())
+    return {"agents": agents,
+            "builds_match": len(builds) == 1 and None not in builds}
+
+
+app = create_app("orchestrator", async_handler=_handler, cors=True,
+                 deep_health_fn=_deep_health)
+
+
+def _cached(data, max_age_s: int):
+    """Cache-Control for public GET data endpoints (staging-2235):
+    shared-cache friendly with stale-while-revalidate."""
+    return JSONResponse(content=data, headers={
+        "Cache-Control": f"public, max-age={max_age_s}, "
+                         f"stale-while-revalidate={max_age_s}"})
 
 
 @app.get("/ownership")
@@ -290,7 +373,7 @@ async def ownership(ticker: str = ""):
     No auth: the data is public, and the ticker is strictly
     validated inside fetch_ownership_async."""
     try:
-        return await fetch_ownership_async(ticker)
+        return _cached(await fetch_ownership_async(ticker), 900)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -301,7 +384,7 @@ async def filings(ticker: str = ""):
     5x 8-K from the SEC submissions feed — metadata + links only,
     computed in mesh/filings.py. A failed fetch returns an error
     payload and the frontend hides the card."""
-    return await fetch_recent_filings_async(ticker)
+    return _cached(await fetch_recent_filings_async(ticker), 900)
 
 
 @app.get("/history")
@@ -311,7 +394,7 @@ async def history(ticker: str = "", metric: str = "total_revenue"):
     mesh/history.py. Data failures degrade to empty/null parts
     in the payload; only a bad ticker or metric is a 400."""
     try:
-        return await history_for_ticker(ticker, metric)
+        return _cached(await history_for_ticker(ticker, metric), 3600)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -323,7 +406,7 @@ async def dividends(ticker: str = ""):
     degrades to empty rows (the frontend hides the card); only a
     bad ticker is a 400."""
     try:
-        return await dividends_for_ticker(ticker)
+        return _cached(await dividends_for_ticker(ticker), 900)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -335,7 +418,7 @@ async def shareholder_yield(ticker: str = ""):
     mesh/shareholder_yield.py. A missing input degrades to null
     (the frontend hides the card); only a bad ticker is a 400."""
     try:
-        return await shareholder_yield_for_ticker(ticker)
+        return _cached(await shareholder_yield_for_ticker(ticker), 900)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -348,7 +431,7 @@ async def past_reactions(ticker: str = ""):
     approximated; fewer than 2 rows hides the card. Only a bad
     ticker is a 400."""
     try:
-        return await past_reactions_for_ticker(ticker)
+        return _cached(await past_reactions_for_ticker(ticker), 900)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -369,13 +452,13 @@ async def calendar(month: str = "", week: str = ""):
     if w:
         try:
             y, mo, d = (int(x) for x in w.split("-"))
-            return await calendar_for_week_of(_date(y, mo, d))
+            return _cached(await calendar_for_week_of(_date(y, mo, d)), 300)
         except (ValueError, TypeError):
             pass
     m = re.fullmatch(r"(\d{4})-(\d{2})", (month or "").strip())
     if m and 1 <= int(m.group(2)) <= 12:
-        return await calendar_for_month(int(m.group(1)), int(m.group(2)))
-    return await calendar_for_month(today.year, today.month)
+        return _cached(await calendar_for_month(int(m.group(1)), int(m.group(2))), 300)
+    return _cached(await calendar_for_month(today.year, today.month), 300)
 
 
 @app.get("/news")
@@ -387,7 +470,7 @@ async def news(ticker: str = ""):
     an empty list (the frontend hides the card); only a bad
     ticker is a 400."""
     try:
-        return await news_for_ticker(ticker)
+        return _cached(await news_for_ticker(ticker), 1800)
     except ValueError as e:
         return JSONResponse(status_code=400, content={"error": str(e)})
 
@@ -423,15 +506,26 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
     resume_data = None
     if resume_run_id:
         resume_data = await _fetch_resume(resume_run_id)
-        if resume_data is None:
+        run = (resume_data or {}).get("run") or {}
+        # Resume ticker/quarter mismatch (staging-2235): never
+        # silently render the stored company for a different
+        # request — unknown_run-style error, frontend starts fresh.
+        mismatch = bool(resume_data) and (
+            (ticker and (run.get("ticker") or "").upper() != ticker)
+            or (quarter and (run.get("quarter") or "") != quarter))
+        if resume_data is None or mismatch:
             async def _gen_unknown():
+                msg = ("Resume does not match the requested ticker/quarter; "
+                       "start a fresh run." if mismatch
+                       else "Unknown run_id; start a fresh run.")
                 yield ("data: " + json.dumps(
                     {"event": "error", "code": "unknown_run",
-                     "error": "Unknown run_id; start a fresh run."}) + "\n\n")
+                     "reason": "resume_mismatch" if mismatch else "unknown_run",
+                     "stage": "resume", "retryable": False,
+                     "error": msg, "message": msg}) + "\n\n")
             return StreamingResponse(_gen_unknown(), media_type="text/event-stream",
                                      headers={"Cache-Control": "no-cache",
                                               "X-Accel-Buffering": "no"})
-        run = resume_data.get("run") or {}
         ticker = (run.get("ticker") or ticker).upper()
         quarter = run.get("quarter") or ""
     run_id = resume_run_id or str(uuid.uuid4())
@@ -446,30 +540,43 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
     queue: asyncio.Queue = asyncio.Queue()
 
     async def _on_event(event: dict):
-        # Log first, then queue: a disconnect that cancels this
-        # task mid-log loses nothing the client saw, and the
-        # logged event is there for the resume's replay.
+        # Queue first, then log (staging-2235, 500ms cap in
+        # _log_stream_event): stream latency never waits on D1.
         seq[0] += 1
-        await _log_stream_event(run_id, seq[0], event)
         await queue.put(event)
+        await _log_stream_event(run_id, seq[0], event)
 
     async def _scout(t):
-        pack = await _agent_call("scout", _scout_payload(t, quarter))
+        pack = await _agent_call("scout", _scout_payload(t, quarter),
+                                 timeout_s=AGENT_TIMEOUTS_S["scout"])
         await _save_checkpoint(run_id, ticker, quarter, "scout", pack=pack)
         return pack
 
     async def _analyst(pack):
-        analysis = await _agent_call("analyst", {"evidence_pack": pack})
+        analysis = await _agent_call("analyst", {"evidence_pack": pack},
+                                     timeout_s=AGENT_TIMEOUTS_S["analyst"])
         await _save_checkpoint(run_id, ticker, quarter, "analyst", analysis=analysis)
         return analysis
 
     async def _critic(pack, analysis):
-        critique = await _agent_call("critic", {"evidence_pack": pack, "analysis": analysis})
+        critique = await _agent_call("critic", {"evidence_pack": pack, "analysis": analysis},
+                                     timeout_s=AGENT_TIMEOUTS_S["critic"])
         # Only a PASS checkpoints: a FAIL leaves the stage at
         # "analyst", so a resume re-runs the Critic loop fresh.
+        # P0 (staging-2235): checkpoint the exact analysis that
+        # PASSed — after prune-repair that is the repaired subset,
+        # not the original analyst checkpoint — so resume cannot
+        # republish withheld claims. run_briefing_async's
+        # checkpoint_fn then enriches critique with withheld
+        # metadata.
         if critique.get("verdict") == "PASS":
-            await _save_checkpoint(run_id, ticker, quarter, "critic", critique=critique)
+            await _save_checkpoint(run_id, ticker, quarter, "critic",
+                                   critique=critique, analysis=analysis)
         return critique
+
+    async def _checkpoint_critic(analysis, critique, withheld_total, withheld):
+        await _save_checkpoint(run_id, ticker, quarter, "critic",
+                               critique=critique, analysis=analysis)
 
     async def _run():
         try:
@@ -484,6 +591,12 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                     return
                 resume_from = {k: run[k] for k in ("pack", "analysis", "critique")
                                if run.get(k)}
+                _crit = run.get("critique") or {}
+                if isinstance(_crit, dict):
+                    if _crit.get("withheld_total") is not None:
+                        resume_from["withheld_total"] = _crit["withheld_total"]
+                    if _crit.get("withheld"):
+                        resume_from["withheld"] = _crit["withheld"]
             else:
                 resume_from = None
             if not ticker:
@@ -509,14 +622,18 @@ async def tasks_stream(ticker: str = "", quarter: str = "", resume_run_id: str =
                 writer_steps_fn=_writer_steps_stream,
                 on_event=_on_event,
                 resume_from=resume_from,
+                checkpoint_fn=_checkpoint_critic,
             )
             dumped = briefing.model_dump(mode="json")
             # Batch 34: the "done" checkpoint used to be saved
             # inside the old _writer fn; the step-split Writer
             # assembles the Briefing in run_briefing_async, so
             # the checkpoint is saved here, on its return.
-            await _save_checkpoint(run_id, ticker, quarter, "done", briefing=dumped)
+            # Queue the briefing before the done-checkpoint
+            # (staging-2235): client renders immediately; a break
+            # in between resumes from the critic checkpoint.
             await queue.put({"event": "briefing", "briefing": dumped})
+            await _save_checkpoint(run_id, ticker, quarter, "done", briefing=dumped)
             await _log_transcript(dumped)
         except Exception as e:
             await queue.put(error_event(e))

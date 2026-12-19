@@ -372,22 +372,44 @@ def minimum_evidence_issues(pack_data: dict, analysis_data: dict) -> list:
     return issues
 
 
-def _emit_withheld(briefing_data, withheld_count: int):
-    """Additive withheld_count emission. The Briefing schema has
-    no such field today (extra keys are dropped on validate), so
-    the count also rides guidance_and_watch as a token — which
-    the Writer already populates from risks_and_watch, where the
-    full disclosure lives. When the schema gains the field, the
-    dict key starts surviving with no further change."""
-    if not withheld_count or not isinstance(briefing_data, dict):
+def _strip_withheld_tokens(lines):
+    """Drop pure withheld_count token lines and the embedded
+    "(withheld_count=N; " token from disclosure lines, keeping
+    the disclosure text itself (structured withheld[] now
+    carries the machine-readable form)."""
+    out = []
+    for line in lines or []:
+        text = str(line)
+        if re.match(r"^\s*withheld_count\s*:", text):
+            continue
+        text = re.sub(r"\(withheld_count=\d+;\s*", "(", text)
+        text = re.sub(r"withheld_count=\d+;?\s*", "", text)
+        out.append(text)
+    return out
+
+
+def _emit_withheld(briefing_data, withheld_count: int, withheld=None):
+    """Additive withheld emission: withheld_count field plus
+    structured withheld=[{text, reasons}] (staging-2235).
+    Guidance/risks text no longer carries withheld_count token
+    lines — the fields are the contract, the prose disclosure
+    stays human-readable."""
+    if not isinstance(briefing_data, dict):
         return briefing_data
     briefing_data = dict(briefing_data)
-    briefing_data["withheld_count"] = withheld_count
-    guidance = list(briefing_data.get("guidance_and_watch") or [])
-    if not any("withheld_count" in str(g) for g in guidance):
-        guidance.append(f"withheld_count: {withheld_count} claim(s)/entry(ies) "
-                        "withheld after Critic review — see disclosure.")
-    briefing_data["guidance_and_watch"] = guidance
+    items = [{"text": str(w.get("text", "")),
+              "reasons": [str(r) for r in (w.get("reasons") or [])]}
+             for w in (withheld or []) if isinstance(w, dict)
+             and not w.get("repair")]
+    count = withheld_count or len(items)
+    briefing_data["withheld_count"] = count
+    briefing_data["withheld"] = items
+    if briefing_data.get("guidance_and_watch") is not None:
+        briefing_data["guidance_and_watch"] = _strip_withheld_tokens(
+            briefing_data.get("guidance_and_watch"))
+    if briefing_data.get("risks_and_watch") is not None:
+        briefing_data["risks_and_watch"] = _strip_withheld_tokens(
+            briefing_data.get("risks_and_watch"))
     return briefing_data
 
 
@@ -432,6 +454,7 @@ def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -
 
     critique_data = critic_fn(pack_data, analysis_data)  # attempt 1
     withheld_total = 0
+    withheld_items = []
     prune_round = 0
     if critique_data.get("verdict") != "PASS" and _staleness_only_fail(critique_data.get("issues", [])):
         critique_data = {"verdict": "PASS", "issues": critique_data.get("issues", [])}
@@ -442,6 +465,7 @@ def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -
             raise CriticFailed(issues)
         prune_round += 1
         withheld_total += len([w for w in withheld if not w.get("repair")])
+        withheld_items.extend(w for w in withheld if not w.get("repair"))
         analysis_data = repaired_data
         analysis = Analysis.model_validate(analysis_data)
         if len(analysis.claims) < 3:
@@ -459,9 +483,7 @@ def run_briefing(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None) -
 
     if writer_fn is not None:
         briefing_data = writer_fn(pack_data, analysis_data, trace_id)
-        return Briefing.model_validate(_emit_withheld(briefing_data, withheld_total))
+        return Briefing.model_validate(_emit_withheld(briefing_data, withheld_total, withheld_items))
     briefing = write_briefing(pack, analysis, trace_id)
-    if withheld_total:
-        data = _emit_withheld(briefing.model_dump(mode="json"), withheld_total)
-        briefing = Briefing.model_validate(data)
-    return briefing
+    data = _emit_withheld(briefing.model_dump(mode="json"), withheld_total, withheld_items)
+    return Briefing.model_validate(data)

@@ -95,5 +95,13 @@ class Briefing(BaseModel):
     # prune-repair; 0 when nothing was withheld. Previously
     # only injected as an extra key by _emit_withheld.
     withheld_count: int = 0
+    # Additive (staging-2235): structured withheld disclosure
+    # [{text, reasons}] from Critic prune-repair; [] when none.
+    withheld: list[dict] = []
+    # Additive (staging-2235): publish-after-Critic partial
+    # briefings carry partial=True + pending step names; the
+    # final briefing is partial=False, pending=[].
+    partial: bool = False
+    pending: list[str] = []
     disclaimer: str = "Informational only. Not investment advice."
     trace_id: str

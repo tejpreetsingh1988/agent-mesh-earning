@@ -23,7 +23,7 @@ const LOG_TEXT = {
   analyst_done: (d) => `Analyst: ${d.claims} claims`,
   critic_attempt: (d) => `Critic: attempt ${d.attempt} — ${d.verdict}`,
   writer_done: (d) => `Writer: story via ${humanizeModel(d.story_model) || "—"}`,
-  writer_step: (d) => `Writer: ${String(d.step || d.detail || d.message || "working").slice(0, 120)}`,
+  writer_step: (d) => `Writer: ${writerStepLabel(d.step || d.phase)}${d.state ? ` — ${d.state}` : ""}${d.duration_ms ? ` (${secs(d.duration_ms)})` : ""}`,
   briefing_update: () => "Briefing update received",
 };
 
@@ -37,9 +37,15 @@ function esc(s) {
 
 function show(el, on) { if (el) el.hidden = !on; }
 // Shared CSV cell quoting + download (chart/compare/claims exports).
-function csvCell(v) { return `"${String(v ?? "").replace(/"/g, '""')}"`; }
+function csvCell(v) {
+  let t = String(v ?? "");
+  // Formula-injection guard: a leading = + - @ (or tab/CR before
+  // one) would execute as a spreadsheet formula on open.
+  if (/^[\t\r ]*[=+\-@]/.test(t) && !/^[+-]?\d+(\.\d+)?%?$/.test(t.trim())) t = "'" + t;
+  return `"${t.replace(/"/g, '""')}"`;
+}
 function downloadCsv(filename, rows) {
-  const blob = new Blob([rows.map((r) => r.map(csvCell).join(",")).join("\n")], { type: "text/csv" });
+  const blob = new Blob(["\ufeff" + rows.map((r) => r.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = filename;
@@ -146,7 +152,7 @@ function paintOnlineBanner() {
       banner.id = "offline-banner";
       banner.className = "offline-banner";
       banner.setAttribute("role", "status");
-      banner.textContent = "You are offline — search and live briefings will retry when the connection returns.";
+      banner.textContent = "You are offline — a broken run resumes once when the connection returns; other actions need a connection.";
       document.body.prepend(banner);
     }
     banner.hidden = navigator.onLine !== false;
@@ -154,7 +160,7 @@ function paintOnlineBanner() {
   } catch {}
 }
 try {
-  window.addEventListener("online", paintOnlineBanner);
+  window.addEventListener("online", () => { paintOnlineBanner(); try { if (window.__elOnlineResume) window.__elOnlineResume(); } catch {} });
   window.addEventListener("offline", paintOnlineBanner);
 } catch {}
 // Sample preview state: while true, async section fetches from a
@@ -373,6 +379,10 @@ function enterFocusMode(title, status) {
   // the transition; focus goes to the verdict on completion.
 }
 function exitFocusMode(fromPopstate) {
+  if (typeof running !== "undefined" && running) {
+    setText($("focus-status"), `${currentTicker || "A briefing"} is still running — staying in focus mode until it finishes or you cancel the run.`);
+    return;
+  }
   if (focusHistoryPushed && !fromPopstate) { history.back(); return; }
   focusHistoryPushed = false;
   setRunFailed(false);
@@ -397,6 +407,11 @@ function exitFocusMode(fromPopstate) {
   if (search) search.focus({ preventScroll: true });
 }
 window.addEventListener("popstate", (e) => {
+  if (typeof running !== "undefined" && running && document.body.classList.contains("focus-mode")) {
+    try { history.pushState({ focus: true }, "", location.href); focusHistoryPushed = true; } catch {}
+    setText($("focus-status"), `${currentTicker || "A briefing"} is still running — staying in focus mode until it finishes or you cancel the run.`);
+    return;
+  }
   const inFocus = document.body.classList.contains("focus-mode");
   if (inFocus && !(e.state && e.state.focus)) exitFocusMode(true);
   else if (!inFocus && e.state && e.state.focus) {
@@ -659,7 +674,8 @@ function analystTableHtml(key, claims) {
   // B8: zero-centred dot plot of the % claims (all of them, not
   // just the filtered rows). Non-% / valueless claims are counted
   // as excluded in the caption, never silently dropped.
-  const pctClaims = parsed.filter((p) => p.valueNum !== null && String(p.value).endsWith("%"));
+  const pctClaims = parsed.filter((p) => p.valueNum !== null && String(p.value).endsWith("%")
+    && (p.kind === "growth" || /beat|miss|consensus/i.test(p.metric)));
   const excludedClaims = parsed.length - pctClaims.length;
   const dotMax = Math.max(5, Math.ceil(Math.max(0, ...pctClaims.map((p) => Math.abs(p.valueNum)))));
   const dotPlot = pctClaims.length ? `<div class="claim-dotplot" role="group" aria-label="Claim values dot plot">`
@@ -674,7 +690,7 @@ function analystTableHtml(key, claims) {
     + `</div><div class="claim-dotplot-scale" aria-hidden="true"><span>-${dotMax}%</span><span>0</span><span>+${dotMax}%</span></div>`
     + `<p class="claim-dotplot-caption">${pctClaims.length} % claim${pctClaims.length === 1 ? "" : "s"} plotted, one dot each`
     + (excludedClaims ? ` · ${excludedClaims} excluded (not a % claim or no value)` : "")
-    + ` · colour = claim kind · click a dot for its formula and source`
+    + ` · growth and EPS beat/miss claims only · colour = claim kind · click a dot for its formula and source`
     + (typeof sampleActive !== "undefined" && sampleActive ? " · sample preview: illustrative figures" : "")
     + `.</p></div>` : "";
   const emptyRow = sorted.length ? "" : `<tr class="claim-empty-row"><td colspan="5">`
@@ -691,7 +707,7 @@ function analystTableHtml(key, claims) {
     + `<span class="claim-filter-count" aria-live="polite">${sorted.length} of ${parsed.length} claims</span>`
     + `<select class="analyst-sort" aria-label="Sort claims">`
     + `<option value="original"${st.sort === "original" ? " selected" : ""}>Original order</option>`
-    + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Biggest % first</option>`
+    + `<option value="abs"${st.sort === "abs" ? " selected" : ""}>Largest absolute value first</option>`
     + `<option value="metric"${st.sort === "metric" ? " selected" : ""}>Metric A–Z</option></select></div>`
     + dotPlot
     + `<div class="analyst-table-wrap"><table class="analyst-table"><caption class="visually-hidden">Analyst claims with period, result and detail</caption><thead><tr>`
@@ -1379,7 +1395,7 @@ function populateChartTable(id, tableWrap) {
   tableWrap.innerHTML = `<table class="analyst-table" aria-labelledby="${captionId}"><caption id="${captionId}">Data table for the ${esc(id)} chart</caption><thead><tr><th scope="col">Label</th>`
     + d.datasets.map((ds) => `<th scope="col">${esc(ds.label || "Series")}</th>`).join("")
     + `</tr></thead><tbody>`
-    + d.labels.map((l, i) => `<tr><td>${esc(l)}</td>`
+    + d.labels.map((l, i) => `<tr><th scope="row">${esc(l)}</th>`
       + d.datasets.map((ds) => `<td>${esc(fmtV(ds.data ? ds.data[i] : null))}</td>`).join("") + `</tr>`).join("")
     + `</tbody></table>`;
   return true;
@@ -1394,14 +1410,16 @@ function ensureChartTools(id) {
       const tools = document.createElement("div");
       tools.className = "chart-tools";
       tools.dataset.chartTools = id;
-      tools.innerHTML = `<button type="button" class="btn-secondary chart-table-btn" aria-expanded="false">Table</button>`
-        + `<button type="button" class="btn-secondary chart-csv-btn">CSV</button>`
-        + `<button type="button" class="btn-secondary chart-png-btn">PNG</button>`;
+      const chartName = ({trend:"quarter trend",growth:"year-over-year growth",eps:"EPS versus consensus",margin:"operating margin",vs:"total return versus fundamentals",long:"long series","growth-race":"revenue growth race",cashreturn:"cash returned to shareholders",dividend:"dividends",yield:"shareholder yield"})[id] || id;
+      tools.innerHTML = `<button type="button" class="btn-secondary chart-table-btn" aria-expanded="false" aria-controls="chart-${id}-data-table" aria-label="Toggle data table for ${esc(chartName)} chart">Table</button>`
+        + `<button type="button" class="btn-secondary chart-csv-btn" aria-label="Download CSV for ${esc(chartName)} chart">CSV</button>`
+        + `<button type="button" class="btn-secondary chart-png-btn" aria-label="Download PNG for ${esc(chartName)} chart">PNG</button>`;
       const head = card.querySelector("h3, h4");
       if (head && head.parentNode) head.parentNode.insertBefore(tools, head.nextSibling);
       else card.prepend(tools);
       const tableWrap = document.createElement("div");
       tableWrap.className = "chart-data-table table-wrap";
+      tableWrap.id = `chart-${id}-data-table`;
       tableWrap.dataset.chartTable = id;
       tableWrap.hidden = true;
       const wrap = canvas.closest(".chart-wrap") || canvas;
@@ -1729,8 +1747,14 @@ let longHistoryLabel = "";
 function updateTrendChart() {
   const tables = pivotFacts(lastScoutFacts);
   const table = tables.find((t) => t.metric === trendMetric);
-  const label = { total_revenue: "Revenue", operating_income: "Operating income",
+  const label = (typeof HISTORY_LABELS !== "undefined" && HISTORY_LABELS[trendMetric])
+    || { total_revenue: "Revenue", operating_income: "Operating income",
     net_income: "Net income", ebitda: "EBITDA" }[trendMetric] || "Revenue";
+  try {
+    let cap = $("trend-metric-caption");
+    if (!cap) { const cardEl = $("chart-trend-card"); if (cardEl) { cap = document.createElement("p"); cap.id = "trend-metric-caption"; cap.className = "meta"; cardEl.appendChild(cap); } }
+    if (cap) cap.textContent = `Source: Scout filing facts for ${label.toLowerCase()} in this briefing; the long-history and vs-return charts below use the Orchestrator /history series for the same metric. Missing quarters are gaps, never estimates.`;
+  } catch {}
   if (!table || !table.periods.length) {
     destroyChart("trend"); setChartEmpty("trend", true);
     const note = $("chart-trend-empty");
@@ -2045,6 +2069,8 @@ function storyNorm(t) {
 // repeated inside the story text itself.
 function withheldInfo(b) {
   if (!b || typeof b !== "object") return null;
+  const withheldList = Array.isArray(b.withheld) ? b.withheld
+    : Array.isArray(b.withheld_claims) ? b.withheld_claims : [];
   const direct = [b.withheld_count, b.withheldCount,
     b.critic && b.critic.withheld_count, b.critic && b.critic.withheldCount]
     .find((v) => Number.isFinite(Number(v)) && Number(v) > 0);
@@ -2058,7 +2084,8 @@ function withheldInfo(b) {
     if (m) { count = Number(m[1]); disclosed = true; break; }
     if (/flagged claims? (?:were )?withheld|claims? withheld|verified subset/i.test(t)) disclosed = true;
   }
-  return disclosed ? { count } : null;
+  if (withheldList.length) { disclosed = true; if (count == null) count = withheldList.length; }
+  return disclosed ? { count, items: withheldList } : null;
 }
 function stripWithheldDisclosure(text) {
   return String(text || "").split(/\n\n+/).map((para) => {
@@ -2066,7 +2093,7 @@ function stripWithheldDisclosure(text) {
     // sentences embedded in otherwise-real prose.
     const sentences = para.split(/(?<=[.!?])\s+/);
     const kept = sentences.filter((sent) =>
-      !/flagged claims? (?:were )?withheld|claims? (?:were )?withheld|verified subset|withheld (?:by|after) the Critic|Critic (?:flagged|withheld)/i.test(sent));
+      !/flagged claims? (?:were )?withheld|claims? (?:were )?withheld|verified subset|withheld (?:by|after) the Critic|Critic (?:flagged|withheld)|withheld_count\s*[:=]|Withheld after Critic review/i.test(sent));
     return kept.join(" ").trim();
   }).filter(Boolean).join("\n\n");
 }
@@ -2310,6 +2337,8 @@ function resetCards() {
   subsetRepairActive = false;
   workingAgent = null;
   setProvisionalBanners(null);
+  partialBriefingActive = false;
+  try { resetWriterSteps(); } catch {}
   criticAttempts = [];
   criticLogTicker = "";
   const feed = $("handover-feed");
@@ -2319,6 +2348,7 @@ function resetCards() {
   const retry = $("error-retry");
   if (retry) retry.hidden = true;
   setLoop(null, "Starting the pipeline.");
+  try { const rail = $("charts-rail"); if (rail) rail.classList.remove("is-dimmed"); document.body.classList.remove("run-stopped"); } catch {}
   clearCharts();
 }
 
@@ -2410,6 +2440,63 @@ function issueListHtml(issues) {
 // the step the rail highlights; `rail.failed` / `rail.paused` mark
 // it red / frozen instead. `ctx` carries run context the event
 // alone does not have (elapsed seconds, the working agent).
+const WRITER_STEP_LABELS = { story: "Story", kpi: "Company KPIs", fineprint: "Fine print", fine_print: "Fine print" };
+const WRITER_STEP_BUDGETS = { story: 45, kpi: 40, fineprint: 30 };
+function writerStepKey(step) {
+  const k = String(step || "").toLowerCase().replace(/[\s-]+/g, "_");
+  return k === "fine_print" ? "fineprint" : k;
+}
+function writerStepLabel(step) {
+  const k = writerStepKey(step);
+  return WRITER_STEP_LABELS[k] || (String(step || "working").replace(/_/g, " ").slice(0, 60) || "working");
+}
+// Writer checklist state (story/kpi/fineprint rows in writer card).
+var writerSteps = {};
+var partialBriefingActive = false;
+function resetWriterSteps() { writerSteps = {}; paintWriterChecklist(); }
+function paintWriterChecklist() {
+  try {
+    const body = card("writer") && card("writer").querySelector("[data-body]");
+    if (!body) return;
+    let host = body.querySelector(".writer-checklist");
+    const keys = ["story", "kpi", "fineprint"];
+    if (!keys.some((k) => writerSteps[k])) { if (host) host.remove(); return; }
+    if (!host) { host = document.createElement("div"); host.className = "writer-checklist"; body.appendChild(host); }
+    host.innerHTML = keys.map((k) => {
+      const st = writerSteps[k] || { state: "queued" };
+      const budget = WRITER_STEP_BUDGETS[k];
+      const elapsed = st.startedAt && st.state === "working"
+        ? Math.max(0, Math.round((Date.now() - st.startedAt) / 1000)) : null;
+      const bits = [`budget ~${budget}s`];
+      if (elapsed != null) bits.push(`${elapsed}s elapsed`);
+      if (st.duration_ms) bits.push(`took ${secs(st.duration_ms)}`);
+      if (st.note) bits.push(st.note);
+      return `<div class="writer-step-row" data-state="${esc(st.state)}" data-step="${k}"><span>${esc(WRITER_STEP_LABELS[k])}</span><span>${esc(st.state)}</span><span class="meta">${esc(bits.join(" · "))}</span></div>`;
+    }).join("");
+  } catch {}
+}
+function noteWriterStep(ev) {
+  const k = writerStepKey(ev && (ev.step || ev.phase));
+  if (!WRITER_STEP_LABELS[k]) return;
+  const raw = String((ev && (ev.state || ev.status)) || "working").toLowerCase();
+  const state = /fail|error/.test(raw) ? "failed"
+    : /timeout|timed/.test(raw) ? "timeout"
+    : /skip/.test(raw) ? "skipped"
+    : /done|complete|pass|ok/.test(raw) ? "done" : "working";
+  const prev = writerSteps[k] || {};
+  writerSteps[k] = { ...prev, state,
+    startedAt: state === "working" && !prev.startedAt ? Date.now() : prev.startedAt,
+    duration_ms: ev.duration_ms || prev.duration_ms || null,
+    note: ev.note || ev.detail_note || prev.note || "" };
+  // A later step starting implies earlier unfinished steps ended:
+  // mark them done only if they were working (never invent fail).
+  const order = ["story", "kpi", "fineprint"];
+  order.slice(0, order.indexOf(k)).forEach((earlier) => {
+    if (writerSteps[earlier] && writerSteps[earlier].state === "working")
+      writerSteps[earlier] = { ...writerSteps[earlier], state: "done" };
+  });
+  paintWriterChecklist();
+}
 function runStatusForEvent(name, ev = {}, ctx = {}) {
   const issues = ev.issue_list || [];
   switch (name) {
@@ -2436,11 +2523,12 @@ function runStatusForEvent(name, ev = {}, ctx = {}) {
       }
       return { status: "Critic flagged claims — re-checking the verified subset…", detail: `Critic found ${issues.length} issue${issues.length === 1 ? "" : "s"} · Attempt ${ev.attempt} · Flagged claims withheld; re-checking the verified subset`, state: "running", rail: { agent: "analyst" } };
     case "writer_step": {
-      const step = String(ev.step || ev.detail || ev.message || ev.phase || "").replace(/\s+/g, " ").trim().slice(0, 120);
-      return { status: "Writing the story…", detail: `Step 4 of 4${step ? ` · ${step}` : ""}`, state: "running", rail: { agent: "writer" } };
+      const label = writerStepLabel(ev.step || ev.phase);
+      const state = String(ev.state || ev.status || "working");
+      return { status: "Writing the story…", detail: `Step 4 of 4 · ${label} ${state}${ev.duration_ms ? ` (${secs(ev.duration_ms)})` : ""}`, state: "running", rail: { agent: "writer" } };
     }
     case "briefing_update":
-      return { status: "Briefing updated", detail: "Verified briefing refreshed — final assembly still running", state: "running", rail: { agent: "conductor" } };
+      return { status: "Verified claims published — story & KPIs still writing", detail: "Partial briefing: verified subset is on screen; final assembly still running", state: "running", rail: { agent: "writer" } };
     case "writer_done":
       return { status: "Assembling the briefing…", detail: "Step 4 of 4 · Almost done", state: "running", rail: { agent: "conductor" } };
     case "briefing":
@@ -2556,6 +2644,7 @@ function onStreamEvent(ev, ticker) {
       setStatus("writer", "working", "");
       workingAgent = "writer";
       setBody("writer", '<p class="agent-working">Working — writing the story…</p>');
+      try { paintWriterChecklist(); } catch {}
       setLoop(s.rail.agent, "Critic passed — Writer has the baton.");
       setHandoverLine("critic-writer", `Critic → Writer · PASS${tookText(ev.duration_ms)}`);
       addHandover("Critic → Writer: PASS");
@@ -2592,6 +2681,7 @@ function onStreamEvent(ev, ticker) {
     // Tolerant: older backends never emit this. It only moves the
     // conductor detail and resets the stall watchdog.
     noteRunActivity();
+    try { noteWriterStep(ev); } catch {}
     const s = runStatusForEvent("writer_step", ev);
     setConductor(s.status, s.detail, s.state);
     const writerCard = card("writer");
@@ -2611,11 +2701,15 @@ function onStreamEvent(ev, ticker) {
       try {
         fingerprint = [update.ticker, update.quarter_label || "", update.trace_id || "",
           String(update.story || "").length, (update.table || []).length,
+          (update.kpis || []).length, (update.fine_print || []).length,
           String(update.verdict || "")].join("|");
       } catch {}
       if (fingerprint && fingerprint !== lastBriefingUpdateKey) {
         lastBriefingUpdateKey = fingerprint;
+        partialBriefingActive = true;
         try { render(update); } catch { /* final briefing event still renders */ }
+        try { if (window.__elPartialRender) window.__elPartialRender(update); } catch {}
+        collapseRunDetails(true);
       }
     }
     const s = runStatusForEvent("briefing_update", ev);
@@ -2632,6 +2726,7 @@ function onStreamEvent(ev, ticker) {
     setBody("writer",
       `<p class="agent-note">Story preview</p>` + preview
       + `<p class="meta" title="${esc(ev.story_model || "")}">Story written via: ${esc(humanizeModel(ev.story_model) || "—")}${/failed|failure|fallback|unavailable|timeout/i.test(String(ev.story_model || "")) ? " — AI summary failed checks; deterministic summary shown" : ""}</p>`);
+    try { paintWriterChecklist(); } catch {}
     setStatus("writer", "done", ev.duration_ms ? `took ${secs(ev.duration_ms)}` : "");
     const s = runStatusForEvent("writer_done", ev);
     setConductor(s.status, s.detail, s.state);
@@ -2941,6 +3036,13 @@ function showRunAborted(ticker, onError) {
     : `You cancelled the ${ticker} run. Nothing was published — run it again whenever you are ready.`;
   setConductor(timeout ? "Stopped — run took over 6 minutes" : "Run cancelled",
     "No briefing was published", "alert");
+  try {
+    setProvisionalBanners(timeout
+      ? "Provisional — run timed out; nothing here was published"
+      : "Provisional — run cancelled; nothing here was published");
+    const rail = $("charts-rail"); if (rail) { rail.classList.add("is-dimmed"); rail.setAttribute("aria-label", "Charts from the stopped run — provisional, not published"); }
+    document.body.classList.add("run-stopped");
+  } catch {}
   if (workingAgent) setStatus(workingAgent, "paused", "");
   workingAgent = null;
   if (onError) { onError(text); return; }
@@ -2968,84 +3070,93 @@ async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = 
   const decoder = new TextDecoder();
   let buffer = "";
   let sawEvent = false;
+  let sawBytes = false;
+  const cancelReader = async () => { try { await reader.cancel(); } catch {} };
+  // Returns a terminal result object, or null to keep reading.
+  const handleBlock = async (block) => {
+    const dataLines = [];
+    for (const line of String(block).split(/\r?\n/)) {
+      if (line.startsWith("data:")) dataLines.push(line.slice(5).replace(/^ /, ""));
+      else if (line.startsWith(":")) noteRunActivity(); // heartbeat comment
+    }
+    if (!dataLines.length) return null;
+    let ev;
+    try { ev = JSON.parse(dataLines.join("\n")); }
+    catch { noteRunActivity(); return null; } // malformed frame: skip, never kill the run
+    if (!ev || typeof ev !== "object") return null;
+    sawEvent = true;
+    noteRunActivity();
+    if (ev.event === "briefing") {
+      partialBriefingActive = false;
+      try { render(ev.briefing); } catch (e) { const err = new Error("Could not display the briefing: " + (e && e.message ? e.message : String(e))); err.isDisplayError = true; throw err; }
+      saveBriefingCache(ev.briefing, quarter);
+      renderRecentBriefings();
+      if (onBriefing) onBriefing(ev.briefing);
+      const total = ((Date.now() - runStartedAt) / 1000).toFixed(1);
+      stopElapsed(`Done in ${total}s`);
+      setCheckedLine(total);
+      const st = runStatusForEvent("briefing", ev, { total });
+      setConductor(st.status, st.detail, st.state);
+      setLoop(st.rail.agent, `Briefing complete in ${total}s.`);
+      setHandoverLine("writer-conductor", `Writer → Conductor · briefing complete in ${total}s`);
+      addHandover("Conductor: briefing complete");
+      await cancelReader();
+      return { value: true };
+    }
+    if (ev.event === "error") {
+      stopElapsed();
+      if (ev.code === "unknown_run" && resumeRunId) {
+        lastRunId = "";
+        await cancelReader();
+        return { value: await runStream(ticker, quarter, onBriefing, "", onError) };
+      }
+      await cancelReader();
+      if (onError) {
+        const msg = ev.verdict === "FAIL"
+          ? `Critic check failed — no briefing was published for this quarter${ev.issues && ev.issues.length ? ` (${ev.issues.length} issue${ev.issues.length === 1 ? "" : "s"})` : ""}.`
+          : (ev.error || "Stream failed");
+        onError(msg);
+        return { value: true };
+      }
+      if (ev.verdict === "FAIL") {
+        showCriticFail(ticker, ev.issues || []);
+      } else {
+        AGENT_ORDER.forEach((a) => {
+          const el = card(a);
+          if (el && el.dataset.state !== "done") setStatus(a, "failed", "");
+        });
+        const st = runStatusForEvent("error", ev, { workingAgent });
+        setConductor(st.status, st.detail, st.state);
+        markRunFailed();
+        workingAgent = null;
+        showBriefingError(ticker, ev.error || "Stream failed", { status: ev.status });
+      }
+      return { value: true };
+    }
+    onStreamEvent(ev, ticker);
+    const text = LOG_TEXT[ev.event];
+    if (text) addLog(text(ev));
+    return null;
+  };
   try {
     for (;;) {
       const { done, value } = await reader.read();
       if (done) break;
+      if (value && value.byteLength) { sawBytes = true; noteRunActivity(); }
       buffer += decoder.decode(value, { stream: true });
-      let idx;
-      while ((idx = buffer.indexOf("\n\n")) !== -1) {
-        const block = buffer.slice(0, idx);
-        buffer = buffer.slice(idx + 2);
-        for (const line of block.split("\n")) {
-          if (!line.startsWith("data: ")) continue;
-          sawEvent = true;
-          noteRunActivity();
-          const ev = JSON.parse(line.slice(6));
-          if (ev.event === "briefing") {
-            // A render failure is a display failure, not a lost
-            // connection: mark it so runStream's catch shows the
-            // real error instead of the connection-lost copy.
-            try { render(ev.briefing); } catch (e) { const err = new Error("Could not display the briefing: " + (e && e.message ? e.message : String(e))); err.isDisplayError = true; throw err; }
-            saveBriefingCache(ev.briefing, quarter);
-            renderRecentBriefings();
-            if (onBriefing) onBriefing(ev.briefing);
-            const total = ((Date.now() - runStartedAt) / 1000).toFixed(1);
-            stopElapsed(`Done in ${total}s`);
-            setCheckedLine(total);
-            const s = runStatusForEvent("briefing", ev, { total });
-            setConductor(s.status, s.detail, s.state);
-            setLoop(s.rail.agent, `Briefing complete in ${total}s.`);
-            setHandoverLine("writer-conductor", `Writer → Conductor · briefing complete in ${total}s`);
-            addHandover("Conductor: briefing complete");
-            return true;
-          }
-          if (ev.event === "error") {
-            stopElapsed();
-            // Batch 31: the run id is unknown (never started, or
-            // its log is gone) — fall back to a fresh run once,
-            // instead of showing a dead end. The fresh call has
-            // no resume id, so this cannot loop.
-            if (ev.code === "unknown_run" && resumeRunId) {
-              lastRunId = "";
-              return runStream(ticker, quarter, onBriefing, "", onError);
-            }
-            if (onError) {
-              const msg = ev.verdict === "FAIL"
-                ? `Critic check failed — no briefing was published for this quarter${ev.issues && ev.issues.length ? ` (${ev.issues.length} issue${ev.issues.length === 1 ? "" : "s"})` : ""}.`
-                : (ev.error || "Stream failed");
-              onError(msg);
-              return true;
-            }
-            if (ev.verdict === "FAIL") {
-              showCriticFail(ticker, ev.issues || []);
-            } else {
-              // Batch 61: mark EVERY unfinished leg failed, not
-              // just the working one — the Nov 12 MSFT run left
-              // the rail contradicting the ledger (a leg ticked
-              // Done while the run had failed). A leg shows Done
-              // only when its *_done event arrived.
-              AGENT_ORDER.forEach((a) => {
-                const el = card(a);
-                if (el && el.dataset.state !== "done") setStatus(a, "failed", "");
-              });
-              // Batch 72: the rail mirrors the ledger — the first
-              // unfinished leg goes red, and the status line says
-              // plainly what stopped the run (a rate limit is not
-              // a verdict).
-              const s = runStatusForEvent("error", ev, { workingAgent });
-              setConductor(s.status, s.detail, s.state);
-              markRunFailed();
-              workingAgent = null;
-              showBriefingError(ticker, ev.error || "Stream failed", { status: ev.status });
-            }
-            return true;
-          }
-          onStreamEvent(ev, ticker);
-          const text = LOG_TEXT[ev.event];
-          if (text) addLog(text(ev));
-        }
+      let m;
+      while ((m = /\r?\n\r?\n/.exec(buffer)) !== null) {
+        const block = buffer.slice(0, m.index);
+        buffer = buffer.slice(m.index + m[0].length);
+        const term = await handleBlock(block);
+        if (term) return term.value;
       }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const term = await handleBlock(buffer);
+      buffer = "";
+      if (term) return term.value;
     }
   } catch (e) {
     if (isRunAborted(e)) { showRunAborted(ticker, onError); return true; }
@@ -3071,7 +3182,7 @@ async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = 
     // button resumes from the last finished stage instead of
     // restarting. No duplicate POST and no automatic retry: the
     // resume is the user's explicit choice.
-    if (sawEvent) {
+    if (sawEvent || sawBytes) {
       stopElapsed();
       // Frozen, not failed: the working step pauses (its dot stops
       // pulsing, because only [data-state="working"] animates).
@@ -3090,8 +3201,9 @@ async function runStream(ticker, quarter = "", onBriefing = null, resumeRunId = 
     return false;
   }
   // Stream ended without a briefing or an error event: if it
-  // spoke at all, that is the outcome; otherwise fall back.
-  if (sawEvent) {
+  // spoke at all (even heartbeat bytes only — a run is going
+  // server-side), that is the outcome; otherwise fall back.
+  if (sawEvent || sawBytes) {
     stopElapsed();
     if (workingAgent) setStatus(workingAgent, "paused", "");
     const s = runStatusForEvent("stream_ended", {}, { workingAgent });
@@ -3118,6 +3230,7 @@ async function runPost(ticker, quarter = "", onBriefing = null) {
   if (!resp.ok || body.state !== "completed") {
     throw new Error(body.error || body.result || `Request failed (HTTP ${resp.status})`);
   }
+  partialBriefingActive = false;
   render(body.result);
   const total = ((Date.now() - runStartedAt) / 1000).toFixed(1);
   setCheckedLine(total);
@@ -3154,7 +3267,16 @@ function setRetryLabel() {
 // A repeat run renders it instantly with a banner naming the
 // saved time and quarter — never silently stale — and Refresh
 // deletes the entry and re-runs the live pipeline.
-function cacheKey(ticker, quarter) { return `ame_briefing_${ticker}_${quarter || "LATEST"}`; }
+const CACHE_SCHEMA = 2;
+function canonicalQuarterKey(quarter) {
+  const q = String(quarter || "").trim().replace(/\s+/g, " ");
+  const m = /^Q([1-4])\s+(\d{4})$/i.exec(q);
+  if (m) return `Q${m[1]} ${m[2]}`;
+  const e = /^quarter ended\s+(\d{4}-\d{2}-\d{2})$/i.exec(q);
+  if (e) return `quarter ended ${e[1]}`;
+  return q || "LATEST";
+}
+function cacheKey(ticker, quarter) { return `ame_briefing_${String(ticker || "").trim().toUpperCase()}_${canonicalQuarterKey(quarter)}`; }
 function legacyCacheKey(ticker) { return `ame_briefing_${ticker}`; }
 let lastCacheExpiredTicker = "";
 const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
@@ -3175,6 +3297,10 @@ function readBriefingCache(ticker, quarter, opts = {}) {
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry || !entry.briefing || !entry.savedAt) return null;
+    if (entry.schema != null && entry.schema !== CACHE_SCHEMA) {
+      try { localStorage.removeItem(key); } catch {}
+      return null;
+    }
     // >30d (or future-dated = corrupt) entries expire on read —
     // except on the failed-refresh restore path (opts.expire
     // === false), where the saved copy is the only good one.
@@ -3198,6 +3324,7 @@ function readBriefingCache(ticker, quarter, opts = {}) {
   } catch { return null; }
 }
 function saveBriefingCache(briefing, quarter) {
+  if (!briefing || partialBriefingActive || briefing.partial) return; // never cache a partial
   // Batch 58: a new save must refresh a visible banner for the
   // same ticker+quarter — the Nov 5 UI pass caught the banner
   // still showing the old saved time (6:12:44 AM) after a fresh
@@ -3205,9 +3332,29 @@ function saveBriefingCache(briefing, quarter) {
   // different ticker or quarter is untouched.
   const savedAt = Date.now();
   try {
-    localStorage.setItem(cacheKey(briefing.ticker, quarter), JSON.stringify({
-      briefing, facts: lastScoutFacts || [], savedAt,
-    }));
+    const payload = JSON.stringify({
+      schema: CACHE_SCHEMA, briefing, facts: lastScoutFacts || [], savedAt,
+    });
+    try {
+      localStorage.setItem(cacheKey(briefing.ticker, quarter), payload);
+    } catch (quotaErr) {
+      // Quota: evict oldest saved briefings one at a time, retrying.
+      const olds = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith("ame_briefing_") || k === cacheKey(briefing.ticker, quarter)) continue;
+        let saved = 0;
+        try { saved = Number(JSON.parse(localStorage.getItem(k)).savedAt) || 0; } catch {}
+        olds.push({ k, saved });
+      }
+      olds.sort((a, b) => a.saved - b.saved);
+      let stored = false;
+      for (const o of olds) {
+        try { localStorage.removeItem(o.k); } catch {}
+        try { localStorage.setItem(cacheKey(briefing.ticker, quarter), payload); stored = true; break; } catch {}
+      }
+      if (!stored) throw quotaErr;
+    }
     // Sibling quarters survive a save (comparing quarters needs
     // them cached); instead cap the whole store at the newest
     // 12 briefings so localStorage cannot grow without bound.
@@ -3262,7 +3409,13 @@ function showCacheBanner(ticker, cached, quarter) {
   banner.setAttribute("role", "status");
   const stale = Date.now() - cached.savedAt > 7 * 24 * 60 * 60 * 1000;
   banner.classList.toggle("cache-stale", stale);
-  banner.innerHTML = `Showing a saved ${esc(ticker)} briefing from ${esc(relativeAge(cached.savedAt))} (${esc(when)}) for ${esc(label)}. `
+  const maxAge = quarter ? CACHE_MAX_AGE_MS : CACHE_LATEST_MAX_AGE_MS;
+  const expiresInMs = Math.max(0, cached.savedAt + maxAge - Date.now());
+  const expiresIn = expiresInMs >= 86400000 ? `${Math.round(expiresInMs / 86400000)} day(s)`
+    : expiresInMs >= 3600000 ? `${Math.round(expiresInMs / 3600000)} hour(s)`
+    : `${Math.max(1, Math.round(expiresInMs / 60000))} minute(s)`;
+  const qEnd = cached.briefing.quarter_end || "";
+  banner.innerHTML = `Showing a saved ${esc(ticker)} briefing from ${esc(relativeAge(cached.savedAt))} (${esc(when)}) for ${esc(label)}${qEnd ? ` (quarter ended ${esc(qEnd)})` : ""}. Saved copy expires in ${esc(expiresIn)}. `
     + (stale ? `<strong>This saved copy is over a week old — figures may be out of date.</strong> ` : "")
     + `<button type="button" class="btn-secondary" id="cache-refresh">Refresh for latest data</button>`;
   banner.querySelector("#cache-refresh").addEventListener("click", () => {
@@ -3455,8 +3608,8 @@ $("log-download").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `briefing-${currentTicker || "BRIEFING"}-log.txt`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 
 // "Resume run" / "Run again" after a lost connection (Batch 31).
@@ -3615,8 +3768,9 @@ function briefingMarkdown(b) {
     lines.push("## Story", cleanedStory, "");
   }
   const isNote = (w) => /No module named|failed:/.test(w);
-  const watch = (b.guidance_and_watch || []).filter((w) => !isNote(w));
-  const notes = (b.guidance_and_watch || []).filter(isNote);
+  const isTokenLine = (w) => /^\s*(withheld_count\s*[:=]|Withheld after Critic review)/i.test(String(w || ""));
+  const watch = (b.guidance_and_watch || []).filter((w) => !isNote(w) && !isTokenLine(w));
+  const notes = (b.guidance_and_watch || []).filter((w) => isNote(w) && !isTokenLine(w));
   if (watch.length) {
     lines.push("## Guidance and what to watch");
     watch.forEach((w) => lines.push(`- ${w}`));
@@ -3645,8 +3799,8 @@ $("briefing-download").addEventListener("click", () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = `Earnings-Ledger-${b.ticker}-${quarter}.md`;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 });
 
 // Quarter picker: the three calendar quarters before the briefing's
@@ -5384,7 +5538,7 @@ function render(b) {
   renderFinePrint(b.fine_print);
   show($("sec-diagram"), !!b.diagram);
   setHTML($("b-diagram"), b.diagram ? diagramSvg(b.diagram) : "");
-  clearStoredRun();
+  if (!partialBriefingActive) clearStoredRun(); // partial keeps resume id
   beginSectionTracking(b.ticker);
   renderOwnership(b.ticker);
   renderHistory(b.ticker);
@@ -5624,11 +5778,32 @@ function renderSearchResults(matches, query, fallback = false) {
 // all. Local first now: a directory match renders immediately and
 // skips AI Search; the index is only consulted when the directory
 // has nothing, for fuzzy and description-based queries.
+const SEARCH_ALIASES = { google: "GOOGL", goog: "GOOGL", alphabet: "GOOGL", facebook: "META", meta: "META",
+  berkshire: "BRK.B", "berkshire hathaway": "BRK.B", mcdonalds: "MCD", "mcdonald's": "MCD",
+  aws: "AMZN", amazon: "AMZN" };
+function normalizeSearchText(v) {
+  return String(v || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’.,&\-/]/g, " ").replace(/\s+/g, " ").trim();
+}
 function localMatches(query, dir) {
-  const q = query.toLowerCase();
-  return (dir || []).filter((c) =>
-    c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
-  ).slice(0, 5);
+  const raw = String(query || "").trim();
+  const q = normalizeSearchText(raw);
+  if (!q) return [];
+  const aliasTicker = SEARCH_ALIASES[q] || SEARCH_ALIASES[raw.toLowerCase()] || "";
+  const scored = [];
+  for (const c of dir || []) {
+    const ticker = String(c.ticker || "").toUpperCase();
+    const name = normalizeSearchText(c.name);
+    const tick = normalizeSearchText(ticker);
+    let rank = -1;
+    if (aliasTicker && ticker.replace(/[^A-Z0-9]/g, "") === aliasTicker.replace(/[^A-Z0-9]/g, "")) rank = 0;
+    else if (tick === q || name === q) rank = 0;
+    else if (tick.startsWith(q) || name.startsWith(q) || name.split(" ").some((w) => w.startsWith(q))) rank = 1;
+    else if (tick.includes(q) || name.includes(q)) rank = 2;
+    if (rank >= 0) scored.push({ c, rank });
+  }
+  scored.sort((a, b) => a.rank - b.rank || String(a.c.name).localeCompare(String(b.c.name)));
+  return scored.slice(0, 5).map((x) => x.c);
 }
 
 async function searchCompanies() {
@@ -5903,6 +6078,16 @@ try {
   if (["all", "watchlist", "before", "after", "tba"].includes(savedCalFilter)) calFilter = savedCalFilter;
 } catch {}
 let calCache = null; // {kind, anchor, days, tickers, names, banner}
+let calDensity = "comfortable";
+try { calDensity = localStorage.getItem("el:cal-density") === "compact" ? "compact" : "comfortable"; } catch {}
+function calBusiestHtml() {
+  try {
+    const days = calFilteredDays().filter((d) => d.date && !d.error && (d.rows || []).length);
+    if (!days.length) return "";
+    const busiest = days.reduce((a, b) => ((b.rows || []).length > (a.rows || []).length ? b : a), days[0]);
+    return `<p class="cal-busiest">Busiest day in view: ${esc(calFullDate(busiest.date))} — ${(busiest.rows || []).length} reporting.</p>`;
+  } catch { return ""; }
+}
 function calRowMatches(r) {
   const t = String(r.ticker || "").toUpperCase();
   if (calFilter === "watchlist") return isWatched(t);
@@ -5967,20 +6152,41 @@ function calToolsHtml(shown, total) {
     : "";
   return strip
     + `<div class="cal-tools" role="group" aria-label="Calendar filters">${chips}`
-    + `<span class="cal-count">${shown} of ${total} reporting in the 169-company directory</span>`
-    + `<button type="button" class="btn-secondary cal-ics-btn"${shown ? "" : " disabled"}>Add to calendar (.ics)</button></div>`;
+    + `<span class="cal-count" role="status" aria-live="polite">${shown} of ${total} reporting in the 169-company directory</span>`
+    + `<button type="button" class="btn-secondary cal-ics-btn"${shown ? "" : " disabled"}>Add to calendar (.ics)</button>`
+    + `<button type="button" class="btn-secondary cal-ics-watchlist-btn">Watchlist only (.ics)</button>`
+    + `<button type="button" class="btn-secondary cal-density-btn" aria-pressed="${calDensity === "compact"}">${calDensity === "compact" ? "Comfortable" : "Compact"} calendar</button></div>`
+    + calBusiestHtml();
 }
 function calIcsEscape(v) {
   return String(v ?? "").replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 }
-function downloadCalendarIcs() {
+function icsFold(line) {
+  // RFC 5545: fold at 75 octets, continuation lines start with a space.
+  const enc = new TextEncoder();
+  const out = [];
+  let rest = String(line);
+  let limit = 75;
+  while (enc.encode(rest).length > limit) {
+    let cut = Math.min(rest.length, limit);
+    while (cut > 1 && enc.encode(rest.slice(0, cut)).length > limit) cut--;
+    out.push(rest.slice(0, cut));
+    rest = " " + rest.slice(cut);
+    limit = 75;
+  }
+  out.push(rest);
+  return out;
+}
+function downloadCalendarIcs(opts) {
   if (!calCache) return;
+  const watchlistOnly = !!(opts && opts.watchlistOnly === true);
   const seen = new Set();
   const events = [];
   for (const day of calFilteredDays()) {
     if (!day.date || day.error) continue;
     for (const r of day.rows || []) {
       const t = String(r.ticker || "").toUpperCase();
+      if (watchlistOnly && !isWatched(t)) continue;
       const k = `${t}|${day.date}`;
       if (seen.has(k)) continue;
       seen.add(k);
@@ -6007,13 +6213,20 @@ function downloadCalendarIcs() {
       `DTEND;VALUE=DATE:${end}`,
       `SUMMARY:${calIcsEscape(`${r.ticker} earnings (expected)`)}`,
       `DESCRIPTION:${calIcsEscape(desc)}`,
+      "STATUS:TENTATIVE", "TRANSP:TRANSPARENT", "SEQUENCE:0",
+      "BEGIN:VALARM", "ACTION:DISPLAY",
+      `DESCRIPTION:${calIcsEscape(`${r.ticker} earnings expected ${r.date}`)}`,
+      "TRIGGER:-PT12H", "END:VALARM",
       "END:VEVENT");
   }
   lines.push("END:VCALENDAR");
-  const blob = new Blob([lines.join("\r\n") + "\r\n"], { type: "text/calendar" });
+  const folded = lines.flatMap(icsFold);
+  const blob = new Blob([folded.join("\r\n") + "\r\n"], { type: "text/calendar" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "earnings-calendar.ics";
+  a.download = watchlistOnly ? "earnings-calendar-watchlist.ics"
+    : calFilter && calFilter !== "all" ? `earnings-calendar-${String(calFilter).replace(/[^a-z0-9-]/gi, "")}.ics`
+    : "earnings-calendar.ics";
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
@@ -6054,8 +6267,11 @@ function paintCalendar(focusSel) {
   const shown = filtered.reduce((n, d) => n + (d.error ? 0 : (d.rows || []).length), 0);
   const total = (calCache.days || []).reduce((n, d) => n + (d.error ? 0 : calDirectoryRows(d).length), 0);
   const todayIso = calTodayIso();
+  const agendaDays = calView === "agenda" ? calFilteredDays().filter((d) => (d.rows || []).length) : [];
+  const agendaRange = agendaDays.length
+    ? ` · ${calFullDate(agendaDays[0].date)} – ${calFullDate(agendaDays[agendaDays.length - 1].date)}` : "";
   const grid = calView === "agenda"
-    ? `<div class="cal-nav"><span class="cal-title">Agenda · expected dates via Nasdaq</span>${calViewToggleHtml()}</div>` + calAgendaHtml()
+    ? `<div class="cal-nav"><span class="cal-title">Agenda${esc(agendaRange)} · expected dates via Nasdaq</span><span class="cal-count">${shown} reporting</span>${calViewToggleHtml()}</div>` + calAgendaHtml()
     : calCache.kind === "month"
     ? calGridHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso)
     : calWeekHtml(calCache.anchor, filtered, calCache.tickers, calCache.names, todayIso);
@@ -6080,8 +6296,17 @@ function paintCalendar(focusSel) {
     try { localStorage.setItem("el:cal-filter", calFilter); } catch {}
     paintCalendar('[data-cal-filter="all"]');
   });
+  box.dataset.calDensity = calDensity;
   const icsBtn = box.querySelector(".cal-ics-btn");
-  if (icsBtn) icsBtn.addEventListener("click", downloadCalendarIcs);
+  if (icsBtn) icsBtn.addEventListener("click", () => downloadCalendarIcs());
+  const icsWatchBtn = box.querySelector(".cal-ics-watchlist-btn");
+  if (icsWatchBtn) icsWatchBtn.addEventListener("click", () => downloadCalendarIcs({ watchlistOnly: true }));
+  const densityBtn = box.querySelector(".cal-density-btn");
+  if (densityBtn) densityBtn.addEventListener("click", () => {
+    calDensity = calDensity === "compact" ? "comfortable" : "compact";
+    try { localStorage.setItem("el:cal-density", calDensity); } catch {}
+    paintCalendar(".cal-density-btn");
+  });
   box.querySelectorAll(".cal-nav-btn").forEach((btn) => {
     btn.addEventListener("click", () => { calMonth = calShift(calMonth, Number(btn.dataset.shift)); renderCalendarGrid(); });
   });
@@ -6123,7 +6348,7 @@ async function renderCalendarGrid() {
   const seq = ++calSeq;
   const focusSel = calCaptureFocus(box);
   box.setAttribute("aria-busy", "true");
-  const monthIso = calMonth || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`; })();
+  const monthIso = calMonth || calTodayIso().slice(0, 7); // New York market month
   setCalendarBadge("loading", "Loading");
   box.innerHTML = `<div class="cal-skeleton" aria-busy="true"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div>`;
   try {
@@ -6185,7 +6410,7 @@ function calAgendaHtml() {
   const days = calFilteredDays().filter((d) => (d.rows || []).length);
   if (!days.length) return `<p class="disc-empty">No reporting companies match this filter in the loaded window.</p>`;
   return `<div class="cal-agenda">` + days.map((day) =>
-    `<h4 class="cal-agenda-date">${esc(calFullDate(day.date))}${day.date === calTodayIso() ? " · today" : ""}</h4>` +
+    `<h3 class="cal-agenda-date">${esc(calFullDate(day.date))}${day.date === calTodayIso() ? " · today" : ""}</h3>` +
     day.rows.map((r) => {
       const t = String(r.ticker || "").toUpperCase();
       const name = esc(calCache.names[t] || r.name || t);
@@ -6199,7 +6424,8 @@ function wireCalStars(box) {
     let list = readWatchlist();
     list = list.includes(t) ? list.filter((x) => x !== t) : [...list, t].slice(-50);
     try { localStorage.setItem("el:watchlist", JSON.stringify(list)); } catch {}
-    renderWatchlist(); renderCalendar();
+    renderWatchlist();
+    if (calCache) paintCalendar(`[data-cal-star="${t}"]`); else renderCalendar();
   }));
 }
 function wireCalViewToggle(box) {
@@ -6357,9 +6583,7 @@ $("compare-search").addEventListener("input", async (e) => {
   const dir = await loadDirectory();
   if ($("compare-search").value.trim().toLowerCase() !== q) return;
   if (directoryFailed()) { showDirectoryFailure(box, () => $("compare-search").dispatchEvent(new Event("input"))); return; }
-  const matches = dir.filter((c) =>
-    c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
-  ).slice(0, 5);
+  const matches = localMatches(e.target.value.trim(), dir);
   renderCompareResults(matches, e.target.value.trim());
 });
 
@@ -6381,9 +6605,7 @@ if (search3El) search3El.addEventListener("input", async (e) => {
   const dir = await loadDirectory();
   if ($("compare-search-3").value.trim().toLowerCase() !== q) return;
   if (directoryFailed()) { showDirectoryFailure(box, () => $("compare-search-3").dispatchEvent(new Event("input"))); return; }
-  const matches = dir.filter((c) =>
-    c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q),
-  ).slice(0, 5);
+  const matches = localMatches(e.target.value.trim(), dir);
   renderCompareResults3(matches, e.target.value.trim());
 });
 
@@ -6428,8 +6650,9 @@ if (copyLinkBtn) copyLinkBtn.addEventListener("click", async () => {
     if (status) status.textContent = "Run a live briefing to copy its link.";
     return;
   }
+  const linkQuarter = lastBriefing.quarter_label || currentQuarter;
   const link = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
-    + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+    + (linkQuarter ? `&quarter=${encodeURIComponent(linkQuarter)}` : "");
   let ok = false;
   try { await navigator.clipboard.writeText(link); ok = true; }
   catch {
@@ -6457,11 +6680,13 @@ if (shareBriefingBtn && navigator.share
   shareBriefingBtn.hidden = false;
   shareBriefingBtn.addEventListener("click", async () => {
     if (!lastBriefing || $("sample-preview-banner")) return;
+    const shareQuarter = lastBriefing.quarter_label || currentQuarter;
     const url = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
-      + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+      + (shareQuarter ? `&quarter=${encodeURIComponent(shareQuarter)}` : "");
     const quarter = lastBriefing.quarter_label || currentQuarter || "latest quarter";
     const verdict = truncateAtWord(lastBriefing.verdict || "", 180);
-    const text = `${lastBriefing.ticker} ${quarter} — Critic-verified earnings briefing.${verdict ? ` ${verdict}` : ""}`;
+    const withheldShare = withheldInfo(lastBriefing);
+    const text = `${lastBriefing.ticker} ${quarter} — Critic-verified earnings briefing.${verdict ? ` ${verdict}` : ""}${withheldShare ? ` Critic approved with ${withheldShare.count != null ? withheldShare.count + " " : ""}flagged claims withheld — verified subset only.` : ""}`;
     if (navigator.canShare && !navigator.canShare({ title: `${lastBriefing.ticker} ${quarter} — Earnings Ledger`, text, url })) {
       const st = $("briefing-copy-status");
       if (st) st.textContent = "Sharing isn't available for this briefing — use Copy link instead.";
@@ -6938,11 +7163,17 @@ if (explainerAgain) explainerAgain.addEventListener("click", () => {
 const glossaryList = $("glossary-list");
 const glossaryItems = $("glossary-items");
 if (glossaryItems) {
-  glossaryItems.innerHTML = Object.entries(GLOSSARY).map(([term, def]) =>
-    `<div><dt>${esc(term)}</dt><dd>${esc(def)}</dd></div>`).join("");
+  glossaryItems.innerHTML = Object.entries(GLOSSARY).map(([term, def]) => {
+    const slug = term.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    return `<div id="glossary-${esc(slug)}" data-glossary-term="${esc(term)}"><dt>${esc(term)}</dt><dd>${esc(def)}</dd></div>`;
+  }).join("");
 }
 const glossaryLink = $("glossary-link");
 if (glossaryLink) glossaryLink.addEventListener("click", () => {
+  if (typeof running !== "undefined" && running) {
+    setText($("focus-status"), `${currentTicker || "A briefing"} is still running — glossary opens when the run finishes.`);
+    return;
+  }
   const hidden = !glossaryList || glossaryList.hidden;
   show(glossaryList, hidden);
   glossaryLink.setAttribute("aria-expanded", String(hidden));
@@ -7133,7 +7364,12 @@ document.querySelectorAll(".quick-ticker-btn").forEach((btn) => {
 
 // Top nav glossary link auto-expands glossary
 const navGlossary = $("nav-glossary-link");
-if (navGlossary) navGlossary.addEventListener("click", () => {
+if (navGlossary) navGlossary.addEventListener("click", (e) => {
+  if (typeof running !== "undefined" && running) {
+    if (e) e.preventDefault();
+    setText($("focus-status"), `${currentTicker || "A briefing"} is still running — glossary opens when the run finishes.`);
+    return;
+  }
   const wasFocus = document.body.classList.contains("focus-mode");
   if (wasFocus) exitFocusMode();
   if (glossaryList) show(glossaryList, true);
@@ -7274,8 +7510,9 @@ const mdBtn = $("briefing-copy-md");
 if (mdBtn) mdBtn.addEventListener("click", async () => {
   const st = $("briefing-copy-status");
   if (!lastBriefing || $("sample-preview-banner")) { if (st) st.textContent = "Run a live briefing to copy it."; return; }
+  const linkQuarter = lastBriefing.quarter_label || currentQuarter;
   const link = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(lastBriefing.ticker)}`
-    + (currentQuarter ? `&quarter=${encodeURIComponent(currentQuarter)}` : "");
+    + (linkQuarter ? `&quarter=${encodeURIComponent(linkQuarter)}` : "");
   const top = lastAnalystClaims.slice(0, 5).map((c) => { const p = parseClaim(c); return `- ${p.metric}: ${p.value}${p.detail ? ` (${p.detail})` : ""}`; });
   const text = [`## ${lastBriefing.ticker} — ${lastBriefing.quarter_label || "latest quarter"}`, "",
     lastBriefing.verdict || "", "", ...top, "", `Verified briefing: ${link}`,
@@ -8091,8 +8328,8 @@ function enhanceOwnershipFilters() {
     for (const [attr, label] of dims) {
       const counts = new Map();
       for (const li of items) {
-        const v = (li.dataset[attr] || "").trim();
-        if (v) counts.set(v, (counts.get(v) || 0) + 1);
+        const v = (li.dataset[attr] || "").trim() || "Not stated";
+        counts.set(v, (counts.get(v) || 0) + 1);
       }
       if (counts.size >= 2 && counts.size <= 8) usable.push({ attr, label, counts });
     }
@@ -8135,8 +8372,8 @@ function enhanceOwnershipFilters() {
           c.setAttribute("aria-pressed", String(on));
         });
         items.forEach((li) => {
-          const v = (li.dataset[attr] || "").trim();
-          li.classList.toggle("own-filtered-out", !!value && !!v && v !== value);
+          const v = (li.dataset[attr] || "").trim() || "Not stated";
+          li.classList.toggle("own-filtered-out", !!value && v !== value);
         });
       });
     });
@@ -8216,3 +8453,557 @@ getBriefing = async function (...args) {
     resizeVisibleCharts();
   }
 };
+
+// ---- Round 22:35 builder-2: partial/share/tray/visuals/audit layer ----
+// Additive only: wraps render/section renderers, preserves all IDs
+// and contracts. Sample data stays labelled illustrative and every
+// export below is sample-blocked like CSV/share.
+var elOnlineResumeUsed = false;
+var elSectionMemo = {};
+function elTickerHue(ticker) {
+  let h = 0;
+  for (const ch of String(ticker || "")) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return h;
+}
+function elSetMeta(b) {
+  try {
+    document.documentElement.style.setProperty("--ticker-hue", String(elTickerHue(b.ticker)));
+    const quarter = b.quarter_label || "";
+    const url = `${location.origin}${location.pathname}?ticker=${encodeURIComponent(b.ticker)}`
+      + (quarter ? `&quarter=${encodeURIComponent(quarter)}` : "");
+    const canon = document.querySelector('link[rel="canonical"]');
+    if (canon) canon.href = url;
+    const title = `${b.ticker} ${quarter} — Critic-approved briefing · Earnings Ledger`;
+    const desc = String(b.verdict || "Verified earnings briefing — every figure traces to a filing.").slice(0, 300);
+    const set = (sel, val) => { const el = document.querySelector(sel); if (el) el.setAttribute("content", val); };
+    set('meta[property="og:title"]', title);
+    set('meta[property="og:description"]', desc);
+    set('meta[property="og:url"]', url);
+    set('meta[name="twitter:title"]', title);
+    set('meta[name="twitter:description"]', desc);
+    set('meta[name="description"]', desc);
+  } catch {}
+}
+var EL_PARTIAL_DISABLE = ["briefing-download", "briefing-copy-md", "briefing-copy-summary",
+  "briefing-copy-link", "briefing-share", "briefing-share-card", "briefing-claims-csv",
+  "compare-search", "compare-add-third"];
+function elPaintPartial(on) {
+  try {
+    let banner = $("partial-banner");
+    if (on && !banner) {
+      banner = document.createElement("p");
+      banner.id = "partial-banner";
+      banner.className = "partial-banner";
+      banner.setAttribute("role", "status");
+      const anchor = $("briefing-actions") || $("b-verdict");
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(banner, anchor);
+    }
+    if (banner) {
+      banner.hidden = !on;
+      banner.textContent = on
+        ? "Verified claims published — story & KPIs still writing. Download, copy, share and compare unlock when the final briefing lands."
+        : "";
+    }
+    EL_PARTIAL_DISABLE.forEach((id) => { const el = $(id); if (el) el.disabled = !!on; });
+    if (on) collapseRunDetails(true);
+  } catch {}
+}
+window.__elPartialRender = function () { elPaintPartial(true); };
+function elDisclosureChip(hostId, text) {
+  const host = $(hostId);
+  if (!host) return;
+  let chip = host.querySelector(":scope > .disclosure-chip");
+  if (!text) { if (chip) chip.remove(); return; }
+  if (!chip) { chip = document.createElement("p"); chip.className = "disclosure-chip";
+    const head = host.querySelector(":scope > h3, :scope > h2");
+    if (head) head.after(chip); else host.prepend(chip); }
+  chip.textContent = text;
+}
+function elPaintDisclosureChips(b) {
+  try {
+    if (sampleActive || partialBriefingActive) {
+      ["sec-kpis", "sec-fineprint", "sec-story"].forEach((id) => elDisclosureChip(id, ""));
+      return;
+    }
+    const kpis = b.kpis || [];
+    if (!kpis.length) {
+      const dbg = b.kpi_debug || {};
+      const bits = [];
+      if (dbg.settled_on) bits.push(`settled: ${String(dbg.settled_on).slice(0, 40)}`);
+      if (Array.isArray(dbg.errors) && dbg.errors.length) bits.push(`${dbg.errors.length} extraction error(s)`);
+      if (dbg.fetched_chars != null) bits.push(`${dbg.fetched_chars} release chars fetched`);
+      show($("sec-kpis"), true);
+      elDisclosureChip("sec-kpis", `No company KPIs were extracted from the earnings release for this quarter${bits.length ? ` (${bits.join(" · ")})` : ""} — the verified claims above are the record.`);
+    } else elDisclosureChip("sec-kpis", "");
+    if (!(b.fine_print || []).length) {
+      show($("sec-fineprint"), true);
+      elDisclosureChip("sec-fineprint", "No fine-print passages were surfaced from this quarter's filings — nothing new or changed was flagged, or the extraction returned empty.");
+    } else elDisclosureChip("sec-fineprint", "");
+    const aiFailed = /failed|failure|fallback|unavailable|timeout/i.test(String(b.story_model || ""));
+    if (!String(b.story || "").trim() || aiFailed) {
+      elDisclosureChip("sec-story", aiFailed
+        ? "Story fallback: the AI summary failed checks, so a deterministic summary over the verified claims is shown."
+        : "No story was returned — the verified claims are the record.");
+    } else elDisclosureChip("sec-story", "");
+  } catch {}
+}
+function elPaintWithheldDisclosure(b) {
+  try {
+    const info = withheldInfo(b);
+    let host = document.querySelector(".withheld-disclosure");
+    if (!info || sampleActive) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement("details");
+      host.className = "withheld-disclosure";
+      const anchor = $("b-withheld-banner") || $("b-verdict");
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(host, anchor.nextSibling);
+      else return;
+    }
+    const items = (info.items || []).map((w) => {
+      if (typeof w === "string") return w;
+      const reasons = Array.isArray(w.reasons) ? w.reasons.join("; ") : (w.reason || "");
+      return `${w.text || w.claim || "Withheld claim"}${reasons ? ` — ${reasons}` : ""}`;
+    }).filter(Boolean);
+    const tokenLines = (b.guidance_and_watch || [])
+      .filter((w) => /withheld/i.test(String(w || "")))
+      .map((w) => String(w).replace(/^\s*withheld_count\s*[:=]\s*\d+\s*(claim\(s\)\/entry\(ies\)\s*)?/i, "").trim())
+      .filter(Boolean);
+    const lines = items.length ? items : tokenLines;
+    host.innerHTML = `<summary>Withheld-claim disclosure${info.count != null ? ` (${info.count})` : ""}</summary>`
+      + (lines.length
+        ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`
+        : `<p>Flagged claims were withheld by the Critic; only the verified subset is published. No per-claim reasons were returned.</p>`);
+  } catch {}
+}
+// EPS dumbbell: forecast -> reported, surprise annotated.
+function elPaintEpsDumbbell() {
+  try {
+    const cardEl = $("chart-eps-card");
+    if (!cardEl) return;
+    let host = cardEl.querySelector(".eps-dumbbell");
+    const parsed = (lastAnalystClaims || []).map(parseClaim);
+    const epsClaim = parsed.find((p) => /consensus/i.test(p.metric));
+    const m = epsClaim ? epsClaim.detail.match(/(-?\$?[\d.]+)\s*vs\s*(-?\$?[\d.]+)/) : null;
+    if (sampleActive || !m) { if (host) host.remove(); return; }
+    const reported = Number(m[1].replace("$", "")), forecast = Number(m[2].replace("$", ""));
+    if (!Number.isFinite(reported) || !Number.isFinite(forecast)) { if (host) host.remove(); return; }
+    if (!host) { host = document.createElement("div"); host.className = "eps-dumbbell"; cardEl.appendChild(host); }
+    const lo = Math.min(reported, forecast, 0), hi = Math.max(reported, forecast, 0);
+    const span = (hi - lo) || 1;
+    const x = (v) => 8 + ((v - lo) / span) * 84;
+    const surprise = reported - forecast;
+    const surprisePct = forecast !== 0 ? ` (${surprise >= 0 ? "+" : ""}${(surprise / Math.abs(forecast) * 100).toFixed(1)}% vs forecast)` : "";
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", `EPS dumbbell: forecast $${forecast.toFixed(2)} to reported $${reported.toFixed(2)}, surprise ${surprise >= 0 ? "+" : "-"}$${Math.abs(surprise).toFixed(2)}${surprisePct}`);
+    host.innerHTML = `<svg viewBox="0 0 100 26" width="100%" aria-hidden="true">`
+      + `<line x1="${x(forecast)}" y1="13" x2="${x(reported)}" y2="13" stroke="currentColor" stroke-width="1.6"/>`
+      + `<circle cx="${x(forecast)}" cy="13" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/>`
+      + `<circle cx="${x(reported)}" cy="13" r="3.6" fill="currentColor"/></svg>`
+      + `<p class="meta">Forecast $${forecast.toFixed(2)} → reported $${reported.toFixed(2)} · surprise ${surprise >= 0 ? "+" : "-"}$${Math.abs(surprise).toFixed(2)}${esc(surprisePct)}</p>`;
+  } catch {}
+}
+const _elUpdateAllCharts = updateAllCharts;
+updateAllCharts = function (...args) { _elUpdateAllCharts(...args); elPaintEpsDumbbell(); };
+// Reactions lollipop strip above the table.
+const _elPastReactions = renderPastReactions;
+renderPastReactions = async function (ticker) {
+  await _elPastReactions(ticker);
+  try {
+    const sec = $("sec-past-reactions");
+    if (!sec) return;
+    let host = sec.querySelector(".reactions-strip");
+    const rows = [...sec.querySelectorAll("#b-past-reactions tbody tr")];
+    const vals = rows.map((r) => {
+      const cells = r.querySelectorAll("td");
+      return { label: cells[0] ? cells[0].textContent : "", v: parseFloat(cells[4] ? cells[4].textContent : "") };
+    }).filter((x) => Number.isFinite(x.v));
+    if (sampleActive || sec.hidden || vals.length < 2) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "reactions-strip";
+      const wrap = sec.querySelector(".table-wrap");
+      if (wrap) sec.insertBefore(host, wrap); else sec.appendChild(host);
+    }
+    const max = Math.max(1, ...vals.map((x) => Math.abs(x.v)));
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", `Past earnings reactions: ${vals.map((x) => `${x.label} ${x.v >= 0 ? "+" : ""}${x.v.toFixed(1)}%`).join(", ")}`);
+    host.innerHTML = vals.map((x) => {
+      const left = 50 + (x.v / max) * 46;
+      const stemLeft = Math.min(50, left), stemWidth = Math.abs(left - 50);
+      return `<div class="reactions-row"><span class="reactions-label">${esc(x.label)}</span>`
+        + `<span class="reactions-track"><span class="reactions-stem" style="left:${stemLeft}%;width:${stemWidth}%"></span>`
+        + `<span class="reactions-dot${x.v < 0 ? " is-negative" : ""}" style="left:${left}%"></span></span>`
+        + `<span class="reactions-value">${x.v >= 0 ? "+" : ""}${x.v.toFixed(1)}%</span></div>`;
+    }).join("") + `<p class="meta">Close-to-close reaction per report; zero at centre. Past reactions do not predict the next one.</p>`;
+  } catch {}
+};
+// Dividend bars + TTM paid/share (derived from the rows shown).
+const _elDividends = renderDividends;
+renderDividends = async function (ticker) {
+  await _elDividends(ticker);
+  try {
+    const sec = $("chart-dividend-card");
+    if (!sec) return;
+    let host = sec.querySelector(".dividend-bars");
+    const rows = [...sec.querySelectorAll("#b-dividends tbody tr")].map((r) => {
+      const c = r.querySelectorAll("td");
+      return { date: c[0] ? c[0].textContent.trim() : "", amount: parseFloat(String(c[1] ? c[1].textContent : "").replace(/[^0-9.\-]/g, "")) };
+    }).filter((x) => Number.isFinite(x.amount));
+    if (sampleActive || sec.hidden || !rows.length) { if (host) host.remove(); return; }
+    if (!host) { host = document.createElement("div"); host.className = "dividend-bars"; sec.appendChild(host); }
+    const max = Math.max(...rows.map((x) => Math.abs(x.amount)), 0.01);
+    const ttm = [...rows].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 4)
+      .reduce((sum, x) => sum + x.amount, 0);
+    host.innerHTML = rows.map((x) =>
+      `<div class="dividend-bar-row"><span>${esc(x.date)}</span><span class="dividend-bar-track"><span class="dividend-bar" style="width:${Math.max(2, Math.abs(x.amount) / max * 100).toFixed(1)}%"></span></span><span>$${x.amount.toFixed(2)}</span></div>`).join("")
+      + `<p class="meta">TTM paid per share (derived): $${ttm.toFixed(2)} = sum of the last ${Math.min(4, rows.length)} cash dividends shown. Past dividends only.</p>`;
+  } catch {}
+};
+// Margin history line above the trend table (derived, null gaps).
+const _elTrendTable = renderTrendTable;
+renderTrendTable = async function (ticker) {
+  await _elTrendTable(ticker);
+  try {
+    const sec = $("sec-trend-table");
+    if (!sec) return;
+    let host = sec.querySelector(".margin-line");
+    const rows = [...sec.querySelectorAll("#b-trend-table tbody tr")].map((r) => {
+      const c = r.querySelectorAll("td");
+      const raw = c[3] ? c[3].textContent.trim() : "";
+      return { label: c[0] ? c[0].textContent.trim() : "", v: raw === "—" || raw === "" ? null : parseFloat(raw) };
+    }).reverse(); // table is newest-first; line reads oldest -> newest
+    const pts = rows.filter((x) => x.v != null && Number.isFinite(x.v));
+    if (sampleActive || sec.hidden || pts.length < 2) { if (host) host.remove(); return; }
+    if (!host) {
+      host = document.createElement("div");
+      host.className = "margin-line";
+      const table = $("b-trend-table");
+      const wrap = table && table.closest(".table-wrap");
+      if (wrap) sec.insertBefore(host, wrap); else sec.appendChild(host);
+    }
+    const vals = pts.map((x) => x.v);
+    const lo = Math.min(...vals), hi = Math.max(...vals), span = (hi - lo) || 1;
+    const X = (i) => 4 + (i / Math.max(1, rows.length - 1)) * 92;
+    const Y = (v) => 26 - ((v - lo) / span) * 20;
+    let segments = "", run = [];
+    const flush = () => {
+      if (run.length > 1) segments += `<polyline points="${run.join(" ")}" fill="none" stroke="currentColor" stroke-width="1.6"/>`;
+      run = [];
+    };
+    rows.forEach((x, i) => {
+      if (x.v == null || !Number.isFinite(x.v)) flush();
+      else run.push(`${X(i).toFixed(1)},${Y(x.v).toFixed(1)}`);
+    });
+    flush();
+    const dots = rows.map((x, i) => x.v == null || !Number.isFinite(x.v) ? ""
+      : `<circle cx="${X(i).toFixed(1)}" cy="${Y(x.v).toFixed(1)}" r="1.8" fill="currentColor"><title>${esc(x.label)}: ${x.v.toFixed(1)}%</title></circle>`).join("");
+    host.setAttribute("role", "img");
+    host.setAttribute("aria-label", `Operating margin history: ${pts.map((x) => `${x.label} ${x.v.toFixed(1)}%`).join(", ")}`);
+    host.innerHTML = `<svg viewBox="0 0 100 32" width="100%" aria-hidden="true">${segments}${dots}</svg>`
+      + `<p class="meta">Operating margin by quarter (derived: operating income ÷ revenue, same period). Missing quarters are gaps, never interpolated.</p>`;
+  } catch {}
+};
+// Ownership derived stats: only when the inputs parse cleanly.
+function elPaintOwnershipDerived() {
+  try {
+    const sec = $("ownership");
+    if (!sec || sec.hidden || sampleActive) return;
+    let host = sec.querySelector(".ownership-derived-stats");
+    const lines = [];
+    const lags = [...sec.querySelectorAll("#own-politicians li")].map((li) => {
+      const m = li.textContent.match(/traded\s+(\d{4}-\d{2}-\d{2}).*filed\s+(\d{4}-\d{2}-\d{2})/);
+      if (!m) return null;
+      const days = Math.round((new Date(m[2]) - new Date(m[1])) / 86400000);
+      return days >= 0 && days <= 365 ? days : null;
+    }).filter((x) => x != null).sort((a, b) => a - b);
+    if (lags.length >= 3) {
+      const median = lags.length % 2 ? lags[(lags.length - 1) / 2]
+        : Math.round((lags[lags.length / 2 - 1] + lags[lags.length / 2]) / 2);
+      lines.push(`Median politician disclosure lag: ${median} days (filed date − traded date, median of ${lags.length} clean disclosures shown).`);
+    }
+    const fundsText = ($("own-funds") || {}).textContent || "";
+    const outM = fundsText.match(/of\s+([\d,.]+)\s+million shares outstanding/);
+    const holderShares = [...sec.querySelectorAll("#own-funds li")]
+      .map((li) => { const m = li.textContent.match(/—\s*([\d,]+)\s+shares/); return m ? Number(m[1].replace(/,/g, "")) : null; })
+      .filter((x) => x != null && x > 0);
+    if (outM && holderShares.length >= 3) {
+      const outstanding = Number(outM[1].replace(/,/g, "")) * 1e6;
+      const topSum = holderShares.reduce((a, b) => a + b, 0);
+      const pct = outstanding > 0 ? topSum / outstanding * 100 : NaN;
+      if (Number.isFinite(pct) && pct > 0 && pct <= 100) {
+        lines.push(`Largest-holder concentration: ${pct.toFixed(1)}% (sum of the ${holderShares.length} largest holders' shares shown ÷ shares outstanding).`);
+      }
+    }
+    if (!lines.length) { if (host) host.remove(); return; }
+    if (!host) { host = document.createElement("p"); host.className = "meta ownership-derived-stats"; sec.appendChild(host); }
+    host.textContent = lines.join(" ") + " Derived from the rows above only; ranges and lent-share double-counting can distort both.";
+  } catch {}
+}
+const _elOwnership = renderOwnership;
+renderOwnership = async function (ticker) { await _elOwnership(ticker); elPaintOwnershipDerived(); };
+// Memoise async-section loads by ticker|quarter_label (dedupe
+// partial->final and repeat renders; failed/hidden sections retry).
+function elMemoiseSection(name, sectionId, extraKey) {
+  const orig = window[name] || eval(name); // eslint-disable-line no-eval
+  const wrapped = function (ticker) {
+    const quarter = (lastBriefing && lastBriefing.quarter_label) || "";
+    const key = `${name}|${ticker}|${quarter}${extraKey ? "|" + extraKey() : ""}`;
+    if (elSectionMemo[key]) return elSectionMemo[key];
+    const promise = Promise.resolve(orig(ticker)).then(() => {
+      const sec = sectionId ? $(sectionId) : null;
+      if (sec && sec.hidden) delete elSectionMemo[key];
+    }, () => { delete elSectionMemo[key]; });
+    elSectionMemo[key] = promise;
+    return promise;
+  };
+  eval(`${name} = wrapped`); // eslint-disable-line no-eval
+}
+try {
+  elMemoiseSection("renderOwnership", "ownership");
+  elMemoiseSection("renderHistory", null, () => trendMetric);
+  elMemoiseSection("renderFilings", "sec-filings");
+  elMemoiseSection("renderNews", "sec-news");
+  elMemoiseSection("renderTrendTable", "sec-trend-table");
+  elMemoiseSection("renderDividends", "chart-dividend-card");
+  elMemoiseSection("renderShareholderYield", "chart-yield-card");
+  elMemoiseSection("renderPastReactions", "sec-past-reactions");
+  elMemoiseSection("renderCashReturn", "chart-cashreturn-card");
+} catch {}
+// Render hook: meta/hue, partial state, chips, withheld disclosure.
+const _elRender = render;
+render = function (b, ...rest) {
+  _elRender(b, ...rest);
+  try {
+    if (b && !sampleActive) elSetMeta(b);
+    elPaintPartial(!!partialBriefingActive);
+    if (b) { elPaintDisclosureChips(b); elPaintWithheldDisclosure(b); }
+    elPaintEpsDumbbell();
+    elPaintTray();
+    if (!partialBriefingActive) elOnlineResumeUsed = false;
+  } catch {}
+};
+// ---- Compare tray (persistent, max 3) ----
+function elReadTray() {
+  try {
+    const v = JSON.parse(localStorage.getItem("el:compare-tray") || "[]");
+    return Array.isArray(v) ? [...new Set(v.filter((t) => /^[A-Z.\-]{1,12}$/.test(t)))].slice(0, 3) : [];
+  } catch { return []; }
+}
+function elWriteTray(list) {
+  try { localStorage.setItem("el:compare-tray", JSON.stringify(list.slice(0, 3))); } catch {}
+  elPaintTray();
+}
+function elTrayAdd(ticker) {
+  const t = String(ticker || "").toUpperCase();
+  if (!/^[A-Z.\-]{1,12}$/.test(t)) return;
+  const list = elReadTray();
+  const status = $("compare-tray-status");
+  if (list.includes(t)) { if (status) status.textContent = `${t} is already in the compare tray.`; return; }
+  if (list.length >= 3) { if (status) status.textContent = "Compare tray is full (3) — remove one first."; elPaintTray(); return; }
+  elWriteTray([...list, t]);
+}
+function elPaintTray() {
+  try {
+    const host = $("compare-tray");
+    if (!host) return;
+    const list = elReadTray();
+    host.hidden = !list.length;
+    if (!list.length) { host.innerHTML = ""; return; }
+    host.innerHTML = `<span class="tray-label">Compare tray</span>`
+      + list.map((t) => `<span class="tray-item">${esc(t)}<button type="button" data-tray-remove="${esc(t)}" aria-label="Remove ${esc(t)} from compare tray">×</button></span>`).join("")
+      + `<span class="tray-actions"><button type="button" class="btn-secondary" id="compare-tray-go">Compare</button>`
+      + `<button type="button" class="btn-secondary" id="compare-tray-clear">Clear</button></span>`
+      + `<span id="compare-tray-status" class="visually-hidden" role="status" aria-live="polite"></span>`;
+  } catch {}
+}
+document.addEventListener("click", (e) => {
+  const add = e.target.closest && e.target.closest("[data-tray-add]");
+  if (add) { e.preventDefault(); e.stopPropagation(); elTrayAdd(add.dataset.trayAdd); return; }
+  const remove = e.target.closest && e.target.closest("[data-tray-remove]");
+  if (remove) { elWriteTray(elReadTray().filter((t) => t !== remove.dataset.trayRemove)); return; }
+  if (e.target.id === "compare-tray-clear") { elWriteTray([]); return; }
+  if (e.target.id === "compare-tray-go") {
+    if (partialBriefingActive) return;
+    const list = elReadTray();
+    let tickers = list;
+    if (list.length === 1 && lastBriefing && lastBriefing.ticker !== list[0] && !sampleActive) {
+      tickers = [lastBriefing.ticker, list[0]];
+    }
+    const status = $("compare-tray-status");
+    if (tickers.length < 2) {
+      if (status) status.textContent = "Add at least two companies to compare.";
+      return;
+    }
+    const url = new URL(location.origin + location.pathname);
+    url.searchParams.set("ticker", tickers[0]);
+    url.searchParams.set("compare", tickers[1]);
+    if (tickers[2]) url.searchParams.set("compare2", tickers[2]);
+    location.assign(url.toString());
+  }
+});
+function elInjectTrayButtons() {
+  try {
+    document.querySelectorAll(".search-match[data-ticker], .cal-agenda-run[data-ticker], .cal-entry[data-ticker], .wk-tile[data-ticker]")
+      .forEach((el) => {
+        if (el.dataset.trayWired) return;
+        el.dataset.trayWired = "1";
+        const t = String(el.dataset.ticker || "").toUpperCase();
+        if (!t || !el.parentNode) return;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-secondary tray-add-btn";
+        btn.dataset.trayAdd = t;
+        btn.textContent = "+ Compare";
+        btn.setAttribute("aria-label", `Add ${t} to compare tray`);
+        el.parentNode.insertBefore(btn, el.nextSibling);
+      });
+    const compareBox = $("compare-box");
+    if (compareBox && !$("compare-tray-add-current")) {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "compare-tray-add-current";
+      btn.className = "btn-secondary tray-add-btn";
+      btn.textContent = "Add current company to compare tray";
+      btn.addEventListener("click", () => { if (lastBriefing && !sampleActive) elTrayAdd(lastBriefing.ticker); });
+      compareBox.appendChild(btn);
+    }
+  } catch {}
+}
+try {
+  let trayTimer = null;
+  new MutationObserver(() => {
+    clearTimeout(trayTimer);
+    trayTimer = setTimeout(elInjectTrayButtons, 120);
+  }).observe(document.body, { childList: true, subtree: true });
+  elInjectTrayButtons();
+  elPaintTray();
+} catch {}
+// ---- Share-card PNG 1200x630 ----
+function elWrapCanvasText(ctx, text, maxWidth, maxLines) {
+  const words = String(text || "").split(/\s+/).filter(Boolean);
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const trial = line ? `${line} ${w}` : w;
+    if (ctx.measureText(trial).width > maxWidth && line) {
+      lines.push(line); line = w;
+      if (lines.length >= maxLines) break;
+    } else line = trial;
+  }
+  if (line && lines.length < maxLines) lines.push(line);
+  return lines;
+}
+const elShareCardBtn = $("briefing-share-card");
+if (elShareCardBtn) elShareCardBtn.addEventListener("click", () => {
+  const status = $("briefing-copy-status");
+  if (!lastBriefing || sampleActive || $("sample-preview-banner") || partialBriefingActive) {
+    if (status) status.textContent = "Run a live briefing to make a share card.";
+    return;
+  }
+  try {
+    const b = lastBriefing;
+    const canvas = document.createElement("canvas");
+    canvas.width = 1200; canvas.height = 630;
+    const ctx = canvas.getContext("2d");
+    const hue = elTickerHue(b.ticker);
+    const grad = ctx.createLinearGradient(0, 0, 1200, 630);
+    grad.addColorStop(0, `hsl(${hue} 45% 12%)`);
+    grad.addColorStop(1, "#0a0a0c");
+    ctx.fillStyle = grad; ctx.fillRect(0, 0, 1200, 630);
+    ctx.fillStyle = `hsl(${hue} 80% 65%)`; ctx.fillRect(0, 0, 1200, 10);
+    ctx.fillStyle = "#f4f4f5";
+    ctx.font = "800 84px Inter, system-ui, sans-serif";
+    ctx.fillText(`${b.ticker} · ${b.quarter_label || ""}`, 64, 128);
+    ctx.font = "600 30px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#a1a1aa";
+    ctx.fillText("Earnings Ledger — Critic-approved briefing", 64, 176);
+    ctx.fillStyle = "#f4f4f5";
+    ctx.font = "500 36px Inter, system-ui, sans-serif";
+    elWrapCanvasText(ctx, b.verdict || "", 1072, 3).forEach((line, i) => ctx.fillText(line, 64, 248 + i * 48));
+    const glance = [["Revenue", $("glance-revenue")], ["Operating margin", $("glance-margin")], ["EPS vs consensus", $("glance-eps")]]
+      .map(([label, el]) => `${label}: ${el ? el.textContent.trim() : "—"}`).join("   ·   ");
+    ctx.font = "600 30px Inter, system-ui, sans-serif";
+    ctx.fillStyle = `hsl(${hue} 80% 72%)`;
+    elWrapCanvasText(ctx, glance, 1072, 2).forEach((line, i) => ctx.fillText(line, 64, 420 + i * 42));
+    ctx.fillStyle = "#e4e4e7";
+    ctx.font = "500 28px Inter, system-ui, sans-serif";
+    (b.table || []).slice(0, 3).forEach((row, i) => {
+      const p = parseClaim({ text: row.claim, value: row.value, derivation: row.derivation });
+      ctx.fillText(`• ${p.metric}: ${p.value}`.slice(0, 72), 64, 512 + i * 38);
+    });
+    ctx.font = "400 24px Inter, system-ui, sans-serif";
+    ctx.fillStyle = "#a1a1aa";
+    ctx.fillText("Educational demo, not investment advice. Figures trace to SEC filings · earningsbrief.pages.dev", 64, 600);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `Earnings-Ledger-${b.ticker}-${String(b.quarter_label || "").replace(/[^A-Za-z0-9]+/g, "-")}-share-card.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      if (status) status.textContent = "Share card downloaded.";
+    }, "image/png");
+  } catch { if (status) status.textContent = "Share card failed in this browser."; }
+});
+// ---- Shortcuts dialog + g-keys + glossary deep link ----
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(tag) || (e.target && e.target.isContentEditable);
+  if (inField || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === "?") {
+    const dlg = $("shortcuts-dialog");
+    if (dlg && typeof dlg.showModal === "function" && !dlg.open) { e.preventDefault(); dlg.showModal(); }
+    return;
+  }
+  if (e.key === "g" && !window.__elGKeyAt) { window.__elGKeyAt = Date.now(); return; }
+  if (window.__elGKeyAt && Date.now() - window.__elGKeyAt < 900) {
+    const k = e.key.toLowerCase();
+    window.__elGKeyAt = 0;
+    if (k === "c") { const cal = $("calendar-grid-card"); if (cal) cal.scrollIntoView({ block: "start" }); }
+    else if (k === "g") { const link = $("nav-glossary-link"); if (link) link.click(); }
+    else if (k === "h") {
+      if (document.body.classList.contains("focus-mode")) exitFocusMode();
+      window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
+    }
+  } else window.__elGKeyAt = 0;
+});
+try {
+  const glossParam = new URLSearchParams(location.search).get("glossary");
+  if (glossParam && glossaryList) {
+    const want = glossParam.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const target = document.querySelector(`#glossary-${CSS.escape(want)}`)
+      || [...document.querySelectorAll("#glossary-items > div")]
+        .find((d) => (d.dataset.glossaryTerm || "").toLowerCase() === glossParam.toLowerCase());
+    if (target) {
+      show(glossaryList, true);
+      if (glossaryLink) glossaryLink.setAttribute("aria-expanded", "true");
+      setTimeout(() => { target.scrollIntoView({ block: "center" }); target.setAttribute("tabindex", "-1"); target.focus({ preventScroll: true }); }, 60);
+    }
+  }
+  const items = $("glossary-items");
+  if (items) items.addEventListener("click", (e) => {
+    const div = e.target.closest && e.target.closest("[data-glossary-term]");
+    if (!div) return;
+    try {
+      const url = new URL(location.href);
+      url.searchParams.set("glossary", div.id.replace(/^glossary-/, ""));
+      history.replaceState(null, "", url);
+    } catch {}
+  });
+} catch {}
+// ---- Offline auto-resume once + writer elapsed ticker ----
+window.__elOnlineResume = function () {
+  try {
+    if (elOnlineResumeUsed || running || !currentTicker) return;
+    const err = $("error"), retry = $("error-retry");
+    if (!err || err.hidden || !retry || retry.hidden) return;
+    elOnlineResumeUsed = true;
+    show(err, false);
+    getBriefing(currentTicker, currentQuarter, null, lastRunId, null, true);
+  } catch {}
+};
+setInterval(() => {
+  try {
+    if (Object.values(writerSteps).some((s) => s && s.state === "working")) paintWriterChecklist();
+  } catch {}
+}, 1000);

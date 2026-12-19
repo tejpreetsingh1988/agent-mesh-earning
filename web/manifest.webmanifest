@@ -16,6 +16,12 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    },
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
     }
   ],
   "shortcuts": [
@@ -37,5 +43,10 @@
       "url": "/?sample=AAPL",
       "description": "Illustrative sample briefing (placeholder figures)"
     }
-  ]
+  ],
+  "categories": [
+    "finance",
+    "productivity"
+  ],
+  "prefer_related_applications": false
 }

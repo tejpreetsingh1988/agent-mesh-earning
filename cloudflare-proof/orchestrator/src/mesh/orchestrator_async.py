@@ -48,14 +48,41 @@ def error_event(e: Exception) -> dict:
     "<STATUS> for <ticker>: ..." prefix), so the frontend can
     tell an upstream rate limit (retryable) from a genuine
     not-reported (not retryable) without string-matching."""
+    # Structured taxonomy (staging-2235), additive: code/stage/
+    # retryable/message for the UI; raw exception text only in
+    # detail. `error` stays as the human message for compat.
     if isinstance(e, CriticFailed):
-        return {"event": "error", "error": str(e), "verdict": "FAIL",
-                "issues": e.issues}
-    ev = {"event": "error", "error": str(e)}
-    m = _STATUS_RE.match(str(e))
+        msg = "The Critic gate refused to publish this analysis."
+        return {"event": "error", "error": msg, "message": msg,
+                "code": "critic_fail", "stage": "critic",
+                "retryable": False, "detail": str(e),
+                "verdict": "FAIL", "issues": e.issues}
+    raw = str(e)
+    m = _STATUS_RE.match(raw)
     if m:
-        ev["status"] = m.group(1)
-    return ev
+        status = m.group(1)
+        retryable = status == "UPSTREAM_ERROR"
+        msg = ("Upstream data source error — retry shortly."
+               if retryable else
+               "This quarter has not been reported yet.")
+        return {"event": "error", "error": msg, "message": msg,
+                "code": status.lower(), "stage": "scout",
+                "retryable": retryable, "detail": raw,
+                "status": status}
+    if isinstance(e, (TimeoutError, asyncio.TimeoutError)):
+        msg = "A pipeline step timed out — retry shortly."
+        return {"event": "error", "error": msg, "message": msg,
+                "code": "timeout", "stage": "pipeline",
+                "retryable": True, "detail": raw}
+    if isinstance(e, ValueError):
+        msg = "The request could not be processed."
+        return {"event": "error", "error": msg, "message": msg,
+                "code": "bad_request", "stage": "pipeline",
+                "retryable": False, "detail": raw}
+    msg = "The briefing run failed — retry shortly."
+    return {"event": "error", "error": msg, "message": msg,
+            "code": "pipeline_error", "stage": "pipeline",
+            "retryable": True, "detail": raw}
 
 
 async def _emit(on_event, event: dict):
@@ -68,7 +95,8 @@ async def _emit(on_event, event: dict):
 
 async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, writer_fn=None,
                              writer_steps_fn=None,
-                             on_event=None, resume_from=None) -> Briefing:
+                             on_event=None, resume_from=None,
+                             checkpoint_fn=None) -> Briefing:
     """scout_fn(ticker) -> awaitable EvidencePack dict
     analyst_fn(pack dict) -> awaitable Analysis dict
     critic_fn(pack dict, analysis dict) -> awaitable Critique dict
@@ -144,6 +172,7 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         analysis_data = None
         resume_from = {k: v for k, v in resume_from.items() if k != "critique"}
     if analysis_data is None:
+        await _emit(on_event, {"event": "analyst_started", "attempt": 1})
         started = time.monotonic()
         analysis_data = await analyst_fn(pack_data)
         analyst_ms = int((time.monotonic() - started) * 1000)
@@ -166,7 +195,26 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         and stored_critique.get("quarter_label", pack.quarter_label) == pack.quarter_label
         and analysis_data.get("quarter_label") == pack.quarter_label)
     passed = _critique_matches and stored_critique.get("verdict") == "PASS"
+    # Resume-after-prune (staging-2235 P0): the checkpointed
+    # analysis is the REPAIRED one and the critique checkpoint
+    # carries withheld_total/withheld (stream-log has no column
+    # for them, so they ride the critique dict). Restore both so
+    # a resumed PASS never republishes withheld claims and the
+    # disclosure count survives.
+    withheld_items = []
     withheld_total = 0
+    if passed:
+        src = stored_critique if isinstance(stored_critique, dict) else {}
+        withheld_items = [w for w in (src.get("withheld")
+                                      or resume_from.get("withheld") or [])
+                          if isinstance(w, dict) and not w.get("repair")]
+        try:
+            withheld_total = int(src.get("withheld_total")
+                                 or resume_from.get("withheld_total")
+                                 or len(withheld_items))
+        except (TypeError, ValueError):
+            withheld_total = len(withheld_items)
+    critique_data = stored_critique if passed else {"verdict": "FAIL", "issues": []}
     if not passed:
         # Attempt 1. On FAIL: prune-repair, never an identical
         # resubmit (Analyst is deterministic — re-running it and
@@ -177,9 +225,10 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         # on PASS with >=3 claims left; otherwise CriticFailed.
         attempts = 0
         prune_round = 0
-        critique_data = {"verdict": "FAIL", "issues": []}
         while True:
             attempts += 1
+            await _emit(on_event, {"event": "critic_started",
+                                   "attempt": attempts})
             started = time.monotonic()
             critique_data = await critic_fn(pack_data, analysis_data)
             critic_ms = int((time.monotonic() - started) * 1000)
@@ -204,6 +253,7 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
                 raise CriticFailed(issues)
             prune_round += 1
             withheld_total += len([w for w in withheld if not w.get("repair")])
+            withheld_items.extend(w for w in withheld if not w.get("repair"))
             analysis_data = repaired_data
             analysis = Analysis.model_validate(analysis_data)
             if len(analysis.claims) < 3:
@@ -228,6 +278,40 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
     floor = minimum_evidence_issues(pack_data, analysis_data)
     if floor:
         raise CriticFailed(floor)
+    if checkpoint_fn is not None and not passed:
+        # Checkpoint the REPAIRED analysis + withheld metadata
+        # with the critic stage (P0): a disconnect during Writer
+        # resumes from exactly what the Critic approved.
+        enriched = dict(critique_data or {})
+        enriched["withheld_total"] = withheld_total
+        enriched["withheld"] = withheld_items
+        try:
+            r = checkpoint_fn(analysis_data, enriched,
+                              withheld_total, withheld_items)
+            if asyncio.iscoroutine(r):
+                await r
+        except Exception:
+            pass  # checkpoint failure never kills a PASSed run
+    if on_event is not None:
+        # Publish-after-Critic (staging-2235 P0): verified subset
+        # is publishable now; story/KPI/fine-print still pending.
+        # Additive partial/pending; final briefing unchanged.
+        try:
+            partial = write_briefing(
+                pack, analysis, trace_id,
+                story_result={"story": "", "model": ""},
+                kpi_result={"items": [], "diagram": None, "source_url": ""},
+                fine_print_result={"items": [], "source_urls": []})
+            pdata = _emit_withheld(partial.model_dump(mode="json"),
+                                   withheld_total, withheld_items)
+            pdata["partial"] = True
+            pdata["pending"] = ["story", "kpi", "fineprint"]
+            await _emit(on_event, {"event": "briefing_update",
+                                   "partial": True,
+                                   "pending": ["story", "kpi", "fineprint"],
+                                   "briefing": pdata})
+        except Exception:
+            pass  # partial publish is progressive enhancement
     started = time.monotonic()
     if writer_steps_fn is not None:
         # Batch 34: the three Writer steps arrive separately
@@ -255,9 +339,8 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
                                   story_result=story_result,
                                   kpi_result=kpi_result,
                                   fine_print_result=fine_print_result)
-        if withheld_total:
-            briefing = Briefing.model_validate(_emit_withheld(
-                briefing.model_dump(mode="json"), withheld_total))
+        briefing = Briefing.model_validate(_emit_withheld(
+            briefing.model_dump(mode="json"), withheld_total, withheld_items))
         writer_ms = int((time.monotonic() - started) * 1000)
         await _emit(on_event, {"event": "writer_done",
                                "story_model": briefing.story_model,
@@ -266,7 +349,7 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
         return briefing
     if writer_fn is not None:
         briefing_data = await writer_fn(pack_data, analysis_data, trace_id)
-        briefing_data = _emit_withheld(briefing_data, withheld_total)
+        briefing_data = _emit_withheld(briefing_data, withheld_total, withheld_items)
         writer_ms = int((time.monotonic() - started) * 1000)
         await _emit(on_event, {"event": "writer_done",
                                "story_model": briefing_data.get("story_model"),
@@ -275,9 +358,8 @@ async def run_briefing_async(ticker: str, scout_fn, analyst_fn, critic_fn, write
                                "story": briefing_data.get("story", "")})
         return Briefing.model_validate(briefing_data)
     briefing = write_briefing(pack, analysis, trace_id)
-    if withheld_total:
-        briefing = Briefing.model_validate(_emit_withheld(
-            briefing.model_dump(mode="json"), withheld_total))
+    briefing = Briefing.model_validate(_emit_withheld(
+        briefing.model_dump(mode="json"), withheld_total, withheld_items))
     writer_ms = int((time.monotonic() - started) * 1000)
     await _emit(on_event, {"event": "writer_done",
                            "story_model": briefing.story_model,

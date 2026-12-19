@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218p">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218p">
+<link rel="stylesheet" href="../styles.css?v=20261218q">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218q">
 <link rel="manifest" href="../manifest.webmanifest">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"},{"@type":"ListItem","position":3,"name":"META","item":"https://earningsbrief.pages.dev/companies/META"}]}</script>
 <link rel="prev" href="https://earningsbrief.pages.dev/companies/MELI">
@@ -58,7 +58,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
   <meta name="twitter:title" content="META — Meta Platforms, Inc | Earnings Ledger">
   <meta name="twitter:description" content="Verified earnings briefings for Meta Platforms, Inc (META) — every number traces to an SEC filing.">
 </head>
-<body class="page-company">
+<body class="page-company" style="--ticker-hue:185">
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="shell">
   <nav class="top-nav" aria-label="Primary navigation">
@@ -67,9 +67,9 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <span>Earnings Ledger</span>
     </a>
     <div class="top-nav-links">
-      <a href="../" class="top-nav-link">Home</a>
+      <a href="../" class="top-nav-link nav-home">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
-      <a href="../#glossary-list" class="top-nav-link">Glossary</a>
+      <a href="../#glossary-list" class="top-nav-link nav-glossary">Glossary</a>
       <button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
       <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
@@ -98,7 +98,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <a class="btn-primary company-cta" style="text-decoration:none;display:inline-flex;align-items:center;" href="../?ticker=META">Run META briefing</a>
       <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="./">Back to company directory</a>
     </div>
-    <p class="meta" id="company-saved" hidden style="margin-top:16px"></p>
+    <div class="saved-briefing-card" id="company-saved" hidden></div>
 
     <section class="company-checks" aria-labelledby="company-checks-heading">
       <h2 id="company-checks-heading">What the briefing checks</h2>
@@ -115,7 +115,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <div>
         <label for="company-compare-input" class="meta" style="display:block;margin:0 0 4px">Compare META with another ticker</label>
         <form method="get" action="../" onsubmit="return false" style="display:inline-flex;gap:8px;flex-wrap:wrap"><input type="hidden" name="ticker" value="META">
-          <input id="company-compare-input" name="compare" type="text" placeholder="e.g. AAPL" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="go" aria-describedby="company-compare-status" style="min-height:44px;padding:0 12px;font-size:16px;border:1px solid var(--input,var(--border));border-radius:8px;background:var(--card);color:var(--foreground);text-transform:uppercase">
+          <input id="company-compare-input" name="compare" type="text" placeholder="e.g. MSFT" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" enterkeyhint="go" aria-describedby="company-compare-status" style="min-height:44px;padding:0 12px;font-size:16px;border:1px solid var(--input,var(--border));border-radius:8px;background:var(--card);color:var(--foreground);text-transform:uppercase">
           <button type="submit" class="btn-secondary" id="company-compare-btn" style="min-height:44px">Compare</button></form>
       </div>
     </div>
@@ -188,26 +188,50 @@ syncThemeBtn();
   if (cmpInput) cmpInput.addEventListener("input", function () { cmpInput.removeAttribute("aria-invalid"); });
   if (cmpInput) cmpInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); goCompare(); } });
   try {
-    var prefix = "ame_briefing_" + T + "_", quarters = [], legacy = false;
+    var prefix = "ame_briefing_" + T + "_", best = null;
     for (var i = 0; i < localStorage.length; i++) {
       var k = localStorage.key(i);
-      if (!k) continue;
-      if (k === "ame_briefing_" + T) legacy = true;
-      else if (k.indexOf(prefix) === 0) {
-        var q = k.slice(prefix.length);
-        if (/^[A-Za-z0-9\-]{1,20}$/.test(q)) quarters.push(q);
-      }
+      if (!k || (k !== "ame_briefing_" + T && k.indexOf(prefix) !== 0)) continue;
+      var entry = null;
+      try { entry = JSON.parse(localStorage.getItem(k)); } catch (e2) {}
+      var savedAt = entry && Number(entry.savedAt);
+      if (!entry || !entry.briefing || !isFinite(savedAt)) continue;
+      if (String(entry.briefing.ticker || "").toUpperCase() !== T) continue;
+      if (!best || savedAt > best.savedAt) best = { entry: entry, savedAt: savedAt, key: k };
     }
-    var explicit = quarters.filter(function (q) { return q !== "LATEST"; }).sort();
-    var label = explicit.length ? explicit[explicit.length - 1] : (quarters.length || legacy ? "latest" : "");
-    if (label) {
+    if (best) {
       var el = document.getElementById("company-saved");
       if (el) {
-        el.textContent = "Saved briefing: " + label + " — ";
-        var a = document.createElement("a");
-        a.href = "../?ticker=" + encodeURIComponent(T);
-        a.textContent = "open saved " + T + " briefing (" + label + ")";
-        el.appendChild(a);
+        var b = best.entry.briefing;
+        var quarter = (typeof b.quarter_label === "string" && b.quarter_label) ? b.quarter_label
+          : (best.key.indexOf(prefix) === 0 && best.key.slice(prefix.length) !== "LATEST"
+              ? best.key.slice(prefix.length) : "latest quarter");
+        var mins = Math.max(0, Math.round((Date.now() - best.savedAt) / 60000));
+        var age = mins < 1 ? "just now" : mins < 60 ? mins + " min ago"
+          : mins < 1440 ? Math.round(mins / 60) + " hr ago" : Math.round(mins / 1440) + " days ago";
+        var peer = T === "MSFT" ? "AAPL" : "MSFT";
+        el.textContent = "";
+        var head = document.createElement("div"); head.className = "saved-briefing-head";
+        var strong = document.createElement("strong");
+        strong.textContent = "Saved briefing \u00b7 " + quarter;
+        var meta = document.createElement("span"); meta.className = "saved-briefing-meta";
+        meta.textContent = "saved " + age + " on this device";
+        head.appendChild(strong); head.appendChild(meta); el.appendChild(head);
+        if (typeof b.verdict === "string" && b.verdict.trim()) {
+          var v = document.createElement("p"); v.className = "saved-briefing-verdict";
+          var vt = b.verdict.trim();
+          v.textContent = vt.length > 220 ? vt.slice(0, 217) + "\u2026" : vt;
+          el.appendChild(v);
+        }
+        var actions = document.createElement("div"); actions.className = "saved-briefing-actions";
+        var open = document.createElement("a");
+        open.className = "btn-primary"; open.href = "../?ticker=" + encodeURIComponent(T);
+        open.textContent = "Open saved " + T + " briefing";
+        var cmp = document.createElement("a");
+        cmp.className = "btn-secondary";
+        cmp.href = "../?ticker=" + encodeURIComponent(T) + "&compare=" + encodeURIComponent(peer);
+        cmp.textContent = "Compare with " + peer;
+        actions.appendChild(open); actions.appendChild(cmp); el.appendChild(actions);
         el.hidden = false;
       }
     }

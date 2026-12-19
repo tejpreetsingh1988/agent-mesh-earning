@@ -17,8 +17,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
 <script>try{var t=localStorage.getItem("ame_theme_v2");if(t!=="dark"&&t!=="light")t="dark";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#0a0a0c":"#f7f7f5");}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218p">
-<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218p">
+<link rel="stylesheet" href="../styles.css?v=20261218q">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg?v=20261218q">
 <link rel="manifest" href="../manifest.webmanifest">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"}]}</script>
 <style>
@@ -71,9 +71,9 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
       <span>Earnings Ledger</span>
     </a>
     <div class="top-nav-links">
-      <a href="../" class="top-nav-link">Home</a>
+      <a href="../" class="top-nav-link nav-home">Home</a>
       <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
-      <a href="../#glossary-list" class="top-nav-link">Glossary</a>
+      <a href="../#glossary-list" class="top-nav-link nav-glossary">Glossary</a>
       <button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
       <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
     </div>
@@ -300,7 +300,7 @@ html[data-theme="light"] .dir-card .logo-initials{background:hsl(var(--mono-h,22
     <li><a href="NBIS" title="Nebius Group N.V. (NBIS)">Nebius Group N.V. (NBIS)</a></li>
     </ul>
     <button type="button" class="btn-secondary" id="dir-clear" hidden>Clear filter</button>
-    <p class="meta" id="dir-empty" hidden>No matching companies found. Try another name or ticker symbol.</p>
+    <div class="dir-empty-card" id="dir-empty" hidden role="status"><p class="body-text" id="dir-empty-text">No matching companies found.</p><button type="button" class="btn-secondary" id="dir-empty-clear">Clear all filters</button></div>
   </main>
 
   <footer>
@@ -366,6 +366,14 @@ function render() {
   if (sortMode === "alpha") rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
   countEl.textContent = rows.length + (rows.length === 1 ? " company" : " companies");
   emptyEl.hidden = rows.length > 0;
+  if (!rows.length) {
+    const parts = [];
+    if (q) parts.push('search \u201c' + (filterEl.value || "").trim() + '\u201d');
+    if (letterFilter) parts.push("names starting with " + letterFilter);
+    if (watchOnly) parts.push("watchlist only");
+    const t = document.getElementById("dir-empty-text");
+    if (t) t.textContent = "No companies match " + (parts.length ? parts.join(" + ") : "the current filters") + ". Try a different name or ticker, or clear the filters.";
+  }
   document.getElementById("dir-clear").hidden = !(q || letterFilter || watchOnly);
   syncUrl();
   listEl.innerHTML = rows.map((c) =>
@@ -379,7 +387,10 @@ function render() {
 }
 let _filterTimer = null;
 filterEl.addEventListener("input", () => { clearTimeout(_filterTimer); _filterTimer = setTimeout(render, 80); });
-document.getElementById("dir-clear").addEventListener("click", () => { filterEl.value = ""; letterFilter = ""; watchOnly = false; syncWatchBtn(); syncLetterBtns(); render(); filterEl.focus(); });
+function clearAllFilters() { filterEl.value = ""; letterFilter = ""; watchOnly = false; syncWatchBtn(); syncLetterBtns(); render(); filterEl.focus(); }
+document.getElementById("dir-clear").addEventListener("click", clearAllFilters);
+const _emptyClear = document.getElementById("dir-empty-clear");
+if (_emptyClear) _emptyClear.addEventListener("click", clearAllFilters);
 function syncWatchBtn() { const b = document.getElementById("dir-watch-only"); b.classList.toggle("is-active", watchOnly); b.setAttribute("aria-pressed", String(watchOnly)); }
 document.getElementById("dir-watch-only").addEventListener("click", () => { watchOnly = !watchOnly; _pushNext = true; syncWatchBtn(); render(); });
 document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
@@ -408,9 +419,7 @@ document.querySelectorAll(".dir-letter-btn").forEach((btn) => {
     syncLetterBtns();
     _pushNext = true;
     render();
-    const _reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    listEl.scrollIntoView({ behavior: _reduced ? "auto" : "smooth", block: "start" });
-    const _h = document.getElementById("dir-heading"); if (_h) _h.focus({ preventScroll: true });
+    btn.focus({ preventScroll: true });
   });
 });
 syncLetterBtns();

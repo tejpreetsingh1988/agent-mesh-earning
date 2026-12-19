@@ -2519,3 +2519,371 @@ table.analyst-table tbody tr:hover td:first-child{background:var(--muted)}
     transition-duration:.01ms!important;scroll-behavior:auto!important}
   .discover-card:hover,.dir-card:hover,.chart-card:hover{transform:none}
 }
+
+/* ================================================================
+   Round 22:35 builder 3 (styles + static pages): contract classes
+   for the JS builder (compare tray, writer checklist, partial /
+   withheld disclosure, EPS dumbbell, reactions, dividend/margin
+   mini-charts, busiest calendar day, shortcuts dialog), view-mode
+   CSS de-injected from app.js, nav/print/calendar/forced-colors
+   fixes. Appended last; IDs and JS contracts unchanged.
+   ================================================================ */
+
+/* ---- 1. Overflow guard + 360px top nav (company/directory/404) ---- */
+html,body{overflow-x:clip}
+@supports not (overflow:clip){html,body{overflow-x:hidden}}
+.top-nav{min-width:0}
+.top-nav-links{min-width:0}
+@media (max-width:560px){
+  .top-nav{flex-wrap:wrap;row-gap:6px;padding-inline:10px}
+  .top-nav-brand{font-size:13px}
+  .top-nav-links{gap:2px;flex-wrap:wrap;justify-content:flex-end}
+  .top-nav-link{padding:6px 7px;font-size:12.5px}
+  /* Copy-link + Glossary are the overflow culprits at 360px; both
+     stay reachable (footer links / address bar), nav keeps Home,
+     Companies, Calendar, theme. Home hides too: brand = home. */
+  body.page-company .copy-link-btn,body.page-directory .copy-link-btn,
+  body.page-company .copy-status,body.page-directory .copy-status,
+  .top-nav .nav-glossary,.top-nav .nav-home{display:none!important}
+  .theme-toggle.top-nav-theme{min-height:44px;padding-inline:8px}
+}
+
+/* ---- 2. View-mode / claim-dot / ownership-filter (copied from
+   app.js injectViewModeCss so first paint is styled; the JS copy
+   may remain — identical rules, no FOUC) ---- */
+body[data-view="story"] #charts-rail,body[data-view="story"] #comparison,
+body[data-view="story"] #ownership,body[data-view="story"] #sec-filings,
+body[data-view="story"] #sec-news,
+body[data-view="charts"] #sec-takeaways,body[data-view="charts"] #glance-card,
+body[data-view="charts"] #sec-diagram,body[data-view="charts"] #sec-story,
+body[data-view="charts"] #sec-claims,body[data-view="charts"] #sec-qoq-diff,
+body[data-view="charts"] #sec-funnel,body[data-view="charts"] #compare-box,
+body[data-view="charts"] #sec-critic-log,body[data-view="charts"] #sec-trend-table,
+body[data-view="charts"] #sec-drivers,body[data-view="charts"] #sec-kpis,
+body[data-view="charts"] #sec-fineprint,body[data-view="charts"] #sec-market,
+body[data-view="charts"] #sec-past-reactions,body[data-view="charts"] #sec-watch,
+body[data-view="charts"] #sec-sources,body[data-view="charts"] #sec-notes,
+body[data-view="charts"] #section-fail-note,body[data-view="charts"] #ownership,
+body[data-view="charts"] #sec-filings,body[data-view="charts"] #sec-news,
+body[data-view="ownership"] #sec-takeaways,body[data-view="ownership"] #glance-card,
+body[data-view="ownership"] #sec-diagram,body[data-view="ownership"] #sec-story,
+body[data-view="ownership"] #sec-claims,body[data-view="ownership"] #sec-qoq-diff,
+body[data-view="ownership"] #sec-funnel,body[data-view="ownership"] #compare-box,
+body[data-view="ownership"] #sec-critic-log,body[data-view="ownership"] #sec-trend-table,
+body[data-view="ownership"] #sec-drivers,body[data-view="ownership"] #sec-kpis,
+body[data-view="ownership"] #sec-fineprint,body[data-view="ownership"] #sec-market,
+body[data-view="ownership"] #sec-past-reactions,body[data-view="ownership"] #sec-watch,
+body[data-view="ownership"] #sec-sources,body[data-view="ownership"] #sec-notes,
+body[data-view="ownership"] #section-fail-note,body[data-view="ownership"] #charts-rail,
+body[data-view="ownership"] #comparison,
+body[data-view="story"] .note-card,body[data-view="charts"] .note-card,
+body[data-view="ownership"] .note-card{display:none!important}
+body[data-view="story"] .note-card{display:block!important}
+.view-mode{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:10px 0}
+.view-mode-label{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted-foreground,#71717a);margin-right:2px}
+.view-mode-btn{font:inherit;font-size:13px;padding:6px 12px;border-radius:999px;border:1px solid var(--border,#3f3f46);background:var(--card,transparent);color:var(--foreground,inherit);cursor:pointer}
+.view-mode-btn.is-active{background:var(--primary,#2dd4bf);color:var(--primary-foreground,#04211c);border-color:var(--primary,#2dd4bf);font-weight:700}
+.view-mode-btn:focus-visible,.claim-dot:focus-visible,.own-filter-chip:focus-visible{outline:2px solid var(--primary,#2dd4bf);outline-offset:2px}
+.briefing-jump .chip.is-active{background:var(--primary,#2dd4bf);color:var(--primary-foreground,#04211c);border-color:var(--primary,#2dd4bf);font-weight:700}
+#reading-progress{position:fixed;top:0;left:0;right:0;height:3px;z-index:999;pointer-events:none;background:transparent}
+#reading-progress-bar{height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:var(--primary,#2dd4bf)}
+.claim-dotplot{margin:10px 0 4px}
+.claim-dotplot-track{position:relative;height:58px;border:1px solid var(--border,#3f3f46);border-radius:10px;background:var(--muted,rgba(127,127,127,.08))}
+.claim-dotplot-zero{position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--muted-foreground,#71717a);opacity:.7}
+.claim-dot{position:absolute;width:13px;height:13px;margin:-6px 0 0 -6px;border-radius:50%;border:2px solid var(--card,#111);padding:0;cursor:pointer}
+.claim-dot:hover{transform:scale(1.25)}
+.claim-dotplot-scale{display:flex;justify-content:space-between;font-size:11px;color:var(--muted-foreground,#71717a);margin-top:3px}
+.claim-dotplot-caption{font-size:12px;color:var(--muted-foreground,#71717a);margin:4px 0 0}
+tr.claim-deep-highlight td{background:rgba(45,212,191,.22)!important;transition:background .4s}
+#claim-deep-note{border:1px solid var(--border,#3f3f46);border-radius:10px;padding:10px 12px;font-size:13px}
+.claim-copy-link{margin-top:10px}
+.own-filter-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.own-filter-label{font-size:12px;font-weight:700;color:var(--muted-foreground,#71717a)}
+.own-filter-chip{font:inherit;font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--border,#3f3f46);background:var(--card,transparent);color:var(--foreground,inherit);cursor:pointer}
+.own-filter-chip.is-active{background:var(--primary,#2dd4bf);color:var(--primary-foreground,#04211c);font-weight:700}
+.own-balance{display:flex;height:10px;border-radius:999px;overflow:hidden;margin:8px 0 2px;border:1px solid var(--border,#3f3f46)}
+.own-balance-seg{height:100%;min-width:2px}
+.own-balance-caption{font-size:12px;color:var(--muted-foreground,#71717a);margin:2px 0 6px}
+li.own-filtered-out{display:none!important}
+/* Premium pass over the copied rules (body prefix beats the
+   later JS-injected copy at equal intent). */
+body .view-mode-btn,body .own-filter-chip{transition:background-color .15s,border-color .15s,color .15s,transform .1s}
+body .view-mode-btn:hover,body .own-filter-chip:hover{border-color:var(--border-strong,var(--border));background:var(--muted)}
+body .view-mode-btn.is-active,body .own-filter-chip.is-active{
+  background:var(--grad-brand,var(--accent));border-color:transparent;color:var(--on-grad,#fff);
+  box-shadow:0 6px 16px -8px color-mix(in srgb,var(--cat-blue,#1d4ed8) 80%,transparent)}
+body .claim-dotplot-track{background:
+  linear-gradient(90deg,color-mix(in srgb,var(--destructive) 7%,transparent),transparent 50%,color-mix(in srgb,var(--cat-green,#15803d) 8%,transparent)),
+  var(--muted)}
+body .claim-dot{box-shadow:0 2px 6px rgb(0 0 0/.35)}
+@media (pointer:coarse){
+  .view-mode-btn,.own-filter-chip{min-height:44px;padding-inline:14px}
+  /* 13px dot, 44px hit area: transparent padding ring via ::after */
+  .claim-dot::after{content:"";position:absolute;inset:-16px;border-radius:50%}
+}
+@media print{
+  #briefing-view-mode,#reading-progress{display:none!important}
+  body[data-view] #sec-takeaways,body[data-view] #glance-card,body[data-view] #sec-diagram,
+  body[data-view] #sec-story,body[data-view] #sec-claims,body[data-view] #sec-qoq-diff,
+  body[data-view] #sec-funnel,body[data-view] #compare-box,body[data-view] #sec-critic-log,
+  body[data-view] #sec-trend-table,body[data-view] #sec-drivers,body[data-view] #sec-kpis,
+  body[data-view] #sec-fineprint,body[data-view] #sec-market,body[data-view] #sec-past-reactions,
+  body[data-view] #sec-watch,body[data-view] #sec-sources,body[data-view] #sec-notes,
+  body[data-view] #section-fail-note,body[data-view] #charts-rail,body[data-view] #comparison,
+  body[data-view] #ownership,body[data-view] #sec-filings,body[data-view] #sec-news,
+  body[data-view] .note-card{display:revert!important}
+}
+
+/* ---- 3. Trend switcher: scrollable row at every width so extra
+   metric buttons never wrap/overflow the card ---- */
+.chart-switch{display:flex;width:fit-content;max-width:100%;overflow-x:auto;overflow-y:hidden;
+  scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.chart-switch::-webkit-scrollbar{display:none}
+.chart-switch-btn{flex:0 0 auto;white-space:nowrap}
+@media (pointer:coarse){.chart-switch-btn{min-height:44px}}
+
+/* ---- 4. Compare tray (fixed bottom bar) ---- */
+.compare-tray{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:80;
+  display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;
+  width:min(920px,calc(100vw - 24px));padding:10px 12px;
+  border:1px solid color-mix(in srgb,var(--cat-teal,#0b6e63) 38%,var(--border));
+  border-radius:16px;color:var(--foreground);
+  background:color-mix(in srgb,var(--card) 88%,transparent);
+  -webkit-backdrop-filter:blur(14px) saturate(1.3);backdrop-filter:blur(14px) saturate(1.3);
+  box-shadow:0 18px 48px -16px rgb(0 0 0/.5),inset 0 2px 0 color-mix(in srgb,var(--cat-teal,#0b6e63) 55%,transparent)}
+.compare-tray[hidden]{display:none!important}
+body:has(.compare-tray:not([hidden])){padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+.tray-item{display:inline-flex;align-items:center;gap:7px;min-height:36px;padding:4px 6px 4px 12px;
+  border:1px solid var(--border);border-radius:999px;background:var(--muted);
+  font-family:var(--font-mono);font-size:13px;font-weight:700;letter-spacing:.02em}
+.tray-item button,.tray-item .tray-remove{flex:none;width:26px;height:26px;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--muted-foreground);font:inherit;font-size:14px;line-height:1;cursor:pointer}
+.tray-item button:hover,.tray-item .tray-remove:hover{background:var(--card);color:var(--destructive)}
+.tray-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.tray-actions .btn-primary,.tray-actions .btn-secondary,.tray-actions button{margin-top:0;min-height:40px}
+@media (pointer:coarse){
+  .tray-item{min-height:44px}
+  .tray-item button,.tray-item .tray-remove{width:36px;height:36px}
+  .tray-actions .btn-primary,.tray-actions .btn-secondary,.tray-actions button{min-height:44px}
+}
+@media (max-width:560px){
+  .compare-tray{left:8px;right:8px;transform:none;width:auto}
+  .tray-actions{margin-left:0;width:100%}
+  .tray-actions>*{flex:1}
+}
+
+/* ---- 5. Writer checklist ---- */
+.writer-checklist{list-style:none;margin:12px 0;padding:0;display:grid;gap:6px}
+.writer-step-row{display:flex;align-items:center;gap:10px;padding:9px 12px;
+  border:1px solid var(--border);border-left:3px solid var(--border-strong,var(--border));
+  border-radius:10px;background:var(--card);font-size:13.5px;line-height:1.45}
+.writer-step-row::before{content:"";flex:none;width:10px;height:10px;border-radius:50%;
+  background:var(--muted-foreground);box-shadow:0 0 0 3px color-mix(in srgb,var(--muted-foreground) 18%,transparent)}
+.writer-step-row[data-state="pending"]{color:var(--muted-foreground)}
+.writer-step-row[data-state="started"]{border-left-color:var(--cat-blue,#1d4ed8)}
+.writer-step-row[data-state="started"]::before{background:var(--cat-blue,#1d4ed8);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--cat-blue,#1d4ed8) 22%,transparent);
+  animation:dot-pulse 1.2s ease-in-out infinite}
+.writer-step-row[data-state="done"]{border-left-color:var(--cat-green,#15803d)}
+.writer-step-row[data-state="done"]::before{background:var(--cat-green,#15803d);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--cat-green,#15803d) 20%,transparent)}
+.writer-step-row[data-state="failed"]{border-left-color:var(--destructive);
+  background:color-mix(in srgb,var(--destructive) 7%,var(--card))}
+.writer-step-row[data-state="failed"]::before{background:var(--destructive);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--destructive) 20%,transparent)}
+.writer-step-row[data-state="timeout"]{border-left-color:var(--cat-amber,#92400e);
+  background:color-mix(in srgb,var(--cat-amber,#92400e) 8%,var(--card))}
+.writer-step-row[data-state="timeout"]::before{background:var(--cat-amber,#92400e);
+  box-shadow:0 0 0 3px color-mix(in srgb,var(--cat-amber,#92400e) 22%,transparent)}
+.writer-step-row[data-state="skipped"]{border-left-style:dashed;color:var(--muted-foreground)}
+.writer-step-row[data-state="skipped"]::before{background:transparent;border:2px dashed var(--muted-foreground);box-shadow:none}
+
+/* ---- 6. Partial banner / withheld disclosure / disclosure chip ---- */
+.partial-banner{margin:0 0 16px;padding:13px 16px;border-radius:var(--radius);
+  border:1px solid var(--warning-border);border-left:4px solid var(--warning);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--warning) 12%,var(--card)),
+    color-mix(in srgb,var(--cat-pink,#be185d) 6%,var(--card)));
+  color:var(--foreground);font-size:13.5px;line-height:1.55}
+.partial-banner strong{color:var(--warning)}
+.partial-banner[hidden]{display:none!important}
+.withheld-disclosure{margin:10px 0;border:1px dashed color-mix(in srgb,var(--cat-amber,#92400e) 55%,var(--border));
+  border-radius:12px;background:color-mix(in srgb,var(--cat-amber,#92400e) 6%,var(--card));
+  padding:10px 14px;font-size:13.5px;line-height:1.55}
+.withheld-disclosure>summary{cursor:pointer;font-weight:700;min-height:32px;
+  display:flex;align-items:center;gap:8px;list-style-position:outside}
+.withheld-disclosure>summary:hover{color:var(--cat-amber,#92400e)}
+.withheld-disclosure[open]>summary{margin-bottom:8px}
+.withheld-disclosure ul{margin:6px 0;padding-left:20px;color:var(--muted-foreground)}
+@media (pointer:coarse){.withheld-disclosure>summary{min-height:44px}}
+.disclosure-chip{display:inline-flex;align-items:center;gap:6px;min-height:26px;padding:2px 10px;
+  border-radius:999px;border:1px solid color-mix(in srgb,var(--cat-amber,#92400e) 45%,transparent);
+  background:color-mix(in srgb,var(--cat-amber,#92400e) 12%,var(--card));
+  color:var(--cat-amber,#92400e);font-size:12px;font-weight:700;letter-spacing:.01em;white-space:nowrap}
+button.disclosure-chip{cursor:pointer;font:inherit;font-size:12px;font-weight:700}
+button.disclosure-chip:hover{border-color:var(--cat-amber,#92400e)}
+@media (pointer:coarse){button.disclosure-chip{min-height:44px;padding-inline:14px}}
+
+/* ---- 7. Mini visualisations: EPS dumbbell, reactions strip,
+   dividend bars, margin line, busiest calendar day ---- */
+.eps-dumbbell,.dividend-bars,.margin-line{margin:12px 0;padding:14px 16px;
+  border:1px solid var(--border);border-radius:14px;background-image:var(--card-grad,var(--card));
+  box-shadow:var(--shadow-sm);overflow-x:auto}
+.eps-dumbbell svg,.dividend-bars svg,.margin-line svg{display:block;width:100%;height:auto;min-width:260px}
+.eps-dumbbell text,.dividend-bars text,.margin-line text{fill:var(--muted-foreground);
+  font-family:var(--font-sans);font-size:11px;font-variant-numeric:tabular-nums}
+.eps-dumbbell figcaption,.dividend-bars figcaption,.margin-line figcaption,
+.eps-dumbbell .chart-caption,.dividend-bars .chart-caption,.margin-line .chart-caption{
+  margin-top:8px;font-size:12px;color:var(--muted-foreground);line-height:1.5}
+.reactions-strip{display:flex;gap:10px;margin:12px 0;padding:4px 2px 10px;
+  overflow-x:auto;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;overscroll-behavior-x:contain}
+.reactions-strip>*{flex:0 0 auto;scroll-snap-align:start;min-width:132px;padding:12px 14px;
+  border:1px solid var(--border);border-radius:12px;background-image:var(--card-grad,var(--card));
+  box-shadow:var(--shadow-sm);font-variant-numeric:tabular-nums}
+@media (hover:hover){.reactions-strip>*{transition:transform .18s ease,box-shadow .18s ease,border-color .18s ease}
+  .reactions-strip>*:hover{transform:translateY(-2px);box-shadow:var(--card-hover-shadow,var(--shadow-md));
+    border-color:var(--border-strong,var(--border))}}
+.cal-busiest{border-color:color-mix(in srgb,var(--cat-amber,#92400e) 65%,var(--border))!important;
+  background:linear-gradient(180deg,color-mix(in srgb,var(--cat-amber,#92400e) 14%,var(--card)),var(--card))!important;
+  box-shadow:inset 0 2px 0 var(--cat-amber,#92400e)}
+.cal-cell.cal-busiest .cal-num{color:var(--cat-amber,#92400e)}
+span.cal-busiest,.cal-busiest-badge{display:inline-flex;align-items:center;gap:5px;padding:1px 8px;
+  border-radius:999px;border:1px solid color-mix(in srgb,var(--cat-amber,#92400e) 50%,transparent);
+  background:color-mix(in srgb,var(--cat-amber,#92400e) 14%,var(--card));
+  color:var(--cat-amber,#92400e);font-size:11px;font-weight:800;letter-spacing:.03em;text-transform:uppercase}
+
+/* ---- 8. Shortcuts dialog ---- */
+dialog.shortcuts-dialog,.shortcuts-dialog{width:min(520px,calc(100vw - 32px));max-height:min(80vh,640px);
+  overflow:auto;padding:22px 24px;border:1px solid var(--border-strong,var(--border));
+  border-radius:18px;background:var(--card);color:var(--foreground);box-shadow:var(--shadow-md)}
+.shortcuts-dialog::backdrop{background:rgb(0 0 0/.55);backdrop-filter:blur(3px)}
+.shortcuts-dialog h2,.shortcuts-dialog h3{margin:0 0 14px;font-size:17px;letter-spacing:-.01em;text-transform:none;color:var(--foreground)}
+.shortcuts-dialog table{width:100%;border-collapse:collapse;font-size:13.5px}
+.shortcuts-dialog td,.shortcuts-dialog th{padding:8px 10px 8px 0;border-bottom:1px solid var(--border);vertical-align:middle}
+.shortcuts-dialog kbd{display:inline-block;min-width:26px;padding:2px 7px;text-align:center;
+  border:1px solid var(--border-strong,var(--border));border-bottom-width:2px;border-radius:6px;
+  background:var(--muted);color:var(--foreground);font-family:var(--font-mono);font-size:12px;font-weight:700}
+.shortcuts-dialog .btn-secondary{margin-top:16px;min-height:40px}
+@media (pointer:coarse){.shortcuts-dialog .btn-secondary{min-height:44px}}
+
+/* ---- 9. Saved-briefing card (company pages) + popular links (404) ---- */
+.saved-briefing-card{margin-top:16px;padding:16px 18px;border-radius:14px;
+  border:1px solid color-mix(in srgb,var(--cat-green,#15803d) 42%,var(--border));
+  border-left:4px solid var(--cat-green,#15803d);
+  background:linear-gradient(120deg,color-mix(in srgb,var(--cat-green,#15803d) 9%,var(--card)),
+    color-mix(in srgb,var(--cat-teal,#0b6e63) 6%,var(--card)))}
+.saved-briefing-card[hidden]{display:none!important}
+.saved-briefing-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 10px}
+.saved-briefing-head strong{font-size:14px}
+.saved-briefing-meta{font-size:12.5px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.saved-briefing-verdict{margin:8px 0 0;font-size:14.5px;line-height:1.55;color:var(--foreground)}
+.saved-briefing-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.saved-briefing-actions a{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;
+  border-radius:999px;text-decoration:none;font-size:13.5px;font-weight:600}
+.popular-links{margin:20px 0 0;padding-top:16px;border-top:1px solid var(--border);
+  font-size:13.5px;color:var(--muted-foreground)}
+.popular-links a{display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:600}
+
+/* ---- 10. Table scroll wraps: keyboard focus + edge fade ---- */
+.table-wrap,.analyst-table-wrap{position:relative;scrollbar-width:thin;
+  -webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.table-wrap:focus-visible,.analyst-table-wrap:focus-visible{
+  outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+@media (max-width:760px){
+  .table-wrap,.analyst-table-wrap{
+    -webkit-mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent);
+    mask-image:linear-gradient(90deg,#000 0,#000 calc(100% - 28px),transparent)}
+}
+
+/* ---- 11. Calendar BMO/AMC stays text at 10px on mobile
+   (re-asserted over the old colour-dot rule) ---- */
+@media (max-width:640px){
+  .cal-pill{font-size:10px!important;width:auto!important;height:auto!important;
+    min-width:0;padding:1px 5px;border-radius:999px;white-space:nowrap;line-height:1.3}
+}
+
+/* ---- 12. Creative polish: depth + rhythm, restrained ---- */
+.card{background-image:var(--card-grad,var(--card))}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){
+  .card{transition:box-shadow .2s ease,border-color .2s ease}
+  #briefing .card:hover,.methodology:hover{border-color:var(--border-strong,var(--border));
+    box-shadow:var(--card-hover-shadow,var(--shadow-md))}
+}
+.main-col{gap:22px}
+body.page-company main.card,body.page-directory main.card,body.page-404 main.card{
+  background-image:radial-gradient(560px 240px at 0% -10%,hsl(var(--ticker-hue,174) 75% 50%/.10),transparent 65%),
+    var(--card-grad,var(--card))}
+.dir-empty-card{margin-top:16px;padding:20px;border:1px dashed color-mix(in srgb,var(--cat-blue,#1d4ed8) 40%,var(--border));
+  border-radius:14px;background:radial-gradient(90% 120% at 50% 0%,color-mix(in srgb,var(--cat-blue,#1d4ed8) 8%,transparent),transparent 70%)}
+.dir-empty-card .btn-secondary{margin-top:12px;min-height:44px}
+
+/* ---- 13. Forced colours: meaning survives stripped fills ---- */
+@media (forced-colors:active){
+  .claim-dot{border:2px solid ButtonText;forced-color-adjust:none;background:Highlight!important}
+  .claim-dot.kind-growth{background:Highlight!important}
+  .claim-dot.kind-margin,.claim-dot.kind-eps,.claim-dot.kind-price,.claim-dot.kind-other{
+    background:Canvas!important;border-color:ButtonText}
+  .own-balance,.own-balance-seg,.funnel-track,.funnel-bar,.vol-bar,.result-pill{
+    border:1px solid ButtonText}
+  .own-balance-seg,.funnel-bar,.vol-bar{forced-color-adjust:none;background:Highlight!important}
+  .funnel-bar.is-negative{background:Canvas!important;border:2px solid ButtonText}
+  .view-mode-btn.is-active,.own-filter-chip.is-active,.briefing-jump .chip.is-active,
+  .chart-switch-btn.is-active,.cal-view-btn.is-on{border:2px solid Highlight;
+    outline:1px solid Highlight;outline-offset:1px;font-weight:800}
+  .writer-step-row{border-left:3px solid ButtonText}
+  .writer-step-row[data-state="done"]{border-left:3px solid Highlight}
+  .writer-step-row[data-state="failed"],.writer-step-row[data-state="timeout"]{
+    border:2px solid ButtonText;border-left-width:5px}
+  .writer-step-row::before{border:2px solid ButtonText;background:Canvas;box-shadow:none}
+  .writer-step-row[data-state="done"]::before{background:Highlight}
+  .partial-banner,.withheld-disclosure,.disclosure-chip,.compare-tray,.tray-item,
+  .saved-briefing-card,.cal-busiest,.shortcuts-dialog{border:1px solid ButtonText;box-shadow:none}
+  .cal-busiest{outline:2px solid Highlight;outline-offset:-2px}
+  .eps-dumbbell svg *,.dividend-bars svg *,.margin-line svg *{forced-color-adjust:auto}
+}
+
+/* ---- 14. Print: tools/tray/dialog out; populated data tables in;
+   empty chart cards + methodology/footer after a briefing out ---- */
+@media print{
+  .chart-tools,.compare-tray,.shortcuts-dialog,.writer-checklist,
+  .partial-banner .btn-secondary,.tray-actions,.saved-briefing-actions,
+  .popular-links{display:none!important}
+  /* Empty chart cards never print (populated ones keep the
+     existing has-facts/has-claims gates). */
+  .chart-empty{display:none!important}
+  .chart-card:has(> .chart-empty:not([hidden])):not(:has(> .chart-empty[hidden])),
+  #charts-empty-state{display:none!important}
+  /* Data tables print when populated, even if collapsed on screen. */
+  .chart-data-table:not([hidden]){display:block!important;overflow:visible;margin:8px 0;padding:0}
+  .chart-data-table table{font-size:11px}
+  .chart-data-table[hidden]{display:none!important}
+  /* Briefing is the document: methodology + footer chrome after
+     it do not print (disclaimer lives in @page footer). */
+  body:has(#briefing:not([hidden])) .methodology,
+  body:has(#briefing:not([hidden])) footer{display:none!important}
+  .eps-dumbbell,.dividend-bars,.margin-line,.reactions-strip{
+    box-shadow:none;break-inside:avoid;overflow:visible}
+  .reactions-strip{flex-wrap:wrap}
+  .partial-banner,.withheld-disclosure,.disclosure-chip{
+    background:#fff;border-color:#52525b;color:#000}
+  .table-wrap,.analyst-table-wrap{-webkit-mask-image:none;mask-image:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .writer-step-row[data-state="started"]::before{animation:none}
+  .reactions-strip>*:hover{transform:none}
+  .compare-tray{transition:none}
+}
+
+/* Round q integrator: JS-emitted helpers */
+.tray-add-btn{min-height:32px;padding:4px 10px;border:1px solid var(--border,#33333a);border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:12px;cursor:pointer}
+.tray-add-btn:hover{border-color:var(--accent,#2dd4bf)}
+.tray-add-btn[aria-pressed="true"]{background:var(--accent,#2dd4bf);color:#06251f;border-color:transparent}
+@media (pointer:coarse){.tray-add-btn{min-height:44px;padding:8px 14px}}
+#calendar-grid[data-cal-density="compact"] .cal-cell{min-height:64px;padding:4px}
+#calendar-grid[data-cal-density="compact"] .cal-pill{font-size:10px;padding:1px 5px}
+#calendar-grid[data-cal-density="compact"] .cal-event{margin:2px 0}
+.reactions-strip .reaction-item{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:56px}
+.is-dimmed{opacity:.55;filter:saturate(.6)}
+@media (prefers-reduced-motion:reduce){.tray-add-btn{transition:none}}
+@media print{.tray-add-btn{display:none}}
