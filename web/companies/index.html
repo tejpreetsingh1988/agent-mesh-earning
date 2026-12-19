@@ -4,14 +4,51 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Company directory — Earnings Ledger</title>
-<link rel="stylesheet" href="../styles.css">
+<meta name="description" content="Browse, search, and sort all 169 US large-cap companies covered by Earnings Ledger with one-click verified earnings briefings.">
+<meta property="og:title" content="Company directory — Earnings Ledger">
+<meta property="og:description" content="Search and filter 169 US large-cap companies for verified SEC filing earnings briefings.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/companies/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218a">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
 </head>
 <body>
-<main class="container">
-  <h1>Company directory</h1>
-  <p>US large-caps with earnings briefings on Earnings Ledger. Search by
-  company name on the home page, or pick a company below.</p>
-  <ul>
+<div class="shell">
+  <nav class="top-nav" aria-label="Primary navigation">
+    <a class="top-nav-brand" href="../">
+      <span class="top-nav-dot" aria-hidden="true"></span>
+      <span>Earnings Ledger</span>
+    </a>
+    <div class="top-nav-links">
+      <a href="../" class="top-nav-link">Home</a>
+      <a href="./" class="top-nav-link is-active" aria-current="page">Companies</a>
+      <a href="../#glossary-list" class="top-nav-link">Glossary</a>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle">Dark mode</button>
+    </div>
+  </nav>
+
+  <main class="card">
+    <div class="card-head">
+      <h1 style="margin:0;font-size:1.75rem;">Company directory</h1>
+      <span class="tag tag-blue" id="dir-count">169 companies</span>
+    </div>
+    <p class="body-text">US large-cap companies available for verified earnings briefings. Filter by name or ticker, or switch between alphabetical and market-cap order.</p>
+
+    <div class="dir-toolbar">
+      <label for="dir-filter" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter companies by name or ticker</label>
+      <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off">
+      <div class="dir-sort-group" role="group" aria-label="Sort companies">
+        <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="alpha">A–Z</button>
+        <button type="button" class="btn-secondary dir-sort-btn" data-sort="mcap">Market-cap order</button>
+      </div>
+    </div>
+
+    <ul class="dir-grid" id="dir-list">
     <li><a href="AAPL.html">Apple Inc. (AAPL)</a></li>
     <li><a href="MSFT.html">Microsoft Corporation (MSFT)</a></li>
     <li><a href="NVDA.html">NVIDIA Corporation (NVDA)</a></li>
@@ -181,7 +218,66 @@
     <li><a href="MO.html">Altria Group, Inc. (MO)</a></li>
     <li><a href="CRWV.html">CoreWeave, Inc. (CRWV)</a></li>
     <li><a href="NBIS.html">Nebius Group N.V. (NBIS)</a></li>
-  </ul>
-</main>
+    </ul>
+    <p class="meta" id="dir-empty" hidden>No matching companies found. Try another name or ticker symbol.</p>
+  </main>
+
+  <footer>
+    <p>Educational demo, not investment advice. <a href="../">Return to Earnings Ledger home</a>.</p>
+  </footer>
+</div>
+<script>
+const COMPANIES = [{"ticker": "AAPL", "name": "Apple Inc."}, {"ticker": "MSFT", "name": "Microsoft Corporation"}, {"ticker": "NVDA", "name": "NVIDIA Corporation"}, {"ticker": "GOOGL", "name": "Alphabet Inc."}, {"ticker": "AMZN", "name": "Amazon.com, Inc."}, {"ticker": "META", "name": "Meta Platforms, Inc."}, {"ticker": "AVGO", "name": "Broadcom Inc."}, {"ticker": "TSLA", "name": "Tesla, Inc."}, {"ticker": "JPM", "name": "JPMorgan Chase & Co."}, {"ticker": "V", "name": "Visa Inc."}, {"ticker": "MA", "name": "Mastercard Incorporated"}, {"ticker": "NFLX", "name": "Netflix, Inc."}, {"ticker": "AMD", "name": "Advanced Micro Devices, Inc."}, {"ticker": "INTC", "name": "Intel Corporation"}, {"ticker": "CRM", "name": "Salesforce, Inc."}, {"ticker": "COST", "name": "Costco Wholesale Corporation"}, {"ticker": "LLY", "name": "Eli Lilly and Company"}, {"ticker": "WMT", "name": "Walmart Inc."}, {"ticker": "JNJ", "name": "Johnson & Johnson"}, {"ticker": "UNH", "name": "UnitedHealth Group Incorporated"}, {"ticker": "HD", "name": "The Home Depot, Inc."}, {"ticker": "PG", "name": "The Procter & Gamble Company"}, {"ticker": "BAC", "name": "Bank of America Corporation"}, {"ticker": "XOM", "name": "Exxon Mobil Corporation"}, {"ticker": "CVX", "name": "Chevron Corporation"}, {"ticker": "ABBV", "name": "AbbVie Inc."}, {"ticker": "KO", "name": "The Coca-Cola Company"}, {"ticker": "PEP", "name": "PepsiCo, Inc."}, {"ticker": "MRK", "name": "Merck & Co., Inc."}, {"ticker": "TMO", "name": "Thermo Fisher Scientific Inc."}, {"ticker": "CSCO", "name": "Cisco Systems, Inc."}, {"ticker": "ACN", "name": "Accenture plc"}, {"ticker": "ADBE", "name": "Adobe Inc."}, {"ticker": "QCOM", "name": "QUALCOMM Incorporated"}, {"ticker": "TXN", "name": "Texas Instruments Incorporated"}, {"ticker": "HON", "name": "Honeywell International Inc."}, {"ticker": "AMGN", "name": "Amgen Inc."}, {"ticker": "ISRG", "name": "Intuitive Surgical, Inc."}, {"ticker": "MDLZ", "name": "Mondelez International, Inc."}, {"ticker": "AMAT", "name": "Applied Materials, Inc."}, {"ticker": "PANW", "name": "Palo Alto Networks, Inc."}, {"ticker": "LRCX", "name": "Lam Research Corporation"}, {"ticker": "MU", "name": "Micron Technology, Inc."}, {"ticker": "KLAC", "name": "KLA Corporation"}, {"ticker": "SNPS", "name": "Synopsys, Inc."}, {"ticker": "CDNS", "name": "Cadence Design Systems, Inc."}, {"ticker": "MELI", "name": "MercadoLibre, Inc."}, {"ticker": "HOOD", "name": "Robinhood Markets, Inc."}, {"ticker": "PLTR", "name": "Palantir Technologies Inc."}, {"ticker": "COIN", "name": "Coinbase Global, Inc."}, {"ticker": "UBER", "name": "Uber Technologies, Inc."}, {"ticker": "ABNB", "name": "Airbnb, Inc."}, {"ticker": "SPOT", "name": "Spotify Technology S.A."}, {"ticker": "GS", "name": "The Goldman Sachs Group, Inc."}, {"ticker": "MS", "name": "Morgan Stanley"}, {"ticker": "WFC", "name": "Wells Fargo & Company"}, {"ticker": "DIS", "name": "The Walt Disney Company"}, {"ticker": "NKE", "name": "NIKE, Inc."}, {"ticker": "MCD", "name": "McDonald's Corporation"}, {"ticker": "SBUX", "name": "Starbucks Corporation"}, {"ticker": "CAT", "name": "Caterpillar Inc."}, {"ticker": "ORCL", "name": "Oracle Corporation"}, {"ticker": "NOW", "name": "ServiceNow, Inc."}, {"ticker": "INTU", "name": "Intuit Inc."}, {"ticker": "GE", "name": "GE Aerospace"}, {"ticker": "BA", "name": "The Boeing Company"}, {"ticker": "RTX", "name": "RTX Corporation"}, {"ticker": "LMT", "name": "Lockheed Martin Corporation"}, {"ticker": "GD", "name": "General Dynamics Corporation"}, {"ticker": "NOC", "name": "Northrop Grumman Corporation"}, {"ticker": "DE", "name": "Deere & Company"}, {"ticker": "LOW", "name": "Lowe's Companies, Inc."}, {"ticker": "TGT", "name": "Target Corporation"}, {"ticker": "F", "name": "Ford Motor Company"}, {"ticker": "GM", "name": "General Motors Company"}, {"ticker": "AXP", "name": "American Express Company"}, {"ticker": "SCHW", "name": "The Charles Schwab Corporation"}, {"ticker": "BLK", "name": "BlackRock, Inc."}, {"ticker": "SPGI", "name": "S&P Global Inc."}, {"ticker": "MCO", "name": "Moody's Corporation"}, {"ticker": "CME", "name": "CME Group Inc."}, {"ticker": "ICE", "name": "Intercontinental Exchange, Inc."}, {"ticker": "COF", "name": "Capital One Financial Corporation"}, {"ticker": "USB", "name": "U.S. Bancorp"}, {"ticker": "PNC", "name": "The PNC Financial Services Group, Inc."}, {"ticker": "BK", "name": "The Bank of New York Mellon Corporation"}, {"ticker": "SYK", "name": "Stryker Corporation"}, {"ticker": "ZTS", "name": "Zoetis Inc."}, {"ticker": "GILD", "name": "Gilead Sciences, Inc."}, {"ticker": "REGN", "name": "Regeneron Pharmaceuticals, Inc."}, {"ticker": "VRTX", "name": "Vertex Pharmaceuticals Incorporated"}, {"ticker": "PFE", "name": "Pfizer Inc."}, {"ticker": "BMY", "name": "Bristol Myers Squibb Company"}, {"ticker": "ABT", "name": "Abbott Laboratories"}, {"ticker": "DHR", "name": "Danaher Corporation"}, {"ticker": "UNP", "name": "Union Pacific Corporation"}, {"ticker": "DASH", "name": "DoorDash, Inc."}, {"ticker": "CRWD", "name": "CrowdStrike Holdings, Inc."}, {"ticker": "SNOW", "name": "Snowflake Inc."}, {"ticker": "NET", "name": "Cloudflare, Inc."}, {"ticker": "DDOG", "name": "Datadog, Inc."}, {"ticker": "RBLX", "name": "Roblox Corporation"}, {"ticker": "MAR", "name": "Marriott International, Inc."}, {"ticker": "HLT", "name": "Hilton Worldwide Holdings Inc."}, {"ticker": "CMG", "name": "Chipotle Mexican Grill, Inc."}, {"ticker": "KR", "name": "The Kroger Co."}, {"ticker": "NEE", "name": "NextEra Energy, Inc."}, {"ticker": "SO", "name": "The Southern Company"}, {"ticker": "DUK", "name": "Duke Energy Corporation"}, {"ticker": "APP", "name": "AppLovin Corporation"}, {"ticker": "BROS", "name": "Dutch Bros Inc."}, {"ticker": "RDDT", "name": "Reddit, Inc."}, {"ticker": "SOFI", "name": "SoFi Technologies, Inc."}, {"ticker": "DKNG", "name": "DraftKings Inc."}, {"ticker": "AFRM", "name": "Affirm Holdings, Inc."}, {"ticker": "CVNA", "name": "Carvana Co."}, {"ticker": "DUOL", "name": "Duolingo, Inc."}, {"ticker": "TOST", "name": "Toast, Inc."}, {"ticker": "XYZ", "name": "Block, Inc."}, {"ticker": "PYPL", "name": "PayPal Holdings, Inc."}, {"ticker": "WING", "name": "Wingstop Inc."}, {"ticker": "SHAK", "name": "Shake Shack Inc."}, {"ticker": "CAVA", "name": "CAVA Group, Inc."}, {"ticker": "SG", "name": "Sweetgreen, Inc."}, {"ticker": "ELF", "name": "e.l.f. Beauty, Inc."}, {"ticker": "CROX", "name": "Crocs, Inc."}, {"ticker": "DECK", "name": "Deckers Outdoor Corporation"}, {"ticker": "AXON", "name": "Axon Enterprise, Inc."}, {"ticker": "APH", "name": "Amphenol Corporation"}, {"ticker": "HIMS", "name": "Hims & Hers Health, Inc."}, {"ticker": "UPST", "name": "Upstart Holdings, Inc."}, {"ticker": "U", "name": "Unity Software Inc."}, {"ticker": "FICO", "name": "Fair Isaac Corporation"}, {"ticker": "MSCI", "name": "MSCI Inc."}, {"ticker": "FTNT", "name": "Fortinet, Inc."}, {"ticker": "ROKU", "name": "Roku, Inc."}, {"ticker": "LYFT", "name": "Lyft, Inc."}, {"ticker": "RIVN", "name": "Rivian Automotive, Inc."}, {"ticker": "DOCU", "name": "DocuSign, Inc."}, {"ticker": "ZM", "name": "Zoom Communications, Inc."}, {"ticker": "DAL", "name": "Delta Air Lines, Inc."}, {"ticker": "UAL", "name": "United Airlines Holdings, Inc."}, {"ticker": "LUV", "name": "Southwest Airlines Co."}, {"ticker": "H", "name": "Hyatt Hotels Corporation"}, {"ticker": "KDP", "name": "Keurig Dr Pepper Inc."}, {"ticker": "HSY", "name": "The Hershey Company"}, {"ticker": "CL", "name": "Colgate-Palmolive Company"}, {"ticker": "KMB", "name": "Kimberly-Clark Corporation"}, {"ticker": "SYY", "name": "Sysco Corporation"}, {"ticker": "VEEV", "name": "Veeva Systems Inc."}, {"ticker": "HUBS", "name": "HubSpot, Inc."}, {"ticker": "TYL", "name": "Tyler Technologies, Inc."}, {"ticker": "CEG", "name": "Constellation Energy Corporation"}, {"ticker": "VST", "name": "Vistra Corporation"}, {"ticker": "AAL", "name": "American Airlines Group Inc."}, {"ticker": "GIS", "name": "General Mills, Inc."}, {"ticker": "APO", "name": "Apollo Global Management, Inc."}, {"ticker": "BX", "name": "Blackstone Inc."}, {"ticker": "KKR", "name": "KKR & Co. Inc."}, {"ticker": "ARES", "name": "Ares Management Corporation"}, {"ticker": "SIRI", "name": "Sirius XM Holdings Inc."}, {"ticker": "LCID", "name": "Lucid Group, Inc."}, {"ticker": "SNAP", "name": "Snap Inc."}, {"ticker": "SEZL", "name": "Sezzle Inc."}, {"ticker": "CRDO", "name": "Credo Technology Group Holding Ltd"}, {"ticker": "IREN", "name": "IREN Ltd"}, {"ticker": "MO", "name": "Altria Group, Inc."}, {"ticker": "CRWV", "name": "CoreWeave, Inc."}, {"ticker": "NBIS", "name": "Nebius Group N.V."}];
+const COLORS = ["#2563eb","#0d9488","#7c3aed","#d97706","#db2777","#059669","#4f46e5","#0284c7"];
+function colorFor(t) {
+  let h = 0;
+  for (let i = 0; i < t.length; i++) h = ((h << 5) - h) + t.charCodeAt(i);
+  return COLORS[Math.abs(h) % COLORS.length];
+}
+function esc(s) {
+  return String(s || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+let sortMode = "alpha";
+const listEl = document.getElementById("dir-list");
+const countEl = document.getElementById("dir-count");
+const emptyEl = document.getElementById("dir-empty");
+const filterEl = document.getElementById("dir-filter");
+
+function render() {
+  const q = (filterEl.value || "").trim().toLowerCase();
+  let rows = COMPANIES.filter((c) => !q || c.name.toLowerCase().includes(q) || c.ticker.toLowerCase().includes(q));
+  if (sortMode === "alpha") rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
+  countEl.textContent = rows.length + (rows.length === 1 ? " company" : " companies");
+  emptyEl.hidden = rows.length > 0;
+  listEl.innerHTML = rows.map((c) =>
+    `<li><a class="dir-card" href="${encodeURIComponent(c.ticker)}.html">` +
+    `<span class="logo-initials logo-dir" style="background:${colorFor(c.ticker)}" aria-hidden="true">${esc(c.ticker.slice(0, 2))}</span>` +
+    `<span class="dir-card-meta"><span class="dir-card-ticker">${esc(c.ticker)}</span><span class="dir-card-name">${esc(c.name)}</span></span>` +
+    `</a></li>`
+  ).join("");
+}
+filterEl.addEventListener("input", render);
+document.querySelectorAll(".dir-sort-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    sortMode = btn.dataset.sort;
+    document.querySelectorAll(".dir-sort-btn").forEach((b) => b.classList.toggle("is-active", b === btn));
+    render();
+  });
+});
+
+function syncThemeBtn() {
+  const btn = document.getElementById("theme-toggle");
+  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if (btn) btn.textContent = cur === "dark" ? "Light mode" : "Dark mode";
+}
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("ame_theme", next); } catch {}
+  syncThemeBtn();
+});
+syncThemeBtn();
+render();
+</script>
 </body>
 </html>

@@ -3,23 +3,78 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>American Airlines Group Inc. (AAL) — Earnings Ledger</title>
-<meta property="og:title" content="AAL — American Airlines Group Inc. | Earnings Ledger">
-<meta property="og:description" content="Verified earnings briefings for American Airlines Group Inc. (AAL) — every number traces to an SEC filing.">
+<title>American Airlines Group Inc (AAL) — Earnings Ledger</title>
+<meta name="description" content="Verified earnings briefing for American Airlines Group Inc (AAL): SEC filing revenue, margins, and EPS independently re-checked by the Critic agent.">
+<meta property="og:title" content="AAL — American Airlines Group Inc | Earnings Ledger">
+<meta property="og:description" content="Verified earnings briefings for American Airlines Group Inc (AAL) — every number traces to an SEC filing.">
 <meta property="og:url" content="https://earningsbrief.pages.dev/companies/AAL.html">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
-<link rel="stylesheet" href="../styles.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218a">
+<link rel="icon" type="image/svg+xml" href="../favicon.svg">
 </head>
 <body>
-<main class="container">
-  <h1>American Airlines Group Inc. (AAL)</h1>
-  <p>Ticker: AAL. Company: American Airlines Group Inc..</p>
-  <p>Get the latest earnings briefing for American Airlines Group Inc. (AAL): verified
-  revenue, margins, and earnings-per-share from SEC filings, checked
-  by the Critic agent before the story is written. US large-cap,
-  most recent reported quarter.</p>
-  <p><a href="../index.html">Back to Earnings Ledger</a></p>
-</main>
+<div class="shell">
+  <nav class="top-nav" aria-label="Primary navigation">
+    <a class="top-nav-brand" href="../">
+      <span class="top-nav-dot" aria-hidden="true"></span>
+      <span>Earnings Ledger</span>
+    </a>
+    <div class="top-nav-links">
+      <a href="../" class="top-nav-link">Home</a>
+      <a href="./" class="top-nav-link is-active">Companies</a>
+      <a href="../#glossary-list" class="top-nav-link">Glossary</a>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle">Dark mode</button>
+    </div>
+  </nav>
+
+  <main class="card">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+      <a href="../">Home</a>
+      <span aria-hidden="true">/</span>
+      <a href="./">Companies</a>
+      <span aria-hidden="true">/</span>
+      <span>AAL</span>
+    </nav>
+
+    <div class="company-hero">
+      <span class="logo-initials logo-dir" style="background:#2563eb" aria-hidden="true">AA</span>
+      <div>
+        <h1>American Airlines Group Inc (AAL)</h1>
+        <p class="meta" style="margin:2px 0 0">Ticker: AAL · Company: American Airlines Group Inc</p>
+      </div>
+    </div>
+
+    <p class="body-text">Launch a verified earnings briefing for American Airlines Group Inc (AAL). Four agents pull the latest SEC filing, compute growth and margins, independently re-check every figure, and publish the narrative only after the Critic passes.</p>
+
+    <div class="company-actions">
+      <a class="btn-primary" style="text-decoration:none;display:inline-flex;align-items:center;" href="../index.html?ticker=AAL">Run AAL briefing</a>
+      <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="../index.html?sample=AAL">Preview sample layout</a>
+      <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="./">Back to company directory</a>
+    </div>
+  </main>
+
+  <footer>
+    <p>Educational demo, not investment advice. No buy, sell, or hold recommendations or price targets.</p>
+  </footer>
+</div>
+<script>
+function syncThemeBtn() {
+  const btn = document.getElementById("theme-toggle");
+  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if (btn) btn.textContent = cur === "dark" ? "Light mode" : "Dark mode";
+}
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("ame_theme", next); } catch {}
+  syncThemeBtn();
+});
+syncThemeBtn();
+</script>
 </body>
 </html>
