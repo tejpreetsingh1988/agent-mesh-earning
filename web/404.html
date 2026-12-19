@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found — Earnings Ledger</title>
+<meta name="description" content="That page does not exist on Earnings Ledger. Search for a company ticker or browse the company directory.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" id="theme-color" content="#ffffff">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#09090b":"#ffffff");}catch(e){}</script>
+<link rel="stylesheet" href="/styles.css?v=20261218h">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=820f2337">
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
+<div class="shell">
+  <nav class="top-nav" aria-label="Primary navigation">
+    <a class="top-nav-brand" href="/">
+      <span class="top-nav-dot" aria-hidden="true"></span>
+      <span>Earnings Ledger</span>
+    </a>
+    <div class="top-nav-links">
+      <a href="/" class="top-nav-link">Home</a>
+      <a href="/companies/" class="top-nav-link">Companies</a>
+      <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="false">Dark mode</button>
+    </div>
+  </nav>
+
+  <main class="card" id="main-content" tabindex="-1">
+    <h1>Page not found</h1>
+    <p class="body-text">That page does not exist — it may have moved, or the ticker may be mistyped (tickers are uppercase, e.g. MSFT). Search for a company or browse the directory.</p>
+    <form action="/" method="get" role="search">
+      <label for="ticker-search">Company ticker</label>
+      <input id="ticker-search" class="dir-search" type="search" name="ticker" placeholder="e.g. MSFT" pattern="[A-Za-z.\-]{1,10}" title="1–10 letters, dots, or hyphens (e.g. MSFT)" autocomplete="off" required>
+      <button type="submit" class="btn-primary">Run briefing</button>
+    </form>
+    <div class="company-actions">
+      <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="/">Earnings Ledger home</a>
+      <a class="btn-secondary" style="text-decoration:none;display:inline-flex;align-items:center;" href="/companies/">Browse the company directory</a>
+    </div>
+  </main>
+
+  <footer>
+    <p>Educational demo, not investment advice. No buy, sell, or hold recommendations or price targets.</p>
+  </footer>
+</div>
+<script>
+function syncThemeBtn() {
+  const btn = document.getElementById("theme-toggle");
+  const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+  if (btn) { btn.textContent = cur === "dark" ? "Light mode" : "Dark mode"; btn.setAttribute("aria-pressed", String(cur === "dark")); }
+  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#09090b" : "#ffffff");
+}
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem("ame_theme", next); } catch {}
+  syncThemeBtn();
+});
+syncThemeBtn();
+</script>
+</body>
+</html>

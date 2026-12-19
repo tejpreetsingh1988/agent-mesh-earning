@@ -11,14 +11,17 @@
 <link rel="canonical" href="https://earningsbrief.pages.dev/companies/">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary">
+<meta name="theme-color" id="theme-color" content="#ffffff">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="../styles.css?v=20261218g">
+<script>try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.setAttribute("content",t==="dark"?"#09090b":"#ffffff");}catch(e){}</script>
+<link rel="stylesheet" href="../styles.css?v=20261218h">
 <link rel="icon" type="image/svg+xml" href="../favicon.svg?v=820f2337">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Companies","item":"https://earningsbrief.pages.dev/companies/"}]}</script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <div class="shell">
   <nav class="top-nav" aria-label="Primary navigation">
     <a class="top-nav-brand" href="../">
@@ -33,192 +36,193 @@
     </div>
   </nav>
 
-  <main class="card">
+  <main class="card" id="main-content" tabindex="-1">
     <div class="card-head">
       <h1 style="margin:0;font-size:1.75rem;">Company directory</h1>
       <span class="tag tag-blue" id="dir-count" role="status" aria-live="polite">169 companies</span>
     </div>
-    <p class="body-text">US large-cap companies available for verified earnings briefings. Filter by name or ticker, or switch between alphabetical and market-cap order.</p>
+    <p class="body-text">US large-cap companies available for verified earnings briefings. Filter by name or ticker, or switch between alphabetical and largest-first directory order.</p>
 
     <div class="dir-toolbar">
       <label for="dir-filter" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;">Filter companies by name or ticker</label>
       <input id="dir-filter" class="dir-search" type="search" placeholder="Filter by company name or ticker (e.g. Apple, NVDA)..." autocomplete="off">
       <div class="dir-sort-group" role="group" aria-label="Sort companies">
-        <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="alpha" aria-pressed="true">A–Z</button>
-        <button type="button" class="btn-secondary dir-sort-btn" data-sort="mcap" aria-pressed="false">Market-cap order</button>
+        <button type="button" class="btn-secondary dir-sort-btn" data-sort="alpha" aria-pressed="false">A–Z</button>
+        <button type="button" class="btn-secondary dir-sort-btn is-active" data-sort="mcap" aria-pressed="true">Largest first (directory order)</button>
       </div>
     </div>
 
+    <p class="meta" id="dir-order-note">“Largest first” is a static directory order, not live market capitalization.</p>
     <ul class="dir-grid" id="dir-list">
-    <li><a href="AAPL.html">Apple Inc. (AAPL)</a></li>
-    <li><a href="MSFT.html">Microsoft Corporation (MSFT)</a></li>
-    <li><a href="NVDA.html">NVIDIA Corporation (NVDA)</a></li>
-    <li><a href="GOOGL.html">Alphabet Inc. (GOOGL)</a></li>
-    <li><a href="AMZN.html">Amazon.com, Inc. (AMZN)</a></li>
-    <li><a href="META.html">Meta Platforms, Inc. (META)</a></li>
-    <li><a href="AVGO.html">Broadcom Inc. (AVGO)</a></li>
-    <li><a href="TSLA.html">Tesla, Inc. (TSLA)</a></li>
-    <li><a href="JPM.html">JPMorgan Chase & Co. (JPM)</a></li>
-    <li><a href="V.html">Visa Inc. (V)</a></li>
-    <li><a href="MA.html">Mastercard Incorporated (MA)</a></li>
-    <li><a href="NFLX.html">Netflix, Inc. (NFLX)</a></li>
-    <li><a href="AMD.html">Advanced Micro Devices, Inc. (AMD)</a></li>
-    <li><a href="INTC.html">Intel Corporation (INTC)</a></li>
-    <li><a href="CRM.html">Salesforce, Inc. (CRM)</a></li>
-    <li><a href="COST.html">Costco Wholesale Corporation (COST)</a></li>
-    <li><a href="LLY.html">Eli Lilly and Company (LLY)</a></li>
-    <li><a href="WMT.html">Walmart Inc. (WMT)</a></li>
-    <li><a href="JNJ.html">Johnson & Johnson (JNJ)</a></li>
-    <li><a href="UNH.html">UnitedHealth Group Incorporated (UNH)</a></li>
-    <li><a href="HD.html">The Home Depot, Inc. (HD)</a></li>
-    <li><a href="PG.html">The Procter & Gamble Company (PG)</a></li>
-    <li><a href="BAC.html">Bank of America Corporation (BAC)</a></li>
-    <li><a href="XOM.html">Exxon Mobil Corporation (XOM)</a></li>
-    <li><a href="CVX.html">Chevron Corporation (CVX)</a></li>
-    <li><a href="ABBV.html">AbbVie Inc. (ABBV)</a></li>
-    <li><a href="KO.html">The Coca-Cola Company (KO)</a></li>
-    <li><a href="PEP.html">PepsiCo, Inc. (PEP)</a></li>
-    <li><a href="MRK.html">Merck & Co., Inc. (MRK)</a></li>
-    <li><a href="TMO.html">Thermo Fisher Scientific Inc. (TMO)</a></li>
-    <li><a href="CSCO.html">Cisco Systems, Inc. (CSCO)</a></li>
-    <li><a href="ACN.html">Accenture plc (ACN)</a></li>
-    <li><a href="ADBE.html">Adobe Inc. (ADBE)</a></li>
-    <li><a href="QCOM.html">QUALCOMM Incorporated (QCOM)</a></li>
-    <li><a href="TXN.html">Texas Instruments Incorporated (TXN)</a></li>
-    <li><a href="HON.html">Honeywell International Inc. (HON)</a></li>
-    <li><a href="AMGN.html">Amgen Inc. (AMGN)</a></li>
-    <li><a href="ISRG.html">Intuitive Surgical, Inc. (ISRG)</a></li>
-    <li><a href="MDLZ.html">Mondelez International, Inc. (MDLZ)</a></li>
-    <li><a href="AMAT.html">Applied Materials, Inc. (AMAT)</a></li>
-    <li><a href="PANW.html">Palo Alto Networks, Inc. (PANW)</a></li>
-    <li><a href="LRCX.html">Lam Research Corporation (LRCX)</a></li>
-    <li><a href="MU.html">Micron Technology, Inc. (MU)</a></li>
-    <li><a href="KLAC.html">KLA Corporation (KLAC)</a></li>
-    <li><a href="SNPS.html">Synopsys, Inc. (SNPS)</a></li>
-    <li><a href="CDNS.html">Cadence Design Systems, Inc. (CDNS)</a></li>
-    <li><a href="MELI.html">MercadoLibre, Inc. (MELI)</a></li>
-    <li><a href="HOOD.html">Robinhood Markets, Inc. (HOOD)</a></li>
-    <li><a href="PLTR.html">Palantir Technologies Inc. (PLTR)</a></li>
-    <li><a href="COIN.html">Coinbase Global, Inc. (COIN)</a></li>
-    <li><a href="UBER.html">Uber Technologies, Inc. (UBER)</a></li>
-    <li><a href="ABNB.html">Airbnb, Inc. (ABNB)</a></li>
-    <li><a href="SPOT.html">Spotify Technology S.A. (SPOT)</a></li>
-    <li><a href="GS.html">The Goldman Sachs Group, Inc. (GS)</a></li>
-    <li><a href="MS.html">Morgan Stanley (MS)</a></li>
-    <li><a href="WFC.html">Wells Fargo & Company (WFC)</a></li>
-    <li><a href="DIS.html">The Walt Disney Company (DIS)</a></li>
-    <li><a href="NKE.html">NIKE, Inc. (NKE)</a></li>
-    <li><a href="MCD.html">McDonald's Corporation (MCD)</a></li>
-    <li><a href="SBUX.html">Starbucks Corporation (SBUX)</a></li>
-    <li><a href="CAT.html">Caterpillar Inc. (CAT)</a></li>
-    <li><a href="ORCL.html">Oracle Corporation (ORCL)</a></li>
-    <li><a href="NOW.html">ServiceNow, Inc. (NOW)</a></li>
-    <li><a href="INTU.html">Intuit Inc. (INTU)</a></li>
-    <li><a href="GE.html">GE Aerospace (GE)</a></li>
-    <li><a href="BA.html">The Boeing Company (BA)</a></li>
-    <li><a href="RTX.html">RTX Corporation (RTX)</a></li>
-    <li><a href="LMT.html">Lockheed Martin Corporation (LMT)</a></li>
-    <li><a href="GD.html">General Dynamics Corporation (GD)</a></li>
-    <li><a href="NOC.html">Northrop Grumman Corporation (NOC)</a></li>
-    <li><a href="DE.html">Deere & Company (DE)</a></li>
-    <li><a href="LOW.html">Lowe's Companies, Inc. (LOW)</a></li>
-    <li><a href="TGT.html">Target Corporation (TGT)</a></li>
-    <li><a href="F.html">Ford Motor Company (F)</a></li>
-    <li><a href="GM.html">General Motors Company (GM)</a></li>
-    <li><a href="AXP.html">American Express Company (AXP)</a></li>
-    <li><a href="SCHW.html">The Charles Schwab Corporation (SCHW)</a></li>
-    <li><a href="BLK.html">BlackRock, Inc. (BLK)</a></li>
-    <li><a href="SPGI.html">S&P Global Inc. (SPGI)</a></li>
-    <li><a href="MCO.html">Moody's Corporation (MCO)</a></li>
-    <li><a href="CME.html">CME Group Inc. (CME)</a></li>
-    <li><a href="ICE.html">Intercontinental Exchange, Inc. (ICE)</a></li>
-    <li><a href="COF.html">Capital One Financial Corporation (COF)</a></li>
-    <li><a href="USB.html">U.S. Bancorp (USB)</a></li>
-    <li><a href="PNC.html">The PNC Financial Services Group, Inc. (PNC)</a></li>
-    <li><a href="BK.html">The Bank of New York Mellon Corporation (BK)</a></li>
-    <li><a href="SYK.html">Stryker Corporation (SYK)</a></li>
-    <li><a href="ZTS.html">Zoetis Inc. (ZTS)</a></li>
-    <li><a href="GILD.html">Gilead Sciences, Inc. (GILD)</a></li>
-    <li><a href="REGN.html">Regeneron Pharmaceuticals, Inc. (REGN)</a></li>
-    <li><a href="VRTX.html">Vertex Pharmaceuticals Incorporated (VRTX)</a></li>
-    <li><a href="PFE.html">Pfizer Inc. (PFE)</a></li>
-    <li><a href="BMY.html">Bristol Myers Squibb Company (BMY)</a></li>
-    <li><a href="ABT.html">Abbott Laboratories (ABT)</a></li>
-    <li><a href="DHR.html">Danaher Corporation (DHR)</a></li>
-    <li><a href="UNP.html">Union Pacific Corporation (UNP)</a></li>
-    <li><a href="DASH.html">DoorDash, Inc. (DASH)</a></li>
-    <li><a href="CRWD.html">CrowdStrike Holdings, Inc. (CRWD)</a></li>
-    <li><a href="SNOW.html">Snowflake Inc. (SNOW)</a></li>
-    <li><a href="NET.html">Cloudflare, Inc. (NET)</a></li>
-    <li><a href="DDOG.html">Datadog, Inc. (DDOG)</a></li>
-    <li><a href="RBLX.html">Roblox Corporation (RBLX)</a></li>
-    <li><a href="MAR.html">Marriott International, Inc. (MAR)</a></li>
-    <li><a href="HLT.html">Hilton Worldwide Holdings Inc. (HLT)</a></li>
-    <li><a href="CMG.html">Chipotle Mexican Grill, Inc. (CMG)</a></li>
-    <li><a href="KR.html">The Kroger Co. (KR)</a></li>
-    <li><a href="NEE.html">NextEra Energy, Inc. (NEE)</a></li>
-    <li><a href="SO.html">The Southern Company (SO)</a></li>
-    <li><a href="DUK.html">Duke Energy Corporation (DUK)</a></li>
-    <li><a href="APP.html">AppLovin Corporation (APP)</a></li>
-    <li><a href="BROS.html">Dutch Bros Inc. (BROS)</a></li>
-    <li><a href="RDDT.html">Reddit, Inc. (RDDT)</a></li>
-    <li><a href="SOFI.html">SoFi Technologies, Inc. (SOFI)</a></li>
-    <li><a href="DKNG.html">DraftKings Inc. (DKNG)</a></li>
-    <li><a href="AFRM.html">Affirm Holdings, Inc. (AFRM)</a></li>
-    <li><a href="CVNA.html">Carvana Co. (CVNA)</a></li>
-    <li><a href="DUOL.html">Duolingo, Inc. (DUOL)</a></li>
-    <li><a href="TOST.html">Toast, Inc. (TOST)</a></li>
-    <li><a href="XYZ.html">Block, Inc. (XYZ)</a></li>
-    <li><a href="PYPL.html">PayPal Holdings, Inc. (PYPL)</a></li>
-    <li><a href="WING.html">Wingstop Inc. (WING)</a></li>
-    <li><a href="SHAK.html">Shake Shack Inc. (SHAK)</a></li>
-    <li><a href="CAVA.html">CAVA Group, Inc. (CAVA)</a></li>
-    <li><a href="SG.html">Sweetgreen, Inc. (SG)</a></li>
-    <li><a href="ELF.html">e.l.f. Beauty, Inc. (ELF)</a></li>
-    <li><a href="CROX.html">Crocs, Inc. (CROX)</a></li>
-    <li><a href="DECK.html">Deckers Outdoor Corporation (DECK)</a></li>
-    <li><a href="AXON.html">Axon Enterprise, Inc. (AXON)</a></li>
-    <li><a href="APH.html">Amphenol Corporation (APH)</a></li>
-    <li><a href="HIMS.html">Hims & Hers Health, Inc. (HIMS)</a></li>
-    <li><a href="UPST.html">Upstart Holdings, Inc. (UPST)</a></li>
-    <li><a href="U.html">Unity Software Inc. (U)</a></li>
-    <li><a href="FICO.html">Fair Isaac Corporation (FICO)</a></li>
-    <li><a href="MSCI.html">MSCI Inc. (MSCI)</a></li>
-    <li><a href="FTNT.html">Fortinet, Inc. (FTNT)</a></li>
-    <li><a href="ROKU.html">Roku, Inc. (ROKU)</a></li>
-    <li><a href="LYFT.html">Lyft, Inc. (LYFT)</a></li>
-    <li><a href="RIVN.html">Rivian Automotive, Inc. (RIVN)</a></li>
-    <li><a href="DOCU.html">DocuSign, Inc. (DOCU)</a></li>
-    <li><a href="ZM.html">Zoom Communications, Inc. (ZM)</a></li>
-    <li><a href="DAL.html">Delta Air Lines, Inc. (DAL)</a></li>
-    <li><a href="UAL.html">United Airlines Holdings, Inc. (UAL)</a></li>
-    <li><a href="LUV.html">Southwest Airlines Co. (LUV)</a></li>
-    <li><a href="H.html">Hyatt Hotels Corporation (H)</a></li>
-    <li><a href="KDP.html">Keurig Dr Pepper Inc. (KDP)</a></li>
-    <li><a href="HSY.html">The Hershey Company (HSY)</a></li>
-    <li><a href="CL.html">Colgate-Palmolive Company (CL)</a></li>
-    <li><a href="KMB.html">Kimberly-Clark Corporation (KMB)</a></li>
-    <li><a href="SYY.html">Sysco Corporation (SYY)</a></li>
-    <li><a href="VEEV.html">Veeva Systems Inc. (VEEV)</a></li>
-    <li><a href="HUBS.html">HubSpot, Inc. (HUBS)</a></li>
-    <li><a href="TYL.html">Tyler Technologies, Inc. (TYL)</a></li>
-    <li><a href="CEG.html">Constellation Energy Corporation (CEG)</a></li>
-    <li><a href="VST.html">Vistra Corporation (VST)</a></li>
-    <li><a href="AAL.html">American Airlines Group Inc. (AAL)</a></li>
-    <li><a href="GIS.html">General Mills, Inc. (GIS)</a></li>
-    <li><a href="APO.html">Apollo Global Management, Inc. (APO)</a></li>
-    <li><a href="BX.html">Blackstone Inc. (BX)</a></li>
-    <li><a href="KKR.html">KKR & Co. Inc. (KKR)</a></li>
-    <li><a href="ARES.html">Ares Management Corporation (ARES)</a></li>
-    <li><a href="SIRI.html">Sirius XM Holdings Inc. (SIRI)</a></li>
-    <li><a href="LCID.html">Lucid Group, Inc. (LCID)</a></li>
-    <li><a href="SNAP.html">Snap Inc. (SNAP)</a></li>
-    <li><a href="SEZL.html">Sezzle Inc. (SEZL)</a></li>
-    <li><a href="CRDO.html">Credo Technology Group Holding Ltd (CRDO)</a></li>
-    <li><a href="IREN.html">IREN Ltd (IREN)</a></li>
-    <li><a href="MO.html">Altria Group, Inc. (MO)</a></li>
-    <li><a href="CRWV.html">CoreWeave, Inc. (CRWV)</a></li>
-    <li><a href="NBIS.html">Nebius Group N.V. (NBIS)</a></li>
+    <li><a href="AAPL" title="Apple Inc. (AAPL)">Apple Inc. (AAPL)</a></li>
+    <li><a href="MSFT" title="Microsoft Corporation (MSFT)">Microsoft Corporation (MSFT)</a></li>
+    <li><a href="NVDA" title="NVIDIA Corporation (NVDA)">NVIDIA Corporation (NVDA)</a></li>
+    <li><a href="GOOGL" title="Alphabet Inc. (GOOGL)">Alphabet Inc. (GOOGL)</a></li>
+    <li><a href="AMZN" title="Amazon.com, Inc. (AMZN)">Amazon.com, Inc. (AMZN)</a></li>
+    <li><a href="META" title="Meta Platforms, Inc. (META)">Meta Platforms, Inc. (META)</a></li>
+    <li><a href="AVGO" title="Broadcom Inc. (AVGO)">Broadcom Inc. (AVGO)</a></li>
+    <li><a href="TSLA" title="Tesla, Inc. (TSLA)">Tesla, Inc. (TSLA)</a></li>
+    <li><a href="JPM" title="JPMorgan Chase & Co. (JPM)">JPMorgan Chase & Co. (JPM)</a></li>
+    <li><a href="V" title="Visa Inc. (V)">Visa Inc. (V)</a></li>
+    <li><a href="MA" title="Mastercard Incorporated (MA)">Mastercard Incorporated (MA)</a></li>
+    <li><a href="NFLX" title="Netflix, Inc. (NFLX)">Netflix, Inc. (NFLX)</a></li>
+    <li><a href="AMD" title="Advanced Micro Devices, Inc. (AMD)">Advanced Micro Devices, Inc. (AMD)</a></li>
+    <li><a href="INTC" title="Intel Corporation (INTC)">Intel Corporation (INTC)</a></li>
+    <li><a href="CRM" title="Salesforce, Inc. (CRM)">Salesforce, Inc. (CRM)</a></li>
+    <li><a href="COST" title="Costco Wholesale Corporation (COST)">Costco Wholesale Corporation (COST)</a></li>
+    <li><a href="LLY" title="Eli Lilly and Company (LLY)">Eli Lilly and Company (LLY)</a></li>
+    <li><a href="WMT" title="Walmart Inc. (WMT)">Walmart Inc. (WMT)</a></li>
+    <li><a href="JNJ" title="Johnson & Johnson (JNJ)">Johnson & Johnson (JNJ)</a></li>
+    <li><a href="UNH" title="UnitedHealth Group Incorporated (UNH)">UnitedHealth Group Incorporated (UNH)</a></li>
+    <li><a href="HD" title="The Home Depot, Inc. (HD)">The Home Depot, Inc. (HD)</a></li>
+    <li><a href="PG" title="The Procter & Gamble Company (PG)">The Procter & Gamble Company (PG)</a></li>
+    <li><a href="BAC" title="Bank of America Corporation (BAC)">Bank of America Corporation (BAC)</a></li>
+    <li><a href="XOM" title="Exxon Mobil Corporation (XOM)">Exxon Mobil Corporation (XOM)</a></li>
+    <li><a href="CVX" title="Chevron Corporation (CVX)">Chevron Corporation (CVX)</a></li>
+    <li><a href="ABBV" title="AbbVie Inc. (ABBV)">AbbVie Inc. (ABBV)</a></li>
+    <li><a href="KO" title="The Coca-Cola Company (KO)">The Coca-Cola Company (KO)</a></li>
+    <li><a href="PEP" title="PepsiCo, Inc. (PEP)">PepsiCo, Inc. (PEP)</a></li>
+    <li><a href="MRK" title="Merck & Co., Inc. (MRK)">Merck & Co., Inc. (MRK)</a></li>
+    <li><a href="TMO" title="Thermo Fisher Scientific Inc. (TMO)">Thermo Fisher Scientific Inc. (TMO)</a></li>
+    <li><a href="CSCO" title="Cisco Systems, Inc. (CSCO)">Cisco Systems, Inc. (CSCO)</a></li>
+    <li><a href="ACN" title="Accenture plc (ACN)">Accenture plc (ACN)</a></li>
+    <li><a href="ADBE" title="Adobe Inc. (ADBE)">Adobe Inc. (ADBE)</a></li>
+    <li><a href="QCOM" title="QUALCOMM Incorporated (QCOM)">QUALCOMM Incorporated (QCOM)</a></li>
+    <li><a href="TXN" title="Texas Instruments Incorporated (TXN)">Texas Instruments Incorporated (TXN)</a></li>
+    <li><a href="HON" title="Honeywell International Inc. (HON)">Honeywell International Inc. (HON)</a></li>
+    <li><a href="AMGN" title="Amgen Inc. (AMGN)">Amgen Inc. (AMGN)</a></li>
+    <li><a href="ISRG" title="Intuitive Surgical, Inc. (ISRG)">Intuitive Surgical, Inc. (ISRG)</a></li>
+    <li><a href="MDLZ" title="Mondelez International, Inc. (MDLZ)">Mondelez International, Inc. (MDLZ)</a></li>
+    <li><a href="AMAT" title="Applied Materials, Inc. (AMAT)">Applied Materials, Inc. (AMAT)</a></li>
+    <li><a href="PANW" title="Palo Alto Networks, Inc. (PANW)">Palo Alto Networks, Inc. (PANW)</a></li>
+    <li><a href="LRCX" title="Lam Research Corporation (LRCX)">Lam Research Corporation (LRCX)</a></li>
+    <li><a href="MU" title="Micron Technology, Inc. (MU)">Micron Technology, Inc. (MU)</a></li>
+    <li><a href="KLAC" title="KLA Corporation (KLAC)">KLA Corporation (KLAC)</a></li>
+    <li><a href="SNPS" title="Synopsys, Inc. (SNPS)">Synopsys, Inc. (SNPS)</a></li>
+    <li><a href="CDNS" title="Cadence Design Systems, Inc. (CDNS)">Cadence Design Systems, Inc. (CDNS)</a></li>
+    <li><a href="MELI" title="MercadoLibre, Inc. (MELI)">MercadoLibre, Inc. (MELI)</a></li>
+    <li><a href="HOOD" title="Robinhood Markets, Inc. (HOOD)">Robinhood Markets, Inc. (HOOD)</a></li>
+    <li><a href="PLTR" title="Palantir Technologies Inc. (PLTR)">Palantir Technologies Inc. (PLTR)</a></li>
+    <li><a href="COIN" title="Coinbase Global, Inc. (COIN)">Coinbase Global, Inc. (COIN)</a></li>
+    <li><a href="UBER" title="Uber Technologies, Inc. (UBER)">Uber Technologies, Inc. (UBER)</a></li>
+    <li><a href="ABNB" title="Airbnb, Inc. (ABNB)">Airbnb, Inc. (ABNB)</a></li>
+    <li><a href="SPOT" title="Spotify Technology S.A. (SPOT)">Spotify Technology S.A. (SPOT)</a></li>
+    <li><a href="GS" title="The Goldman Sachs Group, Inc. (GS)">The Goldman Sachs Group, Inc. (GS)</a></li>
+    <li><a href="MS" title="Morgan Stanley (MS)">Morgan Stanley (MS)</a></li>
+    <li><a href="WFC" title="Wells Fargo & Company (WFC)">Wells Fargo & Company (WFC)</a></li>
+    <li><a href="DIS" title="The Walt Disney Company (DIS)">The Walt Disney Company (DIS)</a></li>
+    <li><a href="NKE" title="NIKE, Inc. (NKE)">NIKE, Inc. (NKE)</a></li>
+    <li><a href="MCD" title="McDonald's Corporation (MCD)">McDonald's Corporation (MCD)</a></li>
+    <li><a href="SBUX" title="Starbucks Corporation (SBUX)">Starbucks Corporation (SBUX)</a></li>
+    <li><a href="CAT" title="Caterpillar Inc. (CAT)">Caterpillar Inc. (CAT)</a></li>
+    <li><a href="ORCL" title="Oracle Corporation (ORCL)">Oracle Corporation (ORCL)</a></li>
+    <li><a href="NOW" title="ServiceNow, Inc. (NOW)">ServiceNow, Inc. (NOW)</a></li>
+    <li><a href="INTU" title="Intuit Inc. (INTU)">Intuit Inc. (INTU)</a></li>
+    <li><a href="GE" title="GE Aerospace (GE)">GE Aerospace (GE)</a></li>
+    <li><a href="BA" title="The Boeing Company (BA)">The Boeing Company (BA)</a></li>
+    <li><a href="RTX" title="RTX Corporation (RTX)">RTX Corporation (RTX)</a></li>
+    <li><a href="LMT" title="Lockheed Martin Corporation (LMT)">Lockheed Martin Corporation (LMT)</a></li>
+    <li><a href="GD" title="General Dynamics Corporation (GD)">General Dynamics Corporation (GD)</a></li>
+    <li><a href="NOC" title="Northrop Grumman Corporation (NOC)">Northrop Grumman Corporation (NOC)</a></li>
+    <li><a href="DE" title="Deere & Company (DE)">Deere & Company (DE)</a></li>
+    <li><a href="LOW" title="Lowe's Companies, Inc. (LOW)">Lowe's Companies, Inc. (LOW)</a></li>
+    <li><a href="TGT" title="Target Corporation (TGT)">Target Corporation (TGT)</a></li>
+    <li><a href="F" title="Ford Motor Company (F)">Ford Motor Company (F)</a></li>
+    <li><a href="GM" title="General Motors Company (GM)">General Motors Company (GM)</a></li>
+    <li><a href="AXP" title="American Express Company (AXP)">American Express Company (AXP)</a></li>
+    <li><a href="SCHW" title="The Charles Schwab Corporation (SCHW)">The Charles Schwab Corporation (SCHW)</a></li>
+    <li><a href="BLK" title="BlackRock, Inc. (BLK)">BlackRock, Inc. (BLK)</a></li>
+    <li><a href="SPGI" title="S&P Global Inc. (SPGI)">S&P Global Inc. (SPGI)</a></li>
+    <li><a href="MCO" title="Moody's Corporation (MCO)">Moody's Corporation (MCO)</a></li>
+    <li><a href="CME" title="CME Group Inc. (CME)">CME Group Inc. (CME)</a></li>
+    <li><a href="ICE" title="Intercontinental Exchange, Inc. (ICE)">Intercontinental Exchange, Inc. (ICE)</a></li>
+    <li><a href="COF" title="Capital One Financial Corporation (COF)">Capital One Financial Corporation (COF)</a></li>
+    <li><a href="USB" title="U.S. Bancorp (USB)">U.S. Bancorp (USB)</a></li>
+    <li><a href="PNC" title="The PNC Financial Services Group, Inc. (PNC)">The PNC Financial Services Group, Inc. (PNC)</a></li>
+    <li><a href="BK" title="The Bank of New York Mellon Corporation (BK)">The Bank of New York Mellon Corporation (BK)</a></li>
+    <li><a href="SYK" title="Stryker Corporation (SYK)">Stryker Corporation (SYK)</a></li>
+    <li><a href="ZTS" title="Zoetis Inc. (ZTS)">Zoetis Inc. (ZTS)</a></li>
+    <li><a href="GILD" title="Gilead Sciences, Inc. (GILD)">Gilead Sciences, Inc. (GILD)</a></li>
+    <li><a href="REGN" title="Regeneron Pharmaceuticals, Inc. (REGN)">Regeneron Pharmaceuticals, Inc. (REGN)</a></li>
+    <li><a href="VRTX" title="Vertex Pharmaceuticals Incorporated (VRTX)">Vertex Pharmaceuticals Incorporated (VRTX)</a></li>
+    <li><a href="PFE" title="Pfizer Inc. (PFE)">Pfizer Inc. (PFE)</a></li>
+    <li><a href="BMY" title="Bristol Myers Squibb Company (BMY)">Bristol Myers Squibb Company (BMY)</a></li>
+    <li><a href="ABT" title="Abbott Laboratories (ABT)">Abbott Laboratories (ABT)</a></li>
+    <li><a href="DHR" title="Danaher Corporation (DHR)">Danaher Corporation (DHR)</a></li>
+    <li><a href="UNP" title="Union Pacific Corporation (UNP)">Union Pacific Corporation (UNP)</a></li>
+    <li><a href="DASH" title="DoorDash, Inc. (DASH)">DoorDash, Inc. (DASH)</a></li>
+    <li><a href="CRWD" title="CrowdStrike Holdings, Inc. (CRWD)">CrowdStrike Holdings, Inc. (CRWD)</a></li>
+    <li><a href="SNOW" title="Snowflake Inc. (SNOW)">Snowflake Inc. (SNOW)</a></li>
+    <li><a href="NET" title="Cloudflare, Inc. (NET)">Cloudflare, Inc. (NET)</a></li>
+    <li><a href="DDOG" title="Datadog, Inc. (DDOG)">Datadog, Inc. (DDOG)</a></li>
+    <li><a href="RBLX" title="Roblox Corporation (RBLX)">Roblox Corporation (RBLX)</a></li>
+    <li><a href="MAR" title="Marriott International, Inc. (MAR)">Marriott International, Inc. (MAR)</a></li>
+    <li><a href="HLT" title="Hilton Worldwide Holdings Inc. (HLT)">Hilton Worldwide Holdings Inc. (HLT)</a></li>
+    <li><a href="CMG" title="Chipotle Mexican Grill, Inc. (CMG)">Chipotle Mexican Grill, Inc. (CMG)</a></li>
+    <li><a href="KR" title="The Kroger Co. (KR)">The Kroger Co. (KR)</a></li>
+    <li><a href="NEE" title="NextEra Energy, Inc. (NEE)">NextEra Energy, Inc. (NEE)</a></li>
+    <li><a href="SO" title="The Southern Company (SO)">The Southern Company (SO)</a></li>
+    <li><a href="DUK" title="Duke Energy Corporation (DUK)">Duke Energy Corporation (DUK)</a></li>
+    <li><a href="APP" title="AppLovin Corporation (APP)">AppLovin Corporation (APP)</a></li>
+    <li><a href="BROS" title="Dutch Bros Inc. (BROS)">Dutch Bros Inc. (BROS)</a></li>
+    <li><a href="RDDT" title="Reddit, Inc. (RDDT)">Reddit, Inc. (RDDT)</a></li>
+    <li><a href="SOFI" title="SoFi Technologies, Inc. (SOFI)">SoFi Technologies, Inc. (SOFI)</a></li>
+    <li><a href="DKNG" title="DraftKings Inc. (DKNG)">DraftKings Inc. (DKNG)</a></li>
+    <li><a href="AFRM" title="Affirm Holdings, Inc. (AFRM)">Affirm Holdings, Inc. (AFRM)</a></li>
+    <li><a href="CVNA" title="Carvana Co. (CVNA)">Carvana Co. (CVNA)</a></li>
+    <li><a href="DUOL" title="Duolingo, Inc. (DUOL)">Duolingo, Inc. (DUOL)</a></li>
+    <li><a href="TOST" title="Toast, Inc. (TOST)">Toast, Inc. (TOST)</a></li>
+    <li><a href="XYZ" title="Block, Inc. (XYZ)">Block, Inc. (XYZ)</a></li>
+    <li><a href="PYPL" title="PayPal Holdings, Inc. (PYPL)">PayPal Holdings, Inc. (PYPL)</a></li>
+    <li><a href="WING" title="Wingstop Inc. (WING)">Wingstop Inc. (WING)</a></li>
+    <li><a href="SHAK" title="Shake Shack Inc. (SHAK)">Shake Shack Inc. (SHAK)</a></li>
+    <li><a href="CAVA" title="CAVA Group, Inc. (CAVA)">CAVA Group, Inc. (CAVA)</a></li>
+    <li><a href="SG" title="Sweetgreen, Inc. (SG)">Sweetgreen, Inc. (SG)</a></li>
+    <li><a href="ELF" title="e.l.f. Beauty, Inc. (ELF)">e.l.f. Beauty, Inc. (ELF)</a></li>
+    <li><a href="CROX" title="Crocs, Inc. (CROX)">Crocs, Inc. (CROX)</a></li>
+    <li><a href="DECK" title="Deckers Outdoor Corporation (DECK)">Deckers Outdoor Corporation (DECK)</a></li>
+    <li><a href="AXON" title="Axon Enterprise, Inc. (AXON)">Axon Enterprise, Inc. (AXON)</a></li>
+    <li><a href="APH" title="Amphenol Corporation (APH)">Amphenol Corporation (APH)</a></li>
+    <li><a href="HIMS" title="Hims & Hers Health, Inc. (HIMS)">Hims & Hers Health, Inc. (HIMS)</a></li>
+    <li><a href="UPST" title="Upstart Holdings, Inc. (UPST)">Upstart Holdings, Inc. (UPST)</a></li>
+    <li><a href="U" title="Unity Software Inc. (U)">Unity Software Inc. (U)</a></li>
+    <li><a href="FICO" title="Fair Isaac Corporation (FICO)">Fair Isaac Corporation (FICO)</a></li>
+    <li><a href="MSCI" title="MSCI Inc. (MSCI)">MSCI Inc. (MSCI)</a></li>
+    <li><a href="FTNT" title="Fortinet, Inc. (FTNT)">Fortinet, Inc. (FTNT)</a></li>
+    <li><a href="ROKU" title="Roku, Inc. (ROKU)">Roku, Inc. (ROKU)</a></li>
+    <li><a href="LYFT" title="Lyft, Inc. (LYFT)">Lyft, Inc. (LYFT)</a></li>
+    <li><a href="RIVN" title="Rivian Automotive, Inc. (RIVN)">Rivian Automotive, Inc. (RIVN)</a></li>
+    <li><a href="DOCU" title="DocuSign, Inc. (DOCU)">DocuSign, Inc. (DOCU)</a></li>
+    <li><a href="ZM" title="Zoom Communications, Inc. (ZM)">Zoom Communications, Inc. (ZM)</a></li>
+    <li><a href="DAL" title="Delta Air Lines, Inc. (DAL)">Delta Air Lines, Inc. (DAL)</a></li>
+    <li><a href="UAL" title="United Airlines Holdings, Inc. (UAL)">United Airlines Holdings, Inc. (UAL)</a></li>
+    <li><a href="LUV" title="Southwest Airlines Co. (LUV)">Southwest Airlines Co. (LUV)</a></li>
+    <li><a href="H" title="Hyatt Hotels Corporation (H)">Hyatt Hotels Corporation (H)</a></li>
+    <li><a href="KDP" title="Keurig Dr Pepper Inc. (KDP)">Keurig Dr Pepper Inc. (KDP)</a></li>
+    <li><a href="HSY" title="The Hershey Company (HSY)">The Hershey Company (HSY)</a></li>
+    <li><a href="CL" title="Colgate-Palmolive Company (CL)">Colgate-Palmolive Company (CL)</a></li>
+    <li><a href="KMB" title="Kimberly-Clark Corporation (KMB)">Kimberly-Clark Corporation (KMB)</a></li>
+    <li><a href="SYY" title="Sysco Corporation (SYY)">Sysco Corporation (SYY)</a></li>
+    <li><a href="VEEV" title="Veeva Systems Inc. (VEEV)">Veeva Systems Inc. (VEEV)</a></li>
+    <li><a href="HUBS" title="HubSpot, Inc. (HUBS)">HubSpot, Inc. (HUBS)</a></li>
+    <li><a href="TYL" title="Tyler Technologies, Inc. (TYL)">Tyler Technologies, Inc. (TYL)</a></li>
+    <li><a href="CEG" title="Constellation Energy Corporation (CEG)">Constellation Energy Corporation (CEG)</a></li>
+    <li><a href="VST" title="Vistra Corporation (VST)">Vistra Corporation (VST)</a></li>
+    <li><a href="AAL" title="American Airlines Group Inc. (AAL)">American Airlines Group Inc. (AAL)</a></li>
+    <li><a href="GIS" title="General Mills, Inc. (GIS)">General Mills, Inc. (GIS)</a></li>
+    <li><a href="APO" title="Apollo Global Management, Inc. (APO)">Apollo Global Management, Inc. (APO)</a></li>
+    <li><a href="BX" title="Blackstone Inc. (BX)">Blackstone Inc. (BX)</a></li>
+    <li><a href="KKR" title="KKR & Co. Inc. (KKR)">KKR & Co. Inc. (KKR)</a></li>
+    <li><a href="ARES" title="Ares Management Corporation (ARES)">Ares Management Corporation (ARES)</a></li>
+    <li><a href="SIRI" title="Sirius XM Holdings Inc. (SIRI)">Sirius XM Holdings Inc. (SIRI)</a></li>
+    <li><a href="LCID" title="Lucid Group, Inc. (LCID)">Lucid Group, Inc. (LCID)</a></li>
+    <li><a href="SNAP" title="Snap Inc. (SNAP)">Snap Inc. (SNAP)</a></li>
+    <li><a href="SEZL" title="Sezzle Inc. (SEZL)">Sezzle Inc. (SEZL)</a></li>
+    <li><a href="CRDO" title="Credo Technology Group Holding Ltd (CRDO)">Credo Technology Group Holding Ltd (CRDO)</a></li>
+    <li><a href="IREN" title="IREN Ltd (IREN)">IREN Ltd (IREN)</a></li>
+    <li><a href="MO" title="Altria Group, Inc. (MO)">Altria Group, Inc. (MO)</a></li>
+    <li><a href="CRWV" title="CoreWeave, Inc. (CRWV)">CoreWeave, Inc. (CRWV)</a></li>
+    <li><a href="NBIS" title="Nebius Group N.V. (NBIS)">Nebius Group N.V. (NBIS)</a></li>
     </ul>
     <button type="button" class="btn-secondary" id="dir-clear" hidden>Clear filter</button>
     <p class="meta" id="dir-empty" hidden>No matching companies found. Try another name or ticker symbol.</p>
@@ -239,11 +243,26 @@ function colorFor(t) {
 function esc(s) {
   return String(s || "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-let sortMode = "alpha";
+let sortMode = "mcap";
+const _params = new URLSearchParams(location.search);
+if (_params.get("sort") === "alpha" || _params.get("sort") === "mcap") sortMode = _params.get("sort");
 const listEl = document.getElementById("dir-list");
 const countEl = document.getElementById("dir-count");
 const emptyEl = document.getElementById("dir-empty");
 const filterEl = document.getElementById("dir-filter");
+if (_params.get("q")) filterEl.value = _params.get("q");
+function syncSortBtns() {
+  document.querySelectorAll(".dir-sort-btn").forEach((b) => { const on = b.dataset.sort === sortMode; b.classList.toggle("is-active", on); b.setAttribute("aria-pressed", String(on)); });
+}
+function syncUrl() {
+  const p = new URLSearchParams();
+  const q = (filterEl.value || "").trim();
+  if (q) p.set("q", q);
+  if (sortMode !== "mcap") p.set("sort", sortMode);
+  const qs = p.toString();
+  try { history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "")); } catch {}
+}
+syncSortBtns();
 
 function render() {
   const q = (filterEl.value || "").trim().toLowerCase();
@@ -252,10 +271,11 @@ function render() {
   countEl.textContent = rows.length + (rows.length === 1 ? " company" : " companies");
   emptyEl.hidden = rows.length > 0;
   document.getElementById("dir-clear").hidden = !q;
+  syncUrl();
   listEl.innerHTML = rows.map((c) =>
-    `<li><a class="dir-card" href="${encodeURIComponent(c.ticker)}.html">` +
+    `<li><a class="dir-card" href="${encodeURIComponent(c.ticker)}">` +
     `<span class="logo-initials logo-dir" style="background:${colorFor(c.ticker)}" aria-hidden="true">${esc(c.ticker.slice(0, 2))}</span>` +
-    `<span class="dir-card-meta"><span class="dir-card-ticker">${esc(c.ticker)}</span><span class="dir-card-name">${esc(c.name)}</span></span>` +
+    `<span class="dir-card-meta"><span class="dir-card-ticker">${esc(c.ticker)}</span><span class="dir-card-name" title="${esc(c.name)} (${esc(c.ticker)})">${esc(c.name)}</span></span>` +
     `</a></li>`
   ).join("");
 }
@@ -273,6 +293,7 @@ function syncThemeBtn() {
   const btn = document.getElementById("theme-toggle");
   const cur = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
   if (btn) { btn.textContent = cur === "dark" ? "Light mode" : "Dark mode"; btn.setAttribute("aria-pressed", String(cur === "dark")); }
+  const tc = document.getElementById("theme-color"); if (tc) tc.setAttribute("content", cur === "dark" ? "#09090b" : "#ffffff");
 }
 document.getElementById("theme-toggle").addEventListener("click", () => {
   const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";

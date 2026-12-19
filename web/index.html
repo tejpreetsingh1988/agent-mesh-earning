@@ -13,15 +13,16 @@
 <meta name="theme-color" id="theme-color" content="#ffffff">
 <link rel="canonical" href="https://earningsbrief.pages.dev/">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"Earnings Ledger","url":"https://earningsbrief.pages.dev/","description":"Verified earnings briefings where every figure traces to an SEC filing."}</script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;}catch(e){}</script>
-<link rel="stylesheet" href="styles.css?v=20261218g">
+<script>/* Theme before first paint (Batch 16): stored choice wins, else the OS setting. */try{var t=localStorage.getItem("ame_theme");if(t!=="dark"&&t!=="light")t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t;var m=document.getElementById("theme-color");if(m)m.content=t==="dark"?"#09090b":"#ffffff";}catch(e){}</script>
+<link rel="stylesheet" href="styles.css?v=20261218h">
 <link rel="icon" type="image/svg+xml" href="favicon.svg?v=820f2337">
 </head>
 <body>
-<a class="skip-link" href="#company-search">Skip to company search</a>
+<a class="skip-link" href="#search-card">Skip to company search</a>
 <noscript><p class="noscript-note">Search and live briefings need JavaScript. You can still <a href="companies/">browse the company directory</a>.</p></noscript>
 <div id="bg-particles" aria-hidden="true"></div>
 
@@ -50,18 +51,19 @@
     publishes without the Critic&rsquo;s pass.</p>
   </header>
 
+  <main class="launcher-block" id="launcher-main" aria-label="Start a briefing">
   <!-- Phase 1, Feature 4: first-visit explainer card. Shown on
        load only when localStorage.ame_explainer_dismissed is
        unset; "Got it" dismisses it for good. -->
   <section class="card launcher-block" id="explainer-card" hidden>
-    <h3>How to read this briefing</h3>
+    <h2>How to read this briefing</h2>
     <p class="body-text">Four agents do the work: Scout finds the filing, Analyst computes the numbers, Critic re-checks every one, and Writer writes only what passed.</p>
     <p class="body-text">Every number traces to a filing — click any claim to see its formula and source.</p>
     <p class="body-text">Nothing here is investment advice, and there are no recommendations or price targets.</p>
     <button type="button" class="btn-primary" id="explainer-gotit">Got it</button>
   </section>
 
-  <section class="card search-card launcher-block" id="search-card">
+  <section class="card search-card launcher-block" id="search-card" tabindex="-1">
     <label class="label" for="company-search">Search by company name or ticker</label>
     <div class="search-row">
       <input id="company-search" type="search" aria-controls="company-results" maxlength="100" autocomplete="off" spellcheck="false" placeholder="e.g. Apple, Nvidia, Costco, or GOOGL  —  press / to search">
@@ -74,15 +76,15 @@
          .recent-searches class, so .discover-card[hidden] hides them. -->
     <div class="discover">
       <section class="discover-card" id="recent-briefings" hidden>
-        <header class="discover-head"><span class="discover-icon disc-teal" aria-hidden="true"></span><h3>Your briefings</h3><span class="tag tag-gray" id="recent-briefings-count"></span><button type="button" class="btn-secondary" id="recent-briefings-clear">Clear</button></header>
+        <header class="discover-head"><span class="discover-icon disc-teal" aria-hidden="true"></span><h2>Your briefings</h2><span class="tag tag-gray" id="recent-briefings-count"></span><button type="button" class="btn-secondary" id="recent-briefings-clear">Clear</button></header>
         <div id="recent-briefing-chips" class="disc-chips"></div>
       </section>
       <section class="discover-card" id="recent-searches">
-        <header class="discover-head"><span class="discover-icon disc-blue" aria-hidden="true"></span><h3>Recent searches</h3><span class="tag tag-blue" id="recent-searches-badge">Live</span></header>
+        <header class="discover-head"><span class="discover-icon disc-blue" aria-hidden="true"></span><h2>Recent searches</h2><span class="tag tag-blue" id="recent-searches-badge">Live</span></header>
         <div id="recent-chips" class="disc-chips" aria-hidden="true"><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span><span class="skeleton skeleton-chip"></span></div>
       </section>
       <section class="discover-card" id="most-searched">
-        <header class="discover-head"><span class="discover-icon disc-amber" aria-hidden="true"></span><h3>Most searched</h3><span class="tag tag-amber">Volume</span></header>
+        <header class="discover-head"><span class="discover-icon disc-amber" aria-hidden="true"></span><h2>Most searched</h2><span class="tag tag-amber">Volume</span></header>
         <div id="most-chips" class="vol-list" aria-hidden="true"><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div><div class="skeleton skeleton-line"></div></div>
       </section>
     </div>
@@ -90,7 +92,7 @@
   <section class="card workspace-empty" id="workspace-empty-state">
     <div class="workspace-empty-head">
       <span class="tag tag-blue">Quick start</span>
-      <h3>Ready to run a verified briefing</h3>
+      <h2>Ready to run a verified briefing</h2>
     </div>
     <p class="body-text">Pick a company above, launch a popular ticker below, or inspect a static sample briefing to see how the Critic agent checks every figure before anything publishes.</p>
     <div class="quick-start-row">
@@ -114,10 +116,12 @@
   </section>
 
   <section class="card launcher-block" id="calendar-grid-card">
-    <div class="card-head"><h3>Reporting calendar</h3><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
+    <div class="card-head"><h2>Reporting calendar</h2><span class="tag tag-gray" id="calendar-status-badge">Loading</span><span class="card-sub">Nasdaq earnings calendar</span></div>
     <div id="calendar-grid"><div class="cal-skeleton" role="status" aria-label="Loading calendar"><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span><span class="skeleton skeleton-cal"></span></div></div>
     <p class="meta">Expected report dates from the Nasdaq earnings calendar — dates can change. Click a company to run its briefing.</p>
   </section>
+
+  </main>
 
   <div class="focus-bar" id="focus-bar" hidden>
     <button type="button" class="btn-secondary focus-back" id="focus-new-search">&larr; New search</button>
@@ -444,17 +448,17 @@
         <h3 id="ownership-title">Who's trading it</h3>
         <p class="body-text">Company-level activity, not tied to this quarter. Shown as reported — no interpretation.</p>
         <section class="card" id="own-insiders-card" hidden>
-          <h3>Insiders</h3>
+          <h4>Insiders</h4>
           <div id="own-insiders"></div>
           <p class="meta">Derived from SEC Form 4 filings, via Nasdaq.</p>
         </section>
         <section class="card" id="own-funds-card" hidden>
-          <h3>Funds</h3>
+          <h4>Funds</h4>
           <div id="own-funds"></div>
           <p class="meta">From 13F filings, via Nasdaq — quarterly data, up to 45 days stale by construction.</p>
         </section>
         <section class="card" id="own-politicians-card" hidden>
-          <h3>Politicians</h3>
+          <h4>Politicians</h4>
           <div id="own-politicians"></div>
           <p class="meta">Amounts are ranges as disclosed (STOCK Act); filings may lag trades by up to 45 days. Source: Veridion Markets, from official government filings.</p>
         </section>
@@ -557,12 +561,12 @@
        the same GLOSSARY text as the tooltips. One page section,
        no new page. -->
   <section class="card" id="glossary-list" hidden>
-    <h3 id="glossary-heading" tabindex="-1">Glossary</h3>
+    <h2 id="glossary-heading" tabindex="-1">Glossary</h2>
     <dl class="glossary" id="glossary-items"></dl>
   </section>
 </div>
 <script defer src="https://cdn.jsdelivr.net/npm/tsparticles-slim@2.12.0/tsparticles.slim.bundle.min.js"></script>
 <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
-<script defer src="app.js?v=20261218g"></script>
+<script defer src="app.js?v=20261218h"></script>
 </body>
 </html>

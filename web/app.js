@@ -55,6 +55,29 @@ function setText(el, text) { if (el) el.textContent = text; }
 function reducedMotion() {
   return window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
+// Sample preview state: while true, async section fetches from a
+// prior live briefing must not land in the illustrative sample.
+// Cleared by render() and getBriefing() (a live briefing takes over).
+let sampleActive = false;
+let retryCooldownTimer = null;
+function clearRetryCooldown() {
+  if (retryCooldownTimer) { clearInterval(retryCooldownTimer); retryCooldownTimer = null; }
+  const retry = $("error-retry");
+  if (retry) retry.disabled = false;
+}
+// Hide + clear the per-briefing chrome that render()'s async
+// section renderers own, so a new run / failure / sample never
+// shows the previous company's ownership or dividend/yield/
+// cash-return cards under a new heading.
+function clearBriefingChrome() {
+  ["ownership", "own-insiders-card", "own-funds-card", "own-politicians-card",
+   "chart-dividend-card", "chart-yield-card", "chart-cashreturn-card",
+  ].forEach((id) => show($(id), false));
+  ["own-insiders", "own-funds", "own-politicians", "b-dividends",
+   "b-dividend-yield", "b-dividend-next", "b-yield-value", "b-yield-inputs",
+   "b-yield-note", "b-cashreturn-footer",
+  ].forEach((id) => setHTML($(id), ""));
+}
 let focusHistoryPushed = false;
 let suppressFocusPush = false;
 function enterFocusMode(title, status) {
@@ -62,7 +85,7 @@ function enterFocusMode(title, status) {
   document.body.classList.add("focus-mode");
   const bar = $("focus-bar");
   if (bar) bar.hidden = false;
-  if (title) setText($("focus-title"), title);
+  if (title) { setText($("focus-title"), title); const ft = $("focus-title"); if (ft) ft.title = title; }
   if (status !== undefined) setText($("focus-status"), status);
   // One history entry per focus session: Back exits to the
   // launcher. Deep-link landings suppress the push (the entry
@@ -89,6 +112,8 @@ function exitFocusMode(fromPopstate) {
     url.searchParams.delete("quarter");
     url.searchParams.delete("sample");
     url.searchParams.delete("compare");
+    url.searchParams.delete("compare2");
+    url.searchParams.delete("compareQuarter");
     history.replaceState(null, "", url);
   } catch { /* best-effort */ }
   window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
@@ -338,6 +363,14 @@ const GLOSSARY = {
   "Beat/miss": "Reported EPS compared with the consensus forecast on the same basis; the briefing names the basis and never mixes bases.",
   "Buybacks": "Cash the company paid to repurchase its own common stock, as reported in the filing's cash-flow statement.",
   "Guidance": "An outlook statement from the company itself; shown only as reported, never as a verified claim unless the Critic passed it as one.",
+  "non-GAAP": "A company-defined profit measure that excludes some costs GAAP includes (often stock pay). It can flatter results, so the briefing names the basis and never mixes it with GAAP.",
+  "GAAP": "Generally accepted accounting principles: the standard U.S. accounting rules filings must follow, including stock-based pay as a cost.",
+  "EPS": "Earnings per share: net income divided by the share count. Diluted EPS counts shares that could be issued, so it is the more conservative figure.",
+  "bps": "Basis points: hundredths of a percentage point. A margin up 100 bps rose by 1 percentage point (for example 30% to 31%).",
+  "CAGR": "Compound annual growth rate: the steady yearly rate that would take a figure from its starting value to its ending value over the period shown.",
+  "consensus": "The average analyst forecast for a figure such as EPS, collected before the report. A beat or miss is reported results versus this forecast, on the same basis.",
+  "10-Q": "The quarterly report a U.S. public company files with the SEC, with unaudited financial statements for the quarter.",
+  "10-K": "The annual report a U.S. public company files with the SEC, with audited full-year financial statements.",
 };
 // [/PHASE1-PURE]
 
@@ -679,7 +712,7 @@ function highlightFindHit() {
   const el = findHits[findIdx];
   if (!el) return;
   el.classList.add("find-hit");
-  el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  el.scrollIntoView({ block: "nearest", behavior: reducedMotion() ? "auto" : "smooth" });
 }
 function runFind() {
   const input = $("briefing-find-input");
@@ -867,7 +900,7 @@ function updateTrendChart() {
   const data = table.cells.map((c) => Number.isFinite(c.value) ? c.value : null);
   setChartEmpty("trend", false);
   makeChart("trend", "bar", labels, [{ label: `${label} (${table.unit || ""})`.trim(), data,
-    backgroundColor: labels.map((_, i) => i === labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : "#93c5fd"),
+    backgroundColor: labels.map((_, i) => i === labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : themeColor("#93c5fd", "#1e3a8a")),
     borderRadius: 6 }]);
   setChartsVisible();
 }
@@ -894,22 +927,30 @@ function updateGrowthChart() {
 function updateEpsAndMarginCharts() {
   const parsed = (lastAnalystClaims || []).map(parseClaim);
   const epsClaim = parsed.find((p) => /consensus/i.test(p.metric));
-  if (epsClaim) {
-    const m = epsClaim.detail.match(/\$?([\d.]+)\s*vs\s*\$?([\d.]+)/);
-    if (m) {
-      setChartEmpty("eps", false);
-      makeChart("eps", "bar", ["Reported", "Forecast"],
-        [{ label: "EPS ($)", data: [Number(m[1]), Number(m[2])],
-          backgroundColor: [themeColor("#b45309", "#fbbf24"), "#fde68a"], borderRadius: 6 }]);
-    }
+  // Signed values: a loss quarter reports negative EPS (-$0.42 vs
+  // -$0.10); the old unsigned match dropped the sign or the chart.
+  const epsMatch = epsClaim ? epsClaim.detail.match(/(-?\$?[\d.]+)\s*vs\s*(-?\$?[\d.]+)/) : null;
+  if (epsMatch) {
+    setChartEmpty("eps", false);
+    makeChart("eps", "bar", ["Reported", "Forecast"],
+      [{ label: "EPS ($)", data: [Number(epsMatch[1].replace("$", "")), Number(epsMatch[2].replace("$", ""))],
+        backgroundColor: [themeColor("#b45309", "#fbbf24"), themeColor("#fde68a", "#92400e")], borderRadius: 6 }]);
   } else { destroyChart("eps"); setChartEmpty("eps", true); }
   const margin = parsed.find((p) => p.kind === "margin");
-  if (margin && margin.valueNum !== null) {
+  if (margin && margin.valueNum !== null && margin.valueNum >= 0 && margin.valueNum <= 100) {
     setChartEmpty("margin", false);
     makeChart("margin", "doughnut", ["Operating margin", "Rest"],
       [{ data: [margin.valueNum, Math.max(0, 100 - margin.valueNum)],
         backgroundColor: [themeColor("#6d28d9", "#a78bfa"), themeColor("#e4e4e7", "#3f3f46")], borderWidth: 0 }]);
-  } else { destroyChart("margin"); setChartEmpty("margin", true); }
+  } else {
+    // Outside 0-100% a doughnut would draw a negative or
+    // overflowing arc; show the signed figure as text instead.
+    destroyChart("margin"); setChartEmpty("margin", true);
+    const note = $("chart-margin-empty");
+    if (note) note.textContent = margin && margin.valueNum !== null
+      ? `Operating margin was ${margin.value} — outside 0\u2013100%, so no doughnut is shown.`
+      : "Operating margin appears here once the Analyst reports it.";
+  }
 }
 function updateGlance(quarterLabelText) {
   const tables = pivotFacts(lastScoutFacts);
@@ -935,7 +976,10 @@ function updateAllCharts(quarterLabelText) {
   setChartsVisible();
 }
 function clearCharts() {
-  ["trend", "growth", "eps", "margin"].forEach((id) => { destroyChart(id); setChartEmpty(id, true); });
+  ["trend", "growth", "eps", "margin", "vs", "long", "cashreturn", "growth-race"]
+    .forEach((id) => { destroyChart(id); setChartEmpty(id, true); });
+  show($("chart-long-read"), false);
+  show($("growth-race-card"), false);
   lastScoutFacts = []; lastAnalystClaims = [];
   ["glance-quarter", "glance-revenue", "glance-margin", "glance-eps"].forEach((id) => { const el = $(id); if (el) el.textContent = "—"; });
   setChartsVisible();
@@ -1354,6 +1398,84 @@ function addLog(text) {
 // the Writer is marked skipped (it never ran), the Analyst keeps
 // its done state (it did the work; its claims were refused), and
 // the banner says plainly that nothing was published.
+// Plain-language error copy. The main text never carries raw
+// codes, URLs, or upstream messages; the raw text goes only in
+// a collapsed Technical details block (setErrorTechnicalDetails).
+function humanizeError(ticker, message, status) {
+  const raw = String(message || "");
+  const name = ticker || "this company";
+  if (status === "UPSTREAM_ERROR" || /UPSTREAM_ERROR|\b429\b|rate.?limit/i.test(raw)) {
+    return { kind: "upstream", raw,
+      text: `Could not build a briefing for ${name} right now. The SEC data service is rate-limiting requests \u2014 the company's data is fine, the request just needs a short wait. Try again shortly.` };
+  }
+  if (/NOT_REPORTED_YET/.test(raw)) {
+    return { kind: "not_reported", raw,
+      text: `No briefing for ${name} yet: the company has not reported the quarter requested. Try the latest reported quarter, or check back after it reports.` };
+  }
+  if (/Critic|\bFAIL\b/.test(raw)) {
+    return { kind: "critic", raw,
+      text: `No briefing was published for ${name}: the Critic found problems in the numbers and refused to approve them. That refusal is the gate working, not a crash. Try another company, or try this one again later.` };
+  }
+  if (/Failed to fetch|network|Live log (stopped|ended)|connection/i.test(raw)) {
+    return { kind: "network", raw,
+      text: `The connection dropped while building the ${name} briefing, so it did not finish. Check your connection and run it again \u2014 a resumed run continues from the last finished step.` };
+  }
+  return { kind: "generic", raw,
+    text: `Could not build a briefing for ${name}. Something went wrong on our side \u2014 try again in a minute, or try another company.` };
+}
+function setErrorTechnicalDetails(raw) {
+  const err = $("error");
+  if (!err) return;
+  let details = $("error-technical");
+  if (!raw) { if (details) details.remove(); return; }
+  if (!details) {
+    details = document.createElement("details");
+    details.id = "error-technical";
+    details.innerHTML = "<summary>Technical details</summary><pre></pre>";
+    err.appendChild(details);
+  }
+  const pre = details.querySelector("pre");
+  if (pre) pre.textContent = raw;
+}
+// Compare-note errors: plain text plus collapsed raw details,
+// appended as DOM (innerHTML would split the <p> around <details>
+// and orphan it outside the note's hidden state).
+function setCompareNote(note, text, raw) {
+  if (!note) return;
+  note.textContent = text;
+  if (raw && raw !== text) {
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Technical details";
+    const pre = document.createElement("pre");
+    pre.textContent = raw;
+    details.append(summary, pre);
+    note.appendChild(details);
+  }
+  show(note, true);
+}
+// Upstream rate limits need a wait, not hammering: disable the
+// retry for 20s with a visible countdown, then re-enable it.
+function startRetryCooldown(seconds = 20) {
+  const retry = $("error-retry");
+  if (!retry) return;
+  if (retryCooldownTimer) clearInterval(retryCooldownTimer);
+  let left = seconds;
+  retry.disabled = true;
+  retry.textContent = `Try again in ${left}s`;
+  retryCooldownTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(retryCooldownTimer);
+      retryCooldownTimer = null;
+      retry.disabled = false;
+      setRetryLabel();
+    } else {
+      retry.textContent = `Try again in ${left}s`;
+    }
+  }, 1000);
+}
+
 function showCriticFail(ticker, issues) {
   setBody("critic",
     `<p class="agent-fail">Final attempt — FAIL. No briefing published.</p>`
@@ -1375,7 +1497,27 @@ function showCriticFail(ticker, issues) {
   $("error-msg").textContent = `No briefing was published for ${ticker}: the Critic found problems `
     + `in the numbers (listed on the Critic card) and refused to approve them. That refusal is `
     + `the gate working, not a crash. Try another company, or try this one again later.`;
+  clearRetryCooldown();
+  closePopover(false);
+  setErrorTechnicalDetails("");
+  const retry = $("error-retry");
+  if (retry) retry.hidden = true; // a verdict would just reproduce itself
   show($("error"), true);
+  // Same restore rule as showBriefingError: keep the last good
+  // saved briefing under the error; with none, clear charts and
+  // chrome so no unlabelled partial/refused numbers stay up.
+  let restored = false;
+  try {
+    const cached = readBriefingCache(ticker, currentQuarter);
+    if (cached && cached.briefing) {
+      lastScoutFacts = cached.facts || [];
+      render(cached.briefing);
+      showCacheBanner(ticker, cached, currentQuarter);
+      restored = true;
+    }
+  } catch { /* restore is best-effort; the refusal already shows */ }
+  if (!restored) { clearCharts(); clearBriefingChrome(); hideCacheBanner(); }
+  document.title = `${ticker} briefing failed | Earnings Ledger`;
   revealError();
 }
 
@@ -1387,40 +1529,46 @@ function revealError() {
   err.focus({ preventScroll: true });
 }
 function showBriefingError(ticker, message, opts = {}) {
-  // Batch 61: an upstream rate limit (SEC 429) is not a
-  // not-reported verdict — say so, and offer the retry, because
-  // re-running a minute later can succeed. The status arrives
-  // on the error event; the POST fallback carries it only in
-  // the message text, so match both.
-  const isUpstream = opts.status === "UPSTREAM_ERROR" || /UPSTREAM_ERROR/.test(message || "");
-  let text = `Could not build a briefing for ${ticker}.\n${message}\n\n`;
-  if (isUpstream) {
-    text += `The SEC rate-limited the request — the company's data is fine, the request just needs a minute. Try again shortly.`;
-  } else {
-    text += `If this says Critic FAIL, the agents disagreed about a number and refused to publish — `
-      + `that refusal is the product working. If it says NOT_REPORTED_YET, the company has not `
-      + `reported its most recent quarter yet. Otherwise, try again in a minute.`;
-  }
-  $("error-msg").textContent = text;
+  const human = humanizeError(ticker, message, opts.status);
+  const isUpstream = human.kind === "upstream";
+  clearRetryCooldown();
+  closePopover(false);
+  $("error-msg").textContent = human.text;
+  setErrorTechnicalDetails(human.raw && human.raw !== human.text ? human.raw : "");
   // Retry only when re-running could change the outcome: a broken
   // connection or an upstream rate limit, not a server verdict (FAIL / NOT_REPORTED_YET
   // would just reproduce itself).
   const retry = $("error-retry");
-  if (retry) { retry.hidden = !(opts.retry || isUpstream); retry.setAttribute("aria-label", `Run ${ticker} briefing again`); }
+  if (retry) {
+    retry.hidden = !(opts.retry || isUpstream);
+    retry.setAttribute("aria-label", `Run ${ticker} briefing again`);
+    setRetryLabel(); // visible text follows lastRunId: Resume run vs Run again
+  }
   show($("error"), true);
   // Batch 61: a failed run must not leave a blank page when a
   // saved briefing exists — restore it under the error, with its
   // banner, so the user keeps the last good copy (Nov 12, 2026:
   // a failed MSFT refresh left the page empty because the cache
   // had already been deleted; the cache now survives a failure).
+  let restored = false;
   try {
     const cached = readBriefingCache(ticker, currentQuarter);
     if (cached && cached.briefing) {
       lastScoutFacts = cached.facts || [];
       render(cached.briefing);
       showCacheBanner(ticker, cached, currentQuarter);
+      restored = true;
     }
   } catch { /* restore is best-effort; the error itself already shows */ }
+  if (!restored) {
+    // No saved copy: clear charts/chrome and any stale cache
+    // banner so no unlabelled partial numbers stay on screen.
+    clearCharts();
+    clearBriefingChrome();
+    hideCacheBanner();
+  }
+  document.title = `${ticker} briefing failed | Earnings Ledger`;
+  if (isUpstream && retry && !retry.hidden) startRetryCooldown(20);
   revealError();
 }
 
@@ -1629,11 +1777,18 @@ function readBriefingCache(ticker, quarter) {
     // One-time migration: entries saved before quarters existed
     // live under the legacy key; a latest-quarter read falls back
     // to them, and the next save writes the new key.
-    const raw = localStorage.getItem(cacheKey(ticker, quarter))
-      || (!quarter ? localStorage.getItem(legacyCacheKey(ticker)) : null);
+    let key = cacheKey(ticker, quarter);
+    let raw = localStorage.getItem(key);
+    if (!raw && !quarter) { key = legacyCacheKey(ticker); raw = localStorage.getItem(key); }
     if (!raw) return null;
     const entry = JSON.parse(raw);
     if (!entry || !entry.briefing || !entry.savedAt) return null;
+    // A mismatched entry under this key (corrupt write, ticker
+    // rename) must never render as this company: drop it.
+    if (String(entry.briefing.ticker || "").toUpperCase() !== String(ticker || "").toUpperCase()) {
+      try { localStorage.removeItem(key); } catch { /* best-effort */ }
+      return null;
+    }
     return entry;
   } catch { return null; }
 }
@@ -1648,21 +1803,21 @@ function saveBriefingCache(briefing, quarter) {
     localStorage.setItem(cacheKey(briefing.ticker, quarter), JSON.stringify({
       briefing, facts: lastScoutFacts || [], savedAt,
     }));
-    // Batch 61: a successful save is the moment to clear stale
-    // keys for this ticker — the Nov 5 lesson (an older entry
-    // resurfacing after a refresh) without the Nov 12 bug
-    // (deleting BEFORE the run, so a failed refresh destroyed
-    // the only good copy). Keep only the key just written.
+    // Sibling quarters survive a save (comparing quarters needs
+    // them cached); instead cap the whole store at the newest
+    // 12 briefings so localStorage cannot grow without bound.
     // The cleanup lives in the SAME try: if the save itself
-    // throws (a full store), the old copy must survive.
-    const keep = cacheKey(briefing.ticker, quarter);
-    const prefix = `ame_briefing_${briefing.ticker}_`;
-    const stale = [];
+    // throws (a full store), the old copies must survive.
+    const entries = [];
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
-      if (k && k !== keep && (k.startsWith(prefix) || k === legacyCacheKey(briefing.ticker))) stale.push(k);
+      if (!k || !k.startsWith("ame_briefing_")) continue;
+      let saved = 0;
+      try { saved = Number(JSON.parse(localStorage.getItem(k)).savedAt) || 0; } catch { saved = 0; }
+      entries.push({ k, saved });
     }
-    stale.forEach((k) => localStorage.removeItem(k));
+    entries.sort((a, b) => b.saved - a.saved);
+    entries.slice(12).forEach((e) => localStorage.removeItem(e.k));
   } catch { /* cache is best-effort; a full store never breaks a run */ }
   try {
     const b = $("cache-banner");
@@ -1690,7 +1845,7 @@ function showCacheBanner(ticker, cached, quarter) {
   // later save can tell whether it is the banner to refresh.
   banner.dataset.ticker = ticker;
   banner.dataset.quarter = quarter || "";
-  banner.innerHTML = `Showing a briefing saved ${esc(when)} for ${esc(label)}. `
+  banner.innerHTML = `Showing a saved ${esc(ticker)} briefing from ${esc(when)} for ${esc(label)}. `
     + `<button type="button" class="btn-secondary" id="cache-refresh">Refresh for latest data</button>`;
   banner.querySelector("#cache-refresh").addEventListener("click", () => {
     // Batch 61: refresh must NOT delete the saved briefing first.
@@ -1721,7 +1876,11 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     setText($("focus-status"), `${currentTicker || "A briefing"} is still running — wait for it to finish, then run ${ticker}.`);
     return;
   }
+  sampleActive = false;
+  closePopover(false);
+  clearRetryCooldown();
   enterFocusMode(`${ticker} briefing`, "Starting — Scout is first");
+  document.title = `${ticker} briefing running\u2026 | Earnings Ledger`;
   collapseRunDetails(true);
   // A fresh run clears any broken run's id (a resume keeps it,
   // so a second break resumes the same run again).
@@ -1738,6 +1897,9 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     url.searchParams.set("ticker", ticker);
     if (quarter) url.searchParams.set("quarter", quarter);
     else url.searchParams.delete("quarter");
+    // A fresh run is not a sample or a comparison; compare flows
+    // re-set their params in onDone once the pair is on screen.
+    ["sample", "compare", "compare2", "compareQuarter"].forEach((k) => url.searchParams.delete(k));
     history.replaceState(null, "", url);
   } catch { /* URL sharing is best-effort */ }
   currentTicker = ticker;
@@ -1755,9 +1917,11 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     if (onDone) onDone(cached.briefing);
     else showCacheBanner(ticker, cached, quarter);
     consumePendingAutoCompare(ticker);
+    consumePendingThirdCompare();
     return;
   }
   hideCacheBanner();
+  clearBriefingChrome();
   running = true;
   $("company-go").disabled = true;
   $("compare-search").disabled = true;
@@ -1838,6 +2002,7 @@ async function getBriefing(ticker, quarter = "", onDone = null, resumeRunId = ""
     // The base run just finished (stream or post path); the
     // running flag is down, so the compare run may start now.
     consumePendingAutoCompare(currentTicker);
+    consumePendingThirdCompare();
   }
 }
 
@@ -1888,7 +2053,30 @@ function consumePendingAutoCompare(finishedTicker) {
   pendingAutoCompare = null;
   if (lastBriefing && lastBriefing.ticker === base && finishedTicker === base) {
     if (compareQuarter) startSameQuarterCompare(compareQuarter);
-    else startCompare(second);
+    else {
+      // Deep-link 3-way chain: hand the third to startCompare
+      // explicitly, so a manual compare can clear a stale one.
+      const third = typeof pendingThirdCompare === "string" ? pendingThirdCompare : null;
+      pendingThirdCompare = null;
+      startCompare(second, { third });
+    }
+  } else {
+    pendingThirdCompare = null; // base failed: no chain to run
+  }
+}
+
+// Deferred third company: startCompare's onDone fires while the
+// second run still holds `running` (live path), so it only
+// records {third, base, second} here; getBriefing consumes it
+// after running=false (finally, or the cache branch).
+function consumePendingThirdCompare() {
+  if (!pendingThirdCompare || typeof pendingThirdCompare !== "object" || running) return;
+  const { third, base, second } = pendingThirdCompare;
+  pendingThirdCompare = null;
+  const cur = lastComparison;
+  if (cur && cur.briefings.length === 2
+      && cur.briefings[0].ticker === base && cur.briefings[1].ticker === second) {
+    startCompare3(third);
   }
 }
 
@@ -2169,6 +2357,7 @@ function renderComparisonN(briefings, opts = {}) {
   const ub = $("comparison-units");
   if (ub) { ub.innerHTML = ""; show(ub, false); }
   show(sec, true);
+  show($("comparison-share"), true);
   show($("compare-third-box"), briefings.length === 2 && !opts.sameTicker);
   renderUnitEconomics(tickers);
   // The growth race compares companies' revenue paths — it has
@@ -2251,7 +2440,7 @@ async function renderGrowthRace(tickers) {
     } catch { return null; }
   };
   const payloads = await Promise.all(tickers.map(fetchHist));
-  if (lastGrowthRacePair !== pair) return; // superseded
+  if (sampleActive || lastGrowthRacePair !== pair) return; // superseded
   if (payloads.some((p) => !p)) return;
   const seriesByTicker = {};
   tickers.forEach((t, i) => { seriesByTicker[t] = payloads[i].series || []; });
@@ -2277,7 +2466,7 @@ async function renderGrowthRace(tickers) {
   show(card, true);
 }
 
-function startCompare(secondTicker) {
+function startCompare(secondTicker, opts = {}) {
   const base = lastBriefing;
   if (!base) return;
   const second = String(secondTicker || "").trim().toUpperCase();
@@ -2289,6 +2478,12 @@ function startCompare(secondTicker) {
     renderSameTickerQuarters();
     return;
   }
+  // A manual compare clears any stale deep-link third; the
+  // chain arrives explicitly via opts.third from
+  // consumePendingAutoCompare.
+  pendingThirdCompare = null;
+  const chainThird = opts.third || null;
+  const baseFacts = lastScoutFacts;
   if (note) show(note, false);
   const box = $("compare-results");
   if (box) show(box, false);
@@ -2316,12 +2511,25 @@ function startCompare(secondTicker) {
       history.replaceState(null, "", url);
     } catch { /* URL sharing is best-effort */ }
     // Feature 18: a shared 3-way link chains the third company
-    // once the 2-way comparison is on screen.
-    if (pendingThirdCompare) {
-      const third = pendingThirdCompare;
-      pendingThirdCompare = null;
-      startCompare3(third);
-    }
+    // once the 2-way comparison is on screen. Defer it:
+    // onDone fires while a live second run still holds
+    // `running`, so starting the third here would be dropped
+    // as "still running". getBriefing consumes the deferred
+    // third after running=false (finally / cache branch).
+    if (chainThird) pendingThirdCompare = { third: chainThird, base: base.ticker, second };
+  }, "", (msg) => {
+    // The second briefing failed: restore the base briefing
+    // (with its own facts) and name the failed company in a
+    // plain-language note; no partial comparison stays up.
+    pendingThirdCompare = null;
+    currentTicker = base.ticker;
+    currentQuarter = baseQuarter;
+    lastScoutFacts = baseFacts;
+    show($("comparison"), false);
+    hideCacheBanner();
+    render(base);
+    const human = humanizeError(second, msg);
+    setCompareNote(note, `Could not compare with ${second}. ${human.text}`, human.raw);
   });
 }
 
@@ -2391,6 +2599,8 @@ function startSameQuarterCompare(label) {
       history.replaceState(null, "", url);
     } catch { /* URL sharing is best-effort */ }
   }, "", (msg) => {
+    currentTicker = base.ticker;
+    currentQuarter = baseQuarter;
     renderComparisonError(base, label, msg);
   });
 }
@@ -2407,13 +2617,19 @@ function renderComparisonError(base, quarterLabel, message) {
   $("comparison-quarters").textContent = `Warning: quarters differ (${base.quarter_label} vs ${quarterLabel}) — the earlier quarter's briefing failed, so only the base side has figures. No latest-quarter briefing was substituted.`;
   $("comparison-verdicts").innerHTML =
     `<div class="compare-verdict"><div class="compare-verdict-head">${logoImg(base.ticker, "logo-img logo-verdict")}<span class="badge badge-primary">${esc(base.ticker)}</span></div><p class="body-text">${esc(base.verdict)}</p></div>`
-    + `<div class="compare-verdict"><div class="compare-verdict-head"><span class="badge badge-primary">${esc(base.ticker)}</span></div><p class="body-text">${esc(message || "The earlier quarter's briefing could not be built.")}</p></div>`;
+    + `<div class="compare-verdict"><div class="compare-verdict-head"><span class="badge badge-primary">${esc(base.ticker)}</span></div><p class="body-text">${esc(humanizeError(base.ticker, message || "").text)}</p>`
+    + (message ? `<details><summary>Technical details</summary><pre>${esc(message)}</pre></details>` : "") + `</div>`;
   $("comparison-headline").innerHTML = "";
   $("comparison-table").innerHTML = "";
   const ub = $("comparison-units");
   if (ub) { ub.innerHTML = ""; show(ub, false); }
   show($("growth-race-card"), false);
   destroyChart("growth-race");
+  // No share link for a failed pair, and no third-company box:
+  // the attempted pair is not a comparison anyone can open.
+  lastComparisonLink = "";
+  show($("comparison-share"), false);
+  show($("compare-third-box"), false);
   show(sec, true);
 }
 
@@ -2472,12 +2688,12 @@ function startCompare3(thirdTicker) {
       else url.searchParams.delete("quarter");
       history.replaceState(null, "", url);
     } catch { /* URL sharing is best-effort */ }
-  }, "", () => {
+  }, "", (msg) => {
+    currentTicker = second.ticker;
+    currentQuarter = baseQuarter;
     renderComparisonN([base, second]);
-    if (note) {
-      note.textContent = `${third} could not be compared — showing the two-company comparison.`;
-      show(note, true);
-    }
+    const human = humanizeError(third, msg);
+    setCompareNote(note, `${third} could not be compared — showing the two-company comparison. ${human.text}`, human.raw);
   });
 }
 
@@ -2518,9 +2734,9 @@ function renderBeatMissBadge(claims) {
   if (!el) return;
   const parsed = (claims || []).map(parseClaim);
   const eps = parsed.find((p) => /consensus/i.test(p.metric));
-  const m = eps && eps.detail ? eps.detail.match(/\$?([\d.]+)\s*vs\s*\$?([\d.]+)/) : null;
+  const m = eps && eps.detail ? eps.detail.match(/(-?\$?[\d.]+)\s*vs\s*(-?\$?[\d.]+)/) : null;
   if (!m) { el.textContent = ""; el.title = ""; show(el, false); return; }
-  const reported = Number(m[1]), forecast = Number(m[2]);
+  const reported = Number(m[1].replace("$", "")), forecast = Number(m[2].replace("$", ""));
   let text, cls;
   if (reported > forecast) { text = "▲ EPS beat"; cls = "badge-beat"; }
   else if (reported < forecast) { text = "▼ EPS miss"; cls = "badge-miss"; }
@@ -2784,7 +3000,7 @@ async function renderOwnership(ticker) {
   setText($("ownership-title"), `Who's trading ${ticker}`);
   show(sec, false);
   const apply = (data) => {
-    if (ticker !== currentTicker) return; // a newer briefing superseded this fetch
+    if (sampleActive || ticker !== currentTicker) return; // sample, or a newer briefing superseded this fetch
     setText($("ownership-title"), `Who's trading ${ticker}`);
     const ins = insiderCardHtml(data.insiders);
     const fun = fundsCardHtml(data.funds);
@@ -2808,7 +3024,11 @@ async function renderOwnership(ticker) {
       funds: nas.status === "fulfilled" && nas.value ? nas.value.funds : null,
       politicians: ver.status === "fulfilled" && ver.value ? veridionRows(ver.value, ticker) : [],
     };
-    ownershipCache[ticker] = data;
+    // Never cache an all-null failure: a transient outage would
+    // hide ownership for this ticker all session.
+    if (data.insiders || data.funds || (data.politicians && data.politicians.length)) {
+      ownershipCache[ticker] = data;
+    }
     apply(data);
   } catch { show(sec, false); }
 }
@@ -2847,7 +3067,15 @@ function isoShort(iso) {
 }
 function vsChartData(payload, metricLabel) {
   const tr = payload && payload.total_return;
-  if (!tr || !tr.points || tr.points.length < 2 || !tr.metric_points || tr.metric_points.length < 2) return null;
+  if (!tr) return null;
+  const points = (tr.points || []).filter((p) => p && Number.isFinite(p.value_pct));
+  const metricPoints = (tr.metric_points || []).filter((p) => p && Number.isFinite(p.value_pct));
+  // The two series are plotted against one label axis, so they
+  // must line up point for point (same periods, same length).
+  if (points.length < 2 || points.length !== metricPoints.length) return null;
+  if (points.some((p, i) => p.period_end !== metricPoints[i].period_end)) return null;
+  tr.points = points;
+  tr.metric_points = metricPoints;
   const ends = tr.points.map((p) => p.period_end);
   const labels = ends.map((e) => {
     const p = (payload.series || []).find((s) => s.period_end === e);
@@ -2864,7 +3092,8 @@ function vsChartData(payload, metricLabel) {
     ] };
 }
 function longChartData(payload) {
-  const series = (payload && payload.series) || [];
+  const series = ((payload && payload.series) || [])
+    .filter((p) => p && Number.isFinite(p.value));
   if (series.length < 2) return null;
   return { labels: series.map((p) => p.label || isoShort(p.period_end)),
     data: series.map((p) => p.value) };
@@ -2881,8 +3110,13 @@ function readLineText(rl) {
 }
 
 async function renderHistory(ticker) {
-  if (!ticker || !lastBriefing || lastBriefing.ticker !== ticker) return;
+  if (!ticker || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return;
   const metric = trendMetric;
+  // Clear the previous company's vs/long charts up front; the
+  // fetch below redraws them (synchronously on a cache hit).
+  destroyChart("vs"); destroyChart("long");
+  setChartEmpty("vs", true); setChartEmpty("long", true);
+  show($("chart-long-read"), false);
   const key = `${ticker}:${metric}`;
   const label = HISTORY_LABELS[metric] || "Revenue";
   const vsTitle = $("chart-vs-metric");
@@ -2890,7 +3124,7 @@ async function renderHistory(ticker) {
   const longTitle = $("chart-long-metric");
   if (longTitle) longTitle.textContent = label.toLowerCase();
   const apply = (payload) => {
-    if (!lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker || trendMetric !== metric) return; // stale
     const vs = vsChartData(payload, label);
     if (vs) {
       setChartEmpty("vs", false);
@@ -2905,7 +3139,7 @@ async function renderHistory(ticker) {
     if (lng) {
       setChartEmpty("long", false);
       makeChart("long", "bar", lng.labels, [{ label, data: lng.data,
-        backgroundColor: lng.labels.map((_, i) => i === lng.labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : "#93c5fd"),
+        backgroundColor: lng.labels.map((_, i) => i === lng.labels.length - 1 ? themeColor("#1d4ed8", "#60a5fa") : themeColor("#93c5fd", "#1e3a8a")),
         borderRadius: 6 }]);
       const rl = $("chart-long-read");
       if (rl) { const text = readLineText(payload.read_line); rl.textContent = text; show(rl, !!text); }
@@ -2924,8 +3158,12 @@ async function renderHistory(ticker) {
     historyCache[key] = payload;
     apply(payload);
   } catch {
+    // Only clear if this ticker+metric is still what's on
+    // screen; a newer render may already have drawn its charts.
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker || trendMetric !== metric) return;
     destroyChart("vs"); destroyChart("long");
     setChartEmpty("vs", true); setChartEmpty("long", true);
+    show($("chart-long-read"), false);
   }
 }
 
@@ -2989,7 +3227,7 @@ async function renderFilings(ticker) {
     if (!resp.ok) return;
     const data = await resp.json();
     if (!data || data.error || !data.filings) return;
-    if (!lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const all = [...(data.filings["10-K"] || []), ...(data.filings["10-Q"] || []), ...(data.filings["8-K"] || [])]
       .sort((a, b) => String(b.filingDate || "").localeCompare(String(a.filingDate || "")));
     if (!all.length) return;
@@ -3013,7 +3251,7 @@ async function renderNews(ticker) {
     const resp = await fetch(`${ORCHESTRATOR_URL}/news?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) return;
     const data = await resp.json();
-    if (!data || data.error || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.news || [];
     if (!rows.length) return;
     setHTML($("b-news"), rows.map((n) =>
@@ -3038,7 +3276,7 @@ async function renderTrendTable(ticker) {
   const [rev, eps, op] = await Promise.all([
     fetchHist("total_revenue"), fetchHist("gaap_eps"), fetchHist("operating_income"),
   ]);
-  if (!lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+  if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
   if (!rev || !eps || !op) return;
   const rows = trendTableRows(rev.series, eps.series, op.series);
   if (!rows.length) return;
@@ -3065,7 +3303,7 @@ async function renderDividends(ticker) {
     const resp = await fetch(`${ORCHESTRATOR_URL}/dividends?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) return;
     const data = await resp.json();
-    if (!data || data.error || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.rows || [];
     if (!rows.length) return;
     const fmtAmt = (v) => (Number.isFinite(Number(v)) ? `$${Number(v).toFixed(2)}` : "—");
@@ -3102,7 +3340,7 @@ async function renderShareholderYield(ticker) {
     const resp = await fetch(`${ORCHESTRATOR_URL}/shareholder-yield?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) return;
     const data = await resp.json();
-    if (!data || data.error || data.shareholder_yield == null || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error || data.shareholder_yield == null || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     setText($("b-yield-value"), `Shareholder yield: ${Number(data.shareholder_yield).toFixed(1)}%`);
     setText($("b-yield-inputs"),
       `Buybacks (trailing 4 quarters): ${fmtMoney(data.buybacks_trailing_usd)} · Dividends (trailing 4 quarters): ${fmtMoney(data.dividends_trailing_usd)} · Market cap: ${fmtMoney(data.market_cap_usd)}`);
@@ -3126,7 +3364,7 @@ async function renderPastReactions(ticker) {
     const resp = await fetch(`${ORCHESTRATOR_URL}/past-reactions?ticker=${encodeURIComponent(ticker)}`);
     if (!resp.ok) return;
     const data = await resp.json();
-    if (!data || data.error || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+    if (!data || data.error || sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
     const rows = data.rows || [];
     if (rows.length < 2) return;
     const fmtClose = (v) => (v == null ? "—" : `$${Number(v).toFixed(2)}`);
@@ -3201,7 +3439,7 @@ async function renderCashReturn(ticker) {
     } catch { return null; }
   };
   const [bb, sh, dv] = await Promise.all([fetchHist("buybacks"), fetchHist("shares_outstanding"), fetchDivs()]);
-  if (!lastBriefing || lastBriefing.ticker !== ticker) return; // stale
+  if (sampleActive || !lastBriefing || lastBriefing.ticker !== ticker) return; // stale
   if (!bb || !sh || !dv) return;
   const built = cashReturnQuarters(bb.series, sh.series, dv.rows);
   if (!built) return;
@@ -3246,7 +3484,11 @@ async function renderUnitEconomics(tickers) {
       return r.ok ? r.json() : null;
     } catch { return null; }
   };
+  const pairKey = tickers.join("|");
   const payloads = await Promise.all(tickers.flatMap((t) => [fetchHist(t, "total_revenue"), fetchHist(t, "headcount")]));
+  // Stale guard: only draw for the comparison still on screen.
+  if (sampleActive || !lastComparison
+      || lastComparison.briefings.map((b) => b.ticker).join("|") !== pairKey) return;
   const perEmployee = (rev, hc) => {
     const r = rev && rev.series && rev.series.length ? rev.series[rev.series.length - 1] : null;
     const h = hc && hc.series && hc.series.length ? hc.series[hc.series.length - 1] : null;
@@ -3268,6 +3510,8 @@ async function renderUnitEconomics(tickers) {
 }
 
 function render(b) {
+  sampleActive = false;
+  closePopover(false);
   lastBriefing = b;
   // Undo sample-preview state: drop its banner and Critic log,
   // restore the approved badge and compare box (sample hides
@@ -3383,6 +3627,7 @@ function render(b) {
   show($("glance-card"), true);
   collapseRunDetails(false);
   setText($("focus-title"), `${b.ticker} — ${b.quarter_label}`);
+  const ft = $("focus-title"); if (ft) ft.title = `${b.ticker} — ${b.quarter_label}`;
   setText($("focus-status"), "Briefing ready — Critic approved");
   if (document.body.classList.contains("focus-mode")) {
     window.scrollTo({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
@@ -3642,8 +3887,11 @@ async function loadDirectory() {
   if (directoryCache) return directoryCache;
   try {
     const resp = await fetch("companies/companies.json");
-    directoryCache = await resp.json();
-  } catch { directoryCache = []; }
+    if (!resp.ok) throw new Error(`directory ${resp.status}`);
+    const data = await resp.json();
+    if (!Array.isArray(data)) throw new Error("directory shape");
+    directoryCache = data;
+  } catch { return []; } // failure is not cached as empty; next call retries
   return directoryCache;
 }
 
@@ -3838,15 +4086,21 @@ function calWeekDayHtml(day, tickers, names, todayIso) {
 function calWeekHtml(mondayIso, days, tickers, names, todayIso) {
   const byDate = {};
   for (const day of days || []) byDate[day.date] = day;
+  // Month-boundary safe: build each day as a real Date so a
+  // week spanning Jan 30 -> Feb 3 formats Feb dates, not
+  // "2026-01-32" (which matched no data and wrong weekdays).
+  const monday = new Date(`${mondayIso}T00:00:00`);
+  const isoFor = (i) => {
+    const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
   const cols = [];
   for (let i = 0; i < 5; i++) {
-    const d = new Date(`${mondayIso}T00:00:00`);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate() + i).padStart(2, "0")}`;
+    const iso = isoFor(i);
     cols.push(calWeekDayHtml(byDate[iso] || { date: iso, rows: [] }, tickers, names, todayIso));
   }
   const weekend = [5, 6].map((i) => {
-    const d = new Date(`${mondayIso}T00:00:00`);
-    const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate() + i).padStart(2, "0")}`;
+    const iso = isoFor(i);
     return byDate[iso] || { date: iso, rows: [] };
   }).filter((day) => (day.rows || []).some((r) => tickers.has(String(r.ticker || "").toUpperCase())));
   const weekendHtml = weekend.length ? `<div class="wk-weekend">${weekend.map((day) => {
@@ -3854,7 +4108,7 @@ function calWeekHtml(mondayIso, days, tickers, names, todayIso) {
     const mine = (day.rows || []).filter((r) => tickers.has(String(r.ticker || "").toUpperCase()));
     return `<span class="wk-weekend-day">${WEEKDAYS[d.getDay()]} ${d.getDate()}</span>` + mine.map((r) => calWeekTileHtml(r, names)).join("");
   }).join("")}</div>` : "";
-  return `<div class="wk-panel"><div class="wk-nav"><button type="button" class="wk-nav-btn" data-shift="-1" aria-label="Previous week">‹</button><span class="wk-title">This week · ${calWeekTitle(mondayIso)}</span><button type="button" class="wk-nav-btn" data-shift="1" aria-label="Next week">›</button><button type="button" class="wk-today-btn">This week</button>${calViewToggleHtml()}</div>` +
+  return `<div class="wk-panel"><div class="wk-nav"><button type="button" class="wk-nav-btn" data-shift="-1" aria-label="Previous week">‹</button><span class="wk-title">${mondayIso === calWeekMonday(null) ? `This week · ${calWeekTitle(mondayIso)}` : calWeekTitle(mondayIso)}</span><button type="button" class="wk-nav-btn" data-shift="1" aria-label="Next week">›</button><button type="button" class="wk-today-btn">This week</button>${calViewToggleHtml()}</div>` +
     `<div class="wk-days">${cols.join("")}</div>${weekendHtml}</div>`;
 }
 async function renderCalendarWeek() {
@@ -4061,8 +4315,12 @@ document.querySelectorAll("[data-trend-metric]").forEach((btn) => {
       b.classList.toggle("is-active", b === btn);
       b.setAttribute("aria-pressed", String(b === btn));
     });
+    // Mid-run, or when the briefing on screen is not the
+    // current ticker's, the switch is a preference only — no
+    // redraw against partial/stale facts.
+    if (running || sampleActive || !lastBriefing || lastBriefing.ticker !== currentTicker) return;
     if (lastScoutFacts.length) updateTrendChart();
-    if (lastBriefing) renderHistory(lastBriefing.ticker);
+    renderHistory(lastBriefing.ticker);
   });
 });
 
@@ -4282,25 +4540,37 @@ applyTheme(currentTheme());
 // into ""), so a bad link restores the base briefing only.
 function parseShareLink(search) {
   const params = new URLSearchParams(search || "");
+  // Tickers may carry a dot or dash class suffix (BRK.B, BF-A).
+  const tickerRe = /^[A-Za-z][A-Za-z0-9.\-]{0,9}$/;
+  // A "quarter ended" date must be a real calendar date and not
+  // in the future; anything else falls back to the latest.
+  const validQuarter = (q) => {
+    const m = /^quarter ended (\d{4})-(\d{2})-(\d{2})$/.exec(q || "");
+    if (!m) return /^Q[1-4] \d{4}$/.test(q || "") ? q : "";
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    const real = d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]);
+    const today = new Date(); today.setHours(23, 59, 59, 999);
+    return real && d <= today ? q : "";
+  };
   const param = params.get("ticker");
-  if (!param || !/^[A-Za-z]{1,10}$/.test(param.trim())) return null;
+  if (!param || !tickerRe.test(param.trim())) return null;
   const baseTicker = param.trim().toUpperCase();
-  const out = { baseTicker, quarter: params.get("quarter") ? params.get("quarter").trim() : "", second: null, compareQuarter: null, third: null };
+  const out = { baseTicker, quarter: validQuarter(params.get("quarter") ? params.get("quarter").trim() : ""), second: null, compareQuarter: null, third: null };
   const cParam = params.get("compare");
-  if (cParam && /^[A-Za-z]{1,10}$/.test(cParam.trim())) {
+  if (cParam && tickerRe.test(cParam.trim())) {
     const second = cParam.trim().toUpperCase();
     if (second !== baseTicker) {
       out.second = second;
       // Feature 18: the third company — only when it differs
       // from both companies already in the comparison.
       const tParam = params.get("compare2");
-      if (tParam && /^[A-Za-z]{1,10}$/.test(tParam.trim())) {
+      if (tParam && tickerRe.test(tParam.trim())) {
         const third = tParam.trim().toUpperCase();
         if (third !== baseTicker && third !== second) out.third = third;
       }
     } else {
       const cq = params.get("compareQuarter");
-      if (cq && (/^Q[1-4] \d{4}$/.test(cq.trim()) || /^quarter ended \d{4}-\d{2}-\d{2}$/.test(cq.trim()))) {
+      if (cq && validQuarter(cq.trim())) {
         out.second = second;
         out.compareQuarter = cq.trim();
       }
@@ -4337,15 +4607,11 @@ try {
 document.querySelectorAll(".loop-leg").forEach((btn) => {
   btn.addEventListener("click", () => {
     const target = $(`card-${btn.dataset.jump}`);
-    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (target) target.scrollIntoView({ behavior: reducedMotion() ? "auto" : "smooth", block: "start" });
   });
 });
-document.querySelectorAll(".baton-step").forEach((step) => {
-  step.addEventListener("click", () => {
-    const target = $(`card-${step.dataset.agent}`);
-    if (target) target.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-});
+// Baton steps are status list items, not controls — the
+// .loop-leg buttons above are the keyboard/SR jump path.
 // ---- Phase 1 wiring (Features 3, 4, 5) ----
 // Find box (Feature 3): input + Prev/Next, wired once; render()
 // resets its state per briefing.
@@ -4453,6 +4719,19 @@ const SAMPLE_AAPL_BRIEFING = {
 
 function openSampleBriefing(requestedTicker) {
   const requested = String(requestedTicker || "").trim().toUpperCase();
+  sampleActive = true;
+  pendingThirdCompare = null;
+  closePopover(false);
+  hideCacheBanner();
+  clearBriefingChrome();
+  // Shareable sample link; getBriefing deletes ?sample= on a
+  // live run so the URL never claims sample over live data.
+  try {
+    const url = new URL(location.href);
+    ["ticker", "quarter", "compare", "compare2", "compareQuarter"].forEach((k) => url.searchParams.delete(k));
+    url.searchParams.set("sample", "AAPL");
+    history.replaceState(null, "", url);
+  } catch { /* URL sharing is best-effort */ }
   enterFocusMode("AAPL — sample briefing", "Sample preview — illustrative figures only");
   collapseRunDetails(false);
   show($("workspace-empty-state"), false);
@@ -4591,6 +4870,7 @@ if (navGlossary) navGlossary.addEventListener("click", () => {
 });
 if (location.hash === "#glossary-list" && glossaryList) {
   show(glossaryList, true);
+  if (glossaryLink) glossaryLink.setAttribute("aria-expanded", "true");
 }
 // Support ?sample=AAPL preview deep link
 try {

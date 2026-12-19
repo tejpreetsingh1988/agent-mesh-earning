@@ -1157,3 +1157,89 @@ body.focus-mode .shell { padding-top: 12px; }
   thead { display: table-header-group; }
   #sec-sources a::after { content: " (" attr(href) ")"; font-size: 11px; word-break: break-all; }
 }
+
+/* Round 19:32 batch (builder 2: styles + index only).
+   B1 baton steps are presentation (list semantics kept); the
+   click handler removal is builder 1's app.js change. */
+.baton-step { cursor: default; }
+/* B2 launcher landmark: visible only outside focus mode
+   (body:not(.focus-mode) .layout hides #main-content there;
+   body.focus-mode .launcher-block hides this main). */
+#launcher-main { display: block; }
+body.focus-mode #launcher-main { display: none !important; }
+/* B3 reduced motion, consolidated (existing animation rules kept). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+/* B4 keyboard focus stays visible: the :focus rules above drop
+   the outline for mouse focus; restore it for :focus-visible,
+   including the programmatically focused title/verdict. */
+.search-row input:focus-visible, #briefing-find input:focus-visible,
+.focus-title:focus-visible, .verdict:focus-visible {
+  outline: 2px solid var(--info); outline-offset: 2px;
+}
+/* B5 right rail is static (focus-mode redesign already set it;
+   locked here so the old sticky rule can never win it back). */
+.rail-right { position: static; }
+/* B6 compare at 360px. */
+@media (max-width: 640px) {
+  .compare-verdicts { grid-template-columns: 1fr; }
+  #comparison-table { overflow-x: auto; }
+}
+/* B7 calendar month cells at 360px: drop logos so tickers fit. */
+@media (max-width: 560px) {
+  .cal-entry .logo-cal, .cal-entry .logo-initials { display: none; }
+}
+/* B9 coarse-pointer 44px targets. */
+@media (pointer: coarse) {
+  .top-nav-link, .loop-leg { min-height: 44px; display: inline-flex; align-items: center; }
+  .gloss, .claim-open { display: inline-block; padding-block: 12px; margin-block: -12px; }
+  .run-details-summary { min-height: 44px; }
+}
+/* B10 native UI (scrollbars, form controls) follows the theme. */
+:root { color-scheme: light; }
+[data-theme="dark"] { color-scheme: dark; }
+/* B11 heading hierarchy: launcher/calendar/glossary h2s and
+   ownership sub-card h4s render exactly like the old h3s.
+   Scoped so briefing internals (verdict h2) are untouched. */
+#launcher-main .card h2, #glossary-list h2, #ownership .card > h4 {
+  font-size: 15px; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 12px;
+}
+.discover-head h2 { margin: 0; font-size: 13px; font-weight: 700; }
+.card-head h2 { margin: 0; }
+.workspace-empty-head h2 { margin: 0; }
+/* B12 reserve chart space before Chart.js loads (CLS). */
+.chart-slot { min-height: 190px; }
+.chart-doughnut .chart-slot { min-height: 150px; }
+/* B13 Windows forced-colors: meaning carried by borders/text,
+   not background fills the OS will strip. */
+@media (forced-colors: active) {
+  .claim-value, .badge, .tag, .chart-switch-btn.is-active,
+  .cal-pill, .baton-node { border: 1px solid ButtonText; }
+  .cal-pill { color: CanvasText; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+}
+/* Error technical details (builder 1 markup) + retry countdown
+   disabled state. */
+.error-details { margin-top: 10px; font-size: 12.5px; color: var(--muted-foreground); }
+.error-details summary { cursor: pointer; font-weight: 600; }
+.error-details pre, .error-details code { white-space: pre-wrap; word-break: break-word; font-family: var(--font-mono); font-size: 12px; }
+.btn-primary:disabled, .btn-secondary:disabled { opacity: 0.55; cursor: not-allowed; }
+/* B8 print: full tables, chart rail stacked after the article
+   (left rail stays hidden), filing/news URLs expanded. */
+@media print {
+  .table-wrap { overflow: visible; margin: 0; padding: 0; }
+  .table-wrap table { font-size: 11px; }
+  .rail-left { display: none !important; }
+  .rail-right { display: grid !important; grid-template-columns: 1fr; gap: 16px; margin-top: 16px; }
+  /* Only charts whose data gate opened print — never the
+     "fills from…" empty-state cards. */
+  .rail-right.has-facts #chart-trend-card, .rail-right.has-facts #chart-vs-card,
+  .rail-right.has-facts #chart-long-card, .rail-right.has-claims #chart-growth-card,
+  .rail-right.has-claims #chart-eps-card { display: block !important; break-inside: avoid; }
+  .rail-right .rail-card:not([hidden]) { break-inside: avoid; }
+  #charts-empty-state { display: none !important; }
+  #sec-filings a:not([href^="#"])::after, #sec-news a:not([href^="#"])::after {
+    content: " (" attr(href) ")"; font-size: 11px; word-break: break-all;
+  }
+}
