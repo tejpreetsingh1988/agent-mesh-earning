@@ -15,6 +15,7 @@
   --fd-accent-2: #2563eb;
   --fd-accent-3: #7c3aed;
 }
+.filing-diff-shell [hidden] { display: none !important; }
 [data-theme="dark"] .filing-diff-shell {
   --fd-added: #4ade80;
   --fd-added-bg: rgba(20, 83, 45, .28);
