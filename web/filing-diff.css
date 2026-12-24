@@ -546,7 +546,6 @@
 @media (max-width: 420px) {
   .fd-hero-copy,
   .fd-search-card,
-  .fd-status-card,
   .fd-section-overview,
   .fd-diff-card,
   .fd-explainer { padding: 19px; }

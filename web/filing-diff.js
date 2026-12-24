@@ -545,6 +545,8 @@
         tab.missing ? "(not compared)" : "(" + tab.count + ")"));
       button.addEventListener("click", function () {
         selectSection(tab.key, false);
+        var selectedButton = document.getElementById("fd-tab-" + tab.key);
+        if (selectedButton) selectedButton.focus();
       });
       button.addEventListener("keydown", function (event) {
         var nextIndex = null;
