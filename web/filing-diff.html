@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Filing Diff — What Changed This Quarter | Earnings Ledger</title>
+<meta name="description" content="Compare the latest SEC 10-Q, 10-K, or 20-F with the prior filing of the same form. See added, removed, and changed Risk Factors, MD&amp;A, Legal Proceedings, and Controls text with direct SEC source links. No AI summary.">
+
+<meta property="og:title" content="Filing Diff — What Changed This Quarter">
+<meta property="og:description" content="Deterministic, source-linked comparison of the latest SEC periodic filing with the prior filing of the same form. Added, removed, and changed paragraphs — no AI summary.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/filing-diff">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Filing Diff — What Changed This Quarter">
+<meta name="twitter:description" content="See exactly what changed between the latest SEC periodic filing and the prior filing of the same form, with source links for both documents.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/filing-diff">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219e"></script>
+<link rel="stylesheet" href="styles.css?v=20261219e">
+<link rel="stylesheet" href="filing-diff.css?v=20261224a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Filing Diff","item":"https://earningsbrief.pages.dev/filing-diff"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Filing Diff</a>
+<div class="shell filing-diff-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link is-active" aria-current="page">Filing Diff</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Filing Diff</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="fd-hero">
+    <div class="fd-hero-copy">
+      <p class="eyebrow">SEC filing comparison · deterministic · source-linked</p>
+      <h1>Filing Diff <span>What changed this quarter?</span></h1>
+      <p class="fd-lede">Pick a ticker. Earnings Ledger finds the latest 10-Q, 10-K, or 20-F, pairs it with the prior filing of the <strong>same form</strong>, and shows the paragraphs that were added, removed, or materially changed.</p>
+      <ul class="fd-proof-points" aria-label="How Filing Diff works">
+        <li><strong>No AI summary</strong><span>Exact paragraph matching first, then capped near-duplicate pairing.</span></li>
+        <li><strong>Source proof</strong><span>Period, filed date, accession, and SEC link for both documents.</span></li>
+        <li><strong>Honest gaps</strong><span>Missing sections and unlike forms are labelled, never compared anyway.</span></li>
+      </ul>
+    </div>
+
+    <section class="card fd-search-card" aria-labelledby="fd-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="fd-search-heading">Compare the latest filing</h2>
+      <form id="fd-form" class="fd-form">
+        <label class="label" for="fd-ticker">Ticker symbol</label>
+        <div class="fd-search-row">
+          <input id="fd-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="fd-form-hint fd-status">
+          <button class="btn-primary" id="fd-submit" type="submit">Show what changed</button>
+        </div>
+        <p class="hint" id="fd-form-hint">Deep-linkable as <code>/filing-diff?ticker=MSFT</code>. First load can take up to a minute while both SEC documents are fetched and compared; repeat views are cached.</p>
+      </form>
+      <div class="fd-quick" aria-label="Example tickers">
+        <span>Try</span>
+        <button type="button" class="chip fd-quick-btn" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip fd-quick-btn" data-ticker="AAPL">AAPL</button>
+        <button type="button" class="chip fd-quick-btn" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip fd-quick-btn" data-ticker="BN">BN · unavailable case</button>
+      </div>
+      <div class="fd-method-note">
+        <strong>Sections compared</strong>
+        <span>Risk Factors · MD&amp;A · Legal Proceedings · Controls and Procedures · plus Business, Market Risk, Cybersecurity, or Other Information when reliably detected.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card fd-status-card" id="fd-status-card" aria-labelledby="fd-status-heading">
+    <div class="fd-status-head">
+      <div>
+        <p class="eyebrow">Live SEC comparison</p>
+        <h2 id="fd-status-heading" tabindex="-1">Loading MSFT Filing Diff…</h2>
+      </div>
+      <span class="tag tag-blue" id="fd-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="fd-status" role="status" aria-live="polite">Finding the latest comparable SEC filing pair and extracting the major sections.</p>
+    <div class="fd-loading-bars" id="fd-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="fd-status-actions" class="fd-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="fd-retry">Retry</button>
+      <a class="btn-secondary fd-action-link" href="filing-diff?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="fd-results" hidden aria-labelledby="fd-results-heading">
+    <div class="fd-summary-head">
+      <div>
+        <p class="eyebrow" id="fd-company-eyebrow">Filing pair</p>
+        <h2 id="fd-results-heading" tabindex="-1">What changed</h2>
+        <p class="fd-generated" id="fd-generated"></p>
+      </div>
+      <div class="fd-summary-actions">
+        <a class="btn-secondary fd-action-link" id="fd-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <button type="button" class="btn-secondary" id="fd-print">Print diff</button>
+      </div>
+    </div>
+
+    <div class="fd-filing-grid" id="fd-filing-grid"></div>
+    <div class="fd-kpi-grid" id="fd-kpi-grid" aria-label="Diff summary counts"></div>
+    <p class="fd-largest" id="fd-largest"></p>
+
+    <section class="card fd-section-overview" aria-labelledby="fd-section-overview-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Where it changed</p>
+          <h3 id="fd-section-overview-heading">Sections by word churn</h3>
+        </div>
+        <span class="tag tag-gray">Counts cover compared text</span>
+      </div>
+      <div class="fd-section-cards" id="fd-section-cards"></div>
+      <details class="fd-limitations" id="fd-limitations-wrap">
+        <summary>Method, caps, and limitations</summary>
+        <ul id="fd-limitations"></ul>
+        <p>Word churn = added words + removed words + the token difference inside changed paragraphs. Churn % divides that by the combined old + new compared words, so a completely replaced section approaches 100%.</p>
+      </details>
+    </section>
+
+    <section class="card fd-diff-card" aria-labelledby="fd-diff-heading">
+      <div class="fd-diff-head">
+        <div>
+          <p class="eyebrow">Paragraph-level proof</p>
+          <h3 id="fd-diff-heading">Ranked changes</h3>
+          <p class="fd-diff-sub" id="fd-diff-sub">Changed numbers are highlighted. Ranking favours number changes, larger word churn, and material terms; it is not an investment interpretation.</p>
+        </div>
+      </div>
+
+      <div class="fd-tabs" id="fd-tabs" role="tablist" aria-label="Filing sections"></div>
+
+      <div class="fd-controls">
+        <div class="fd-filter-group" role="group" aria-label="Filter change type">
+          <button type="button" class="fd-filter is-on" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="fd-filter" data-filter="changed" aria-pressed="false">Changed</button>
+          <button type="button" class="fd-filter" data-filter="added" aria-pressed="false">Added</button>
+          <button type="button" class="fd-filter" data-filter="removed" aria-pressed="false">Removed</button>
+        </div>
+        <div class="fd-search-control">
+          <label for="fd-search">Search shown changes</label>
+          <input id="fd-search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. liquidity, $1 billion, cybersecurity">
+        </div>
+        <div class="fd-sort-control">
+          <label for="fd-sort">Order</label>
+          <select id="fd-sort">
+            <option value="ranked">Highest ranked</option>
+            <option value="document">Document order</option>
+          </select>
+        </div>
+      </div>
+
+      <p class="fd-result-count" id="fd-result-count" role="status" aria-live="polite"></p>
+      <div id="fd-panel" role="tabpanel" aria-labelledby="fd-tab-overview" tabindex="0">
+        <div class="fd-change-list" id="fd-change-list"></div>
+        <div class="fd-empty" id="fd-empty" hidden></div>
+        <button type="button" class="btn-secondary fd-show-more" id="fd-show-more" hidden>Show more changes</button>
+      </div>
+    </section>
+  </section>
+
+  <section class="card fd-explainer" aria-labelledby="fd-explainer-heading">
+    <p class="eyebrow">How to read this</p>
+    <h2 id="fd-explainer-heading">A diff is evidence, not a verdict</h2>
+    <div class="fd-explainer-grid">
+      <article>
+        <h3>Changed</h3>
+        <p>The same paragraph appears in both filings with edits. Old and new text sit side by side; numbers that entered or left the paragraph are highlighted.</p>
+      </article>
+      <article>
+        <h3>Added / removed</h3>
+        <p>No sufficiently similar paragraph was found in the same section of the other filing. That can mean new disclosure, deleted disclosure, or a rewrite too large to pair safely.</p>
+      </article>
+      <article>
+        <h3>Missing section</h3>
+        <p>The heading was not reliably detected in one document, or the section is incorporated by reference. Filing Diff labels the gap instead of inventing a comparison.</p>
+      </article>
+    </div>
+    <p class="meta">Method detail: <a href="methodology#filing-diff">Methodology — Filing Diff</a>. Educational demo, not investment advice. Verify material passages in the linked SEC documents before acting on them.</p>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261219e"></script>
+<script defer src="filing-diff.js?v=20261224a"></script>
+</body>
+</html>

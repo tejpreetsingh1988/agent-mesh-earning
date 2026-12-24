@@ -40,6 +40,7 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 from mesh.agent_app import create_app, validate_ticker_quarter
 from mesh.auth import auth_headers
 from mesh.filings import fetch_recent_filings_async
+from mesh.filing_diff import filing_diff_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -864,6 +865,33 @@ async def filings(ticker: str = "", request: Request = None):
     computed in mesh/filings.py. A failed fetch returns an error
     payload and the frontend hides the card."""
     return _cached(await fetch_recent_filings_async(ticker), 900, request)
+
+
+@app.api_route("/filing-diff", methods=["GET", "HEAD"])
+async def filing_diff(ticker: str = "", request: Request = None):
+    """Filing Diff: latest 10-Q/10-K/20-F vs the prior filing of
+    the same form, computed deterministically in
+    mesh/filing_diff.py from the two primary SEC documents.
+    Successful comparisons cache for six hours; unavailable states
+    cache briefly; upstream errors carry a top-level error so the
+    shared cache helper shortens them to 30 seconds.  HEAD does
+    not trigger SEC work.  Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=21600, stale-while-revalidate=21600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await filing_diff_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 21600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
 
 
 @app.api_route("/history", methods=["GET", "HEAD"])
