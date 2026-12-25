@@ -47,7 +47,12 @@ __all__ = [
 TICKER_RE = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
 WINDOW_DAYS = 365
 RADAR_DAYS = 180
-MAX_FORM4_FILINGS = 60
+# Cap is bounded by the Workers subrequest limit: live evidence
+# Dec 25, 2026 showed exactly 48 of 60 Form 4 fetches succeeding
+# in-Worker (48 + company_tickers + submissions = 50 subrequests)
+# while the same scan locally lost none.  40 leaves headroom for
+# the retry pass inside the same request.
+MAX_FORM4_FILINGS = 40
 MAX_RADAR_FILINGS = 40
 MAX_XML_BYTES = 2 * 1024 * 1024
 FETCH_CONCURRENCY = 6
@@ -632,11 +637,11 @@ async def _fetch_form4(filing: dict, semaphore: asyncio.Semaphore):
 async def _fetch_all_form4(filings: list):
     """Fetch+parse every filing; one spaced retry pass for failures.
 
-    Live evidence Dec 25, 2026: first MSFT scan in the Worker lost
-    12 of 60 Form 4 fetches (SEC throttling on shared egress IPs)
-    while the same scan locally lost none.  A single retry pass at
-    lower concurrency recovers most throttled fetches; anything
-    still failing is counted and disclosed, never silently dropped.
+    A single retry pass at lower concurrency recovers transiently
+    throttled fetches (SEC rate-limits the Workers' shared egress
+    IPs); anything still failing is counted and disclosed, never
+    silently dropped.  The filing cap keeps total subrequests —
+    including retries — inside the Workers limit.
     """
     semaphore = asyncio.Semaphore(FETCH_CONCURRENCY)
     results = await asyncio.gather(*(

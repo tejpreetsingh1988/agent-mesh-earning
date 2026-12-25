@@ -136,7 +136,7 @@ def test_select_form4_window_cap_and_raw_xml_url():
              "primaryDocument": "xslF345X06/form4.xml"} for i in range(70)]
     sel = select_form4_filings(789019, _recent(many), TODAY)
     assert sel["in_window"] == 70
-    assert len(sel["filings"]) == 60
+    assert len(sel["filings"]) == 40
     assert sel["truncated"] is True
 
 
