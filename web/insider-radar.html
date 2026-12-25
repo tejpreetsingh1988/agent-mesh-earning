@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Insider &amp; Filing Radar — Open-Market Insider Trades and Material Filings | Earnings Ledger</title>
+<meta name="description" content="See the last 365 days of SEC Form 4 insider transactions with only open-market buys (code P) and sells (code S) counted in headline totals, plus a radar of material SEC filings with 8-K item codes decoded. Every row links to its SEC source. No investment advice.">
+
+<meta property="og:title" content="Insider &amp; Filing Radar — What Insiders Actually Bought and Sold">
+<meta property="og:description" content="Open-market insider buys and sells separated from grants, exercises, and tax withholding, with cluster windows, a monthly chart, and a material-filing radar. Source-linked to SEC filings.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/insider-radar">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Insider &amp; Filing Radar — What Insiders Actually Bought and Sold">
+<meta name="twitter:description" content="Only open-market buys (P) and sells (S) count toward the headline totals. Grants, exercises, and tax withholding are shown separately, never blended in.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/insider-radar">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219e"></script>
+<link rel="stylesheet" href="styles.css?v=20261219e">
+<link rel="stylesheet" href="insider-radar.css?v=20261225a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Insider & Filing Radar","item":"https://earningsbrief.pages.dev/insider-radar"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Insider Radar</a>
+<div class="shell insider-radar-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link is-active" aria-current="page">Insider Radar</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Insider &amp; Filing Radar</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="ir-hero">
+    <div class="ir-hero-copy">
+      <p class="eyebrow">SEC Form 4 + material filings · 365-day window · source-linked</p>
+      <h1>Insider Radar <span>What insiders actually bought and sold</span></h1>
+      <p class="ir-lede">Most “insider activity” feeds blend everything together. This page counts <strong>only open-market buys (code P) and open-market sells (code S)</strong> in its headline totals — the trades where an insider chose to put money in or take money out at market prices.</p>
+      <ul class="ir-proof-points" aria-label="How Insider Radar counts">
+        <li><strong>Signal only</strong><span>Grants (A), option exercises (M), and tax withholding (F) are listed separately and never inflate the totals.</span></li>
+        <li><strong>Source proof</strong><span>Every transaction links to its SEC Form 4 filing and the underlying XML.</span></li>
+        <li><strong>Evidence, not a verdict</strong><span>No bullish or bearish label, no recommendation. Planned 10b5-1 trades are flagged so you can judge for yourself.</span></li>
+      </ul>
+    </div>
+
+    <section class="card ir-search-card" aria-labelledby="ir-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="ir-search-heading">Scan the last 365 days</h2>
+      <form id="ir-form" class="ir-form">
+        <label class="label" for="ir-ticker">Ticker symbol</label>
+        <div class="ir-search-row">
+          <input id="ir-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="ir-form-hint ir-status">
+          <button class="btn-primary" id="ir-submit" type="submit">Run radar</button>
+        </div>
+        <p class="hint" id="ir-form-hint">Deep-linkable as <code>/insider-radar?ticker=MSFT</code>. First load can take a few seconds while Form 4 filings are fetched and parsed from EDGAR; repeat views are cached.</p>
+      </form>
+      <div class="ir-quick" aria-label="Example tickers">
+        <span>Try</span>
+        <button type="button" class="chip ir-quick-btn" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip ir-quick-btn" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip ir-quick-btn" data-ticker="AAPL">AAPL</button>
+        <button type="button" class="chip ir-quick-btn" data-ticker="BN">BN</button>
+      </div>
+      <div class="ir-method-note">
+        <strong>What the radar also watches</strong>
+        <span>Material SEC filings beyond Form 4 — 8-K events with item codes decoded, periodic reports, offerings, proxy and ownership filings — in one timeline below the insider tables.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card ir-status-card" id="ir-status-card" aria-labelledby="ir-status-heading">
+    <div class="ir-status-head">
+      <div>
+        <p class="eyebrow">Live SEC scan</p>
+        <h2 id="ir-status-heading" tabindex="-1">Loading Insider Radar…</h2>
+      </div>
+      <span class="tag tag-blue" id="ir-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="ir-status" role="status" aria-live="polite">Fetching the SEC submissions feed, parsing Form 4 filings from the last 365 days, and classifying every transaction by code.</p>
+    <div class="ir-loading-bars" id="ir-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="ir-status-actions" class="ir-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="ir-retry">Retry</button>
+      <a class="btn-secondary ir-action-link" href="insider-radar?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="ir-results" hidden aria-labelledby="ir-results-heading">
+    <div class="ir-summary-head">
+      <div>
+        <p class="eyebrow" id="ir-company-eyebrow">Insider &amp; filing radar</p>
+        <h2 id="ir-results-heading" tabindex="-1">Insider activity</h2>
+        <p class="ir-generated" id="ir-generated"></p>
+      </div>
+      <div class="ir-summary-actions">
+        <a class="btn-secondary ir-action-link" id="ir-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <button type="button" class="btn-secondary" id="ir-print">Print radar</button>
+      </div>
+    </div>
+
+    <div class="ir-banner" id="ir-insider-banner" role="status" hidden></div>
+
+    <div class="ir-kpi-grid" id="ir-kpi-grid" aria-label="Open-market insider totals for the window"></div>
+    <p class="ir-window-line" id="ir-window-line"></p>
+
+    <section class="card ir-card" aria-labelledby="ir-monthly-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Timing</p>
+          <h3 id="ir-monthly-heading">Open-market buys vs sells by month</h3>
+        </div>
+        <span class="tag tag-gray">Codes P and S only</span>
+      </div>
+      <div class="ir-chart-legend" aria-hidden="true">
+        <span class="ir-legend-sell">Sells (S)</span>
+        <span class="ir-legend-buy">Buys (P)</span>
+      </div>
+      <div id="ir-monthly-chart" role="img" aria-label="Monthly open-market buy and sell values. A data table follows."></div>
+      <details class="ir-monthly-details">
+        <summary>Monthly values as a table</summary>
+        <div class="ir-table-wrap">
+          <table class="ir-table" id="ir-monthly-table">
+            <caption class="ir-visually-hidden">Open-market buy and sell value and transaction count by month</caption>
+            <thead><tr><th scope="col">Month</th><th scope="col" class="ir-num">Buy value</th><th scope="col" class="ir-num">Buy trades</th><th scope="col" class="ir-num">Sell value</th><th scope="col" class="ir-num">Sell trades</th></tr></thead>
+            <tbody id="ir-monthly-tbody"></tbody>
+          </table>
+        </div>
+      </details>
+    </section>
+
+    <section class="card ir-card" aria-labelledby="ir-cluster-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Coincidence check</p>
+          <h3 id="ir-cluster-heading">Cluster windows</h3>
+        </div>
+        <span class="tag tag-gray">3+ insiders · same direction · 30 days</span>
+      </div>
+      <p class="ir-card-sub">A cluster is three or more distinct insiders trading the same direction (all open-market buys, or all open-market sells) inside a 30-day window. It is a pattern to inspect, not an interpretation — check the 10b5-1 flags and roles in the transaction table.</p>
+      <div id="ir-cluster-list"></div>
+    </section>
+
+    <section class="card ir-card" aria-labelledby="ir-leaderboard-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Who traded</p>
+          <h3 id="ir-leaderboard-heading">Insider leaderboard</h3>
+        </div>
+        <span class="tag tag-gray">Open-market value only</span>
+      </div>
+      <div class="ir-controls">
+        <div class="ir-filter-group" role="group" aria-label="Sort leaderboard">
+          <span class="ir-controls-label" aria-hidden="true">Sort by</span>
+          <button type="button" class="ir-chip-btn ir-sort-btn is-on" data-sort="net" aria-pressed="true">Net value</button>
+          <button type="button" class="ir-chip-btn ir-sort-btn" data-sort="buy" aria-pressed="false">Buy value</button>
+          <button type="button" class="ir-chip-btn ir-sort-btn" data-sort="sell" aria-pressed="false">Sell value</button>
+          <button type="button" class="ir-chip-btn ir-sort-btn" data-sort="last" aria-pressed="false">Last trade</button>
+        </div>
+      </div>
+      <p class="ir-result-count" id="ir-leaderboard-count" role="status" aria-live="polite"></p>
+      <div class="ir-table-wrap">
+        <table class="ir-table" id="ir-insider-table">
+          <caption class="ir-visually-hidden">Insiders ranked by open-market buy and sell value in the window</caption>
+          <thead><tr>
+            <th scope="col">Insider</th><th scope="col">Role</th>
+            <th scope="col" class="ir-num">Buy value</th><th scope="col" class="ir-num">Sell value</th>
+            <th scope="col" class="ir-num">Net (buys − sells)</th>
+            <th scope="col" class="ir-num">Trades</th><th scope="col">Last trade</th>
+          </tr></thead>
+          <tbody id="ir-insider-tbody"></tbody>
+        </table>
+      </div>
+      <div class="ir-empty" id="ir-insider-empty" hidden></div>
+    </section>
+
+    <section class="card ir-card" aria-labelledby="ir-tx-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every reported transaction</p>
+          <h3 id="ir-tx-heading">Form 4 transactions</h3>
+        </div>
+        <span class="tag tag-gray">Newest first</span>
+      </div>
+      <p class="ir-card-sub">Headline totals above use only the first two categories. Grants, exercises, and tax withholding stay visible here so nothing is hidden — they just do not count as market conviction either way.</p>
+      <div class="ir-controls ir-controls-tx">
+        <div class="ir-filter-group" id="ir-tx-filters" role="group" aria-label="Filter transactions by category">
+          <button type="button" class="ir-chip-btn ir-tx-filter is-on" data-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="open_market_buy" aria-pressed="false">Open-market buys</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="open_market_sell" aria-pressed="false">Open-market sells</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="grant_award" aria-pressed="false">Grants &amp; awards</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="option_exercise" aria-pressed="false">Exercises</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="tax_withholding" aria-pressed="false">Tax withholding</button>
+          <button type="button" class="ir-chip-btn ir-tx-filter" data-filter="other" aria-pressed="false">Other</button>
+        </div>
+        <div class="ir-search-control">
+          <label for="ir-tx-search">Search by insider</label>
+          <input id="ir-tx-search" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. Nadella">
+        </div>
+      </div>
+      <p class="ir-result-count" id="ir-tx-count" role="status" aria-live="polite"></p>
+      <div class="ir-table-wrap">
+        <table class="ir-table ir-tx-table" id="ir-tx-table">
+          <caption class="ir-visually-hidden">Form 4 transactions in the window, newest first, each linked to its SEC source filing</caption>
+          <thead><tr>
+            <th scope="col">Date</th><th scope="col">Insider</th><th scope="col">Code</th>
+            <th scope="col" class="ir-num">Shares</th><th scope="col" class="ir-num">Price</th>
+            <th scope="col" class="ir-num">Value</th><th scope="col" class="ir-num">Owned after</th>
+            <th scope="col">Source</th>
+          </tr></thead>
+          <tbody id="ir-tx-tbody"></tbody>
+        </table>
+      </div>
+      <div class="ir-empty" id="ir-tx-empty" hidden></div>
+      <button type="button" class="btn-secondary ir-show-more" id="ir-tx-more" hidden>Show more transactions</button>
+    </section>
+
+    <section class="card ir-card" aria-labelledby="ir-radar-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Beyond Form 4</p>
+          <h3 id="ir-radar-heading">Filing Radar</h3>
+        </div>
+        <span class="tag tag-gray">Material SEC filings</span>
+      </div>
+      <p class="ir-card-sub">Recent material filings from the same SEC submissions feed, with 8-K item numbers decoded into plain labels. Form 4 insider filings are covered in the tables above and are not repeated here.</p>
+      <div class="ir-controls">
+        <div class="ir-filter-group" id="ir-radar-filters" role="group" aria-label="Filter filings by category"></div>
+      </div>
+      <p class="ir-result-count" id="ir-radar-count" role="status" aria-live="polite"></p>
+      <ol class="ir-radar-list" id="ir-radar-list"></ol>
+      <div class="ir-empty" id="ir-radar-empty" hidden></div>
+    </section>
+
+    <section class="card ir-card" aria-labelledby="ir-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="ir-method-heading">How to read this — and what it cannot show</h3>
+      <div class="ir-code-grid">
+        <article><h4><span class="ir-code-chip is-buy">P</span> Open-market buy</h4><p>The insider bought shares in the open market or privately at a market-linked price. Counted in headline totals.</p></article>
+        <article><h4><span class="ir-code-chip is-sell">S</span> Open-market sell</h4><p>The insider sold shares in the open market or privately. Counted in headline totals; check the 10b5-1 flag — many executive sells are pre-scheduled plans, not discretionary timing.</p></article>
+        <article><h4><span class="ir-code-chip">A</span> Grant / award</h4><p>Shares granted by the company, usually compensation. Shown for completeness; excluded from totals because no market purchase decision was made.</p></article>
+        <article><h4><span class="ir-code-chip">M</span> Option exercise</h4><p>Derivatives exercised or converted into shares at a preset strike price. Excluded from totals; a later code S sale of those shares is counted when it happens.</p></article>
+        <article><h4><span class="ir-code-chip">F</span> Tax withholding</h4><p>Shares withheld or sold to cover tax on vesting awards. Excluded from totals — it is a tax mechanic, not a market view.</p></article>
+        <article><h4><span class="ir-code-chip">G</span> Gift</h4><p>Shares given or received as a gift, often to family trusts or charities. Excluded from totals and grouped under “Other” in the filter.</p></article>
+      </div>
+      <ul class="ir-limitations" id="ir-limitations"></ul>
+      <p class="meta" id="ir-source-line"></p>
+      <p class="meta">Educational demo, not investment advice. Insider transactions are reported after the fact and can reflect diversification, tax planning, or pre-scheduled 10b5-1 plans. Verify material rows in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261219e"></script>
+<script defer src="insider-radar.js?v=20261225a"></script>
+</body>
+</html>

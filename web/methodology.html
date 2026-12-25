@@ -42,7 +42,7 @@
 <div class="shell">
 <nav class="top-nav" aria-label="Primary navigation">
 <a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
-<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
 <button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
 <button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
 </div></nav>
@@ -61,6 +61,7 @@
           <li><strong>EPS vs consensus:</strong> reported EPS against the consensus source cited in the briefing, with the EPS basis (GAAP/non-GAAP, diluted) named and never mixed.</li>
           <li><strong>Calendar:</strong> expected report dates from the Nasdaq earnings calendar; dates can move and are labelled expected.</li>
           <li id="filing-diff"><strong>Filing Diff:</strong> the latest 10-Q, 10-K, or 20-F is paired only with the prior filing of the same form from SEC submissions metadata. The two primary documents are converted to text, major sections are extracted, unchanged paragraphs are removed by normalized hashing, likely revisions are paired within the same section, and the rest are shown as added or removed. Changed numbers are highlighted from the paragraph text itself. There is no AI summary or interpretation; exhibits, incorporated-by-reference material, missing sections, amendments, 6-K-only issuers, and 40-F wrappers are labelled rather than compared as if they were complete like-for-like filings.</li>
+          <li id="insider-radar"><strong>Insider &amp; Filing Radar:</strong> Form 4 filings from the last 365 days (newest 60 parsed) are read from their raw SEC ownership XML. Headline totals count only open-market purchases (code P) and sales (code S) from the non-derivative table; grants, option exercises, tax withholding and gifts are categorised separately and never added to those totals. Value is shares × reported price; rows without a positive price show no value. Cluster windows flag 30-day spans with three or more distinct insiders trading the same open-market direction. The filing radar decodes 8-K item numbers and lists recent material filings (13D/G, shelf registrations, proxy, late-filing notices) with SEC links. Form 4/A amendments are listed but not re-counted. Filed evidence only — no bullish/bearish verdict.</li>
           <li><strong>Ownership:</strong> insider trades from SEC Form 4 via Nasdaq; fund holdings from 13F filings via Nasdaq; politician trades from Veridion Markets, based on official government filings, amounts as disclosed ranges.</li>
           <li><strong>Dividends &amp; yield:</strong> Nasdaq dividend history and SEC filing cash-flow figures; past payments only, never a promise.</li>
           <li><strong>News &amp; fine print:</strong> headlines are publishers&rsquo; words, not verified data; fine-print items quote the filings and are not Critic-verified.</li>
@@ -90,7 +91,7 @@
   <h2 id="source-health">External source health on this device</h2><p class="body-text">Last successful fetch per external context source, from this browser's cache — this device only, not global uptime.</p><ul class="list" id="source-health-list"><li>Checking caches…</li></ul></section>
 </main>
 <footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
-<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
 </div>
 <script defer src="page-common.js?v=20261219e"></script>
 <script defer src="methodology-page.js?v=20261219e"></script>

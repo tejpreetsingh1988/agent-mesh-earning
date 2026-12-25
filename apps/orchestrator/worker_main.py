@@ -41,6 +41,7 @@ from mesh.agent_app import create_app, validate_ticker_quarter
 from mesh.auth import auth_headers
 from mesh.filings import fetch_recent_filings_async
 from mesh.filing_diff import filing_diff_cached
+from mesh.insider_radar import insider_radar_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -891,6 +892,35 @@ async def filing_diff(ticker: str = "", request: Request = None):
                        "retryable": False},
         })
     ttl = 21600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
+
+
+@app.api_route("/insider-radar", methods=["GET", "HEAD"])
+async def insider_radar(ticker: str = "", request: Request = None):
+    """Insider & Filing Radar: SEC Form 4 open-market buys/sells
+    (codes P/S only in headline totals; grants/exercises/tax
+    withholding categorised separately) plus a decoded material-
+    filing timeline, computed deterministically in
+    mesh/insider_radar.py from EDGAR submissions + raw Form 4 XML.
+    Successful scans cache for one hour; unavailable states cache
+    briefly; upstream errors carry a top-level error so the shared
+    cache helper shortens them to 30 seconds.  HEAD does not
+    trigger SEC work.  Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await insider_radar_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
     return _cached(data, ttl, request)
 
 
