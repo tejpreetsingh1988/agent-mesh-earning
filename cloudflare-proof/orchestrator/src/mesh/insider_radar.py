@@ -629,6 +629,37 @@ async def _fetch_form4(filing: dict, semaphore: asyncio.Semaphore):
             return [], exc
 
 
+async def _fetch_all_form4(filings: list):
+    """Fetch+parse every filing; one spaced retry pass for failures.
+
+    Live evidence Dec 25, 2026: first MSFT scan in the Worker lost
+    12 of 60 Form 4 fetches (SEC throttling on shared egress IPs)
+    while the same scan locally lost none.  A single retry pass at
+    lower concurrency recovers most throttled fetches; anything
+    still failing is counted and disclosed, never silently dropped.
+    """
+    semaphore = asyncio.Semaphore(FETCH_CONCURRENCY)
+    results = await asyncio.gather(*(
+        _fetch_form4(filing, semaphore) for filing in filings))
+    transactions = []
+    failed = []
+    for filing, (rows, exc) in zip(filings, results):
+        if exc is not None:
+            failed.append(filing)
+        transactions.extend(rows)
+    if failed:
+        await asyncio.sleep(2)
+        retry_semaphore = asyncio.Semaphore(2)
+        retry_results = await asyncio.gather(*(
+            _fetch_form4(filing, retry_semaphore) for filing in failed))
+        still_failed = 0
+        for rows, exc in retry_results:
+            if exc is not None:
+                still_failed += 1
+            transactions.extend(rows)
+        return transactions, still_failed
+    return transactions, 0
+
 async def insider_radar_for_ticker(ticker: str) -> dict:
     """Fetch submissions, parse recent Form 4 XML, aggregate."""
     normalized = str(ticker or "").strip().upper()
@@ -650,16 +681,8 @@ async def insider_radar_for_ticker(ticker: str) -> dict:
         selection = select_form4_filings(cik, recent, today)
         radar = pick_radar_filings(cik, recent, today)
 
-        semaphore = asyncio.Semaphore(FETCH_CONCURRENCY)
-        results = await asyncio.gather(*(
-            _fetch_form4(filing, semaphore)
-            for filing in selection["filings"]))
-        transactions = []
-        parse_failures = 0
-        for rows, exc in results:
-            if exc is not None:
-                parse_failures += 1
-            transactions.extend(rows)
+        transactions, parse_failures = await _fetch_all_form4(
+            selection["filings"])
         if selection["filings"] and parse_failures == len(selection["filings"]):
             return _error_payload(
                 normalized, "sec_upstream_error",

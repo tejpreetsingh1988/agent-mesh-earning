@@ -232,3 +232,32 @@ def test_invalid_ticker_raises_value_error():
         asyncio.run(insider_radar_cached("not a ticker!"))
     with pytest.raises(ValueError):
         asyncio.run(insider_radar_cached(""))
+
+
+def test_fetch_all_retries_failed_filings_once(monkeypatch):
+    import asyncio
+
+    import mesh.insider_radar as ir
+
+    attempts = {}
+
+    async def fake_fetch(filing, semaphore):
+        acc = filing["accession"]
+        attempts[acc] = attempts.get(acc, 0) + 1
+        if acc == "flaky" and attempts[acc] == 1:
+            return [], RuntimeError("throttled")
+        if acc == "dead":
+            return [], RuntimeError("gone")
+        return [{"accession": acc}], None
+
+    monkeypatch.setattr(ir, "_fetch_form4", fake_fetch)
+    monkeypatch.setattr(ir.asyncio, "sleep", lambda *_: _noop())
+    filings = [{"accession": a} for a in ("ok", "flaky", "dead")]
+    rows, failures = asyncio.run(ir._fetch_all_form4(filings))
+    assert sorted(r["accession"] for r in rows) == ["flaky", "ok"]
+    assert failures == 1
+    assert attempts == {"ok": 1, "flaky": 2, "dead": 2}
+
+
+async def _noop():
+    return None
