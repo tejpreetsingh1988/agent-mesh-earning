@@ -143,6 +143,26 @@ None during the period covered by this report.
     assert "Unregistered" not in sections["risk_factors"]["text"]
 
 
+def test_section_extraction_handles_merged_table_of_contents_heading():
+    # COST merges page furniture into the heading line; the Item 2
+    # boundary must still end Risk Factors instead of leaking the
+    # share-repurchase table into it.
+    text = """
+PART II
+Item 1A—Risk Factors
+
+There have been no material changes in our risk factors from those disclosed in our Annual Report on Form 10-K for the fiscal year ended August 30, 2026.
+
+Table of Contents Item 2—Unregistered Sales of Equity Securities and Use of Proceeds
+
+The following table sets forth information on our common stock repurchase activity for the first quarter.
+"""
+    sections = fd.extract_sections(text, "10-Q")
+    assert "no material changes" in sections["risk_factors"]["text"]
+    assert "Unregistered" not in sections["risk_factors"]["text"]
+    assert "repurchase activity" not in sections["risk_factors"]["text"]
+
+
 def test_diff_detects_added_removed_changed_and_unchanged():
     old = """Revenue was $10 million and operating margin was 20% during the quarter.
 
@@ -333,6 +353,86 @@ def test_async_sec_rate_limit_is_retryable_error(monkeypatch):
     assert payload["reason"]["code"] == "sec_rate_limited"
     assert payload["reason"]["retryable"] is True
     assert payload["error"]
+
+
+def test_document_fetch_cancelled_error_is_retried(monkeypatch):
+    # Live Dec 24, 2026: first loads died as Cloudflare 1101 at
+    # 45.4-46.4s, exactly the old fetch timeout.  In the Python
+    # Worker a wait_for-cancelled pyfetch can surface as
+    # CancelledError (BaseException), escaping fetch_bytes'
+    # retry loop and every except-Exception handler.  The
+    # filing-diff wrapper must treat it as a fetch timeout and
+    # retry, not die.
+    _fake_company(monkeypatch, [
+        ("10-Q", "2026-11-01", "2026-09-30", "a2", "current.htm"),
+        ("10-Q", "2026-08-01", "2026-06-30", "a1", "previous.htm"),
+    ])
+    monkeypatch.setattr(fd, "DOC_FETCH_RETRY_DELAYS_S", (0, 0))
+    attempts = {"current": 0, "previous": 0}
+
+    async def flaky_fetch(url, headers=None, timeout=30):
+        assert timeout == fd.DOC_FETCH_TIMEOUT_S
+        role = "current" if "current" in url else "previous"
+        attempts[role] += 1
+        if attempts[role] == 1:
+            raise asyncio.CancelledError()
+        return _filing_html(12 if role == "current" else 10)
+
+    monkeypatch.setattr(fd, "fetch_bytes", flaky_fetch)
+    payload = asyncio.run(fd.filing_diff_for_ticker("TEST"))
+    assert payload["status"] == "ok"
+    assert attempts == {"current": 2, "previous": 2}
+
+
+def test_document_fetch_cancel_exhaustion_is_retryable_error(monkeypatch):
+    _fake_company(monkeypatch, [
+        ("10-Q", "2026-11-01", "2026-09-30", "a2", "current.htm"),
+        ("10-Q", "2026-08-01", "2026-06-30", "a1", "previous.htm"),
+    ])
+    monkeypatch.setattr(fd, "DOC_FETCH_RETRY_DELAYS_S", (0, 0))
+    calls = []
+
+    async def hanging_fetch(url, headers=None, timeout=30):
+        calls.append(url)
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(fd, "fetch_bytes", hanging_fetch)
+    payload = asyncio.run(fd.filing_diff_for_ticker("TEST"))
+    assert payload["status"] == "error"
+    assert payload["reason"]["code"] == "sec_timeout"
+    assert payload["reason"]["retryable"] is True
+    # Bounded: DOC_FETCH_ATTEMPTS per document, both documents.
+    assert len(calls) == 2 * fd.DOC_FETCH_ATTEMPTS
+
+
+def test_metadata_cancelled_error_is_retryable_error(monkeypatch):
+    async def cancelled_facts(ticker):
+        raise asyncio.CancelledError()
+
+    monkeypatch.setattr(fd, "DOC_FETCH_RETRY_DELAYS_S", (0, 0))
+    monkeypatch.setattr(fd, "async_get_company_facts", cancelled_facts)
+    payload = asyncio.run(fd.filing_diff_for_ticker("TEST"))
+    assert payload["status"] == "error"
+    assert payload["reason"]["code"] == "sec_timeout"
+    assert payload["reason"]["retryable"] is True
+
+
+def test_extract_sections_pre_cleaned_matches_default():
+    raw = """
+    <html><body>
+    <div>ITEM 2. MANAGEMENT'S DISCUSSION AND ANALYSIS</div>
+    <p>Revenue increased during the quarter because demand improved
+    across the principal product categories and regions.</p>
+    <div>ITEM 1A. RISK FACTORS</div>
+    <p>Cybersecurity incidents could disrupt operations and harm
+    customer confidence in future periods.</p>
+    </body></html>
+    """
+    cleaned = fd.html_to_text(raw)
+    default = fd.extract_sections(cleaned, "10-Q")
+    fast = fd.extract_sections(cleaned, "10-Q", pre_cleaned=True)
+    assert {key: section["text"] for key, section in fast.items()} == {
+        key: section["text"] for key, section in default.items()}
 
 
 def test_orchestrator_route_cache_head_and_validation(monkeypatch):

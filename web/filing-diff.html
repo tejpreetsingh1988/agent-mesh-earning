@@ -72,7 +72,7 @@
           <input id="fd-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="fd-form-hint fd-status">
           <button class="btn-primary" id="fd-submit" type="submit">Show what changed</button>
         </div>
-        <p class="hint" id="fd-form-hint">Deep-linkable as <code>/filing-diff?ticker=MSFT</code>. First load can take up to a minute while both SEC documents are fetched and compared; repeat views are cached.</p>
+        <p class="hint" id="fd-form-hint">Deep-linkable as <code>/filing-diff?ticker=MSFT</code>. First load usually takes a few seconds while both SEC documents are fetched and compared, but can take up to about 90 seconds when EDGAR is throttling; repeat views are cached.</p>
       </form>
       <div class="fd-quick" aria-label="Example tickers">
         <span>Try</span>
@@ -204,6 +204,6 @@
 <p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
 </div>
 <script defer src="page-common.js?v=20261219e"></script>
-<script defer src="filing-diff.js?v=20261224b"></script>
+<script defer src="filing-diff.js?v=20261224c"></script>
 </body>
 </html>

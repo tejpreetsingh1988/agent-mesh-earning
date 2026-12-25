@@ -49,6 +49,20 @@ MAX_CHANGE_TEXT_CHARS = 1_400
 CACHE_TTL_OK_S = 6 * 60 * 60
 CACHE_TTL_UNAVAILABLE_S = 15 * 60
 MAX_CACHE_ENTRIES = 32
+# Document fetch bounds.  Live evidence Dec 24, 2026: successful
+# first loads complete in 2-3.3s end to end, while failures died
+# at 45.4-46.4s with Cloudflare 1101 -- exactly the old single
+# 45s fetch timeout.  In the Python Worker, asyncio.wait_for
+# cancelling a pyfetch can surface as CancelledError (a
+# BaseException) instead of TimeoutError, so it escaped both
+# fetch_bytes' retry loop and this module's error handling.
+# The wrapper in _fetch_document_bytes therefore treats
+# CancelledError as a fetch timeout, retries a bounded number
+# of times with a shorter per-attempt timeout, and otherwise
+# returns the honest retryable error payload -- never a 1101.
+DOC_FETCH_TIMEOUT_S = 25
+DOC_FETCH_ATTEMPTS = 3
+DOC_FETCH_RETRY_DELAYS_S = (3, 6)
 
 TICKER_RE = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
 PERIODIC_FORMS = ("10-Q", "10-K", "20-F")
@@ -248,15 +262,47 @@ _NUMBER_RE = re.compile(
     re.IGNORECASE,
 )
 _HEADING_RE = re.compile(
-    r"^\s*(?:PART\s+([IVX]+)\s*(?:[-.:]\s*)?)?"
-    r"(?:ITEM\s+(\d+[A-Z]?)\s*(?:[-.:]\s*)?)?"
+    r"^\s*(?:PART\s+([IVX]+)\s*(?:[-.:—–]\s*)?)?"
+    r"(?:ITEM\s+(\d+[A-Z]?)\s*(?:[-.:—–]\s*)?)?"
     r"(.*?)\s*$",
     re.IGNORECASE,
 )
 _PART_ONLY_RE = re.compile(r"^\s*PART\s+[IVX]+\s*(?:[-.:].*)?$", re.IGNORECASE)
 _TOC_TAIL_RE = re.compile(r"(?:\.{2,}|…|\s{2,})\s*\d{1,4}\s*$")
 _PAGE_NUMBER_RE = re.compile(r"^\s*(?:page\s*)?\d{1,4}\s*$", re.IGNORECASE)
+_DIGIT_RE = re.compile(r"\d")
+# Cheap pre-filter so heading parsing only runs on lines that could
+# plausibly be a major-section heading or an Item boundary.  This
+# matters in the Python Worker, where CPU is far slower than local.
+_HEADING_HINT_RE = re.compile(
+    r"\b(item|part|management|quantitative|market|controls|legal|"
+    r"risk|other|business|cybersecurity|operating)\b",
+    re.IGNORECASE,
+)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9(\"“])")
+# Precompiled hot-path patterns: _clean_lines and the HTML clean
+# run these over every line / the full multi-megabyte document,
+# and re.sub(pattern_string) pays a cache lookup per call.
+_WS_RUN_RE = re.compile(r"[ \t\f\v]+")
+_PIPE_PAD_RE = re.compile(r"\s*\|\s*")
+_MULTI_WS_RE = re.compile(r"\s+")
+_COMMENT_OR_CHROME_RE = re.compile(
+    r"<!--.*?-->|<ix:header\b.*?</ix:header\s*>|"
+    r"<(script|style|head|noscript|svg|canvas)\b.*?</\1\s*>",
+    re.IGNORECASE | re.DOTALL,
+)
+_CELL_END_RE = re.compile(r"</t[dh]\s*>", re.IGNORECASE)
+# <br> and </tr> are line breaks, not paragraph breaks: merging
+# them into the block pass changed paragraph units (and counts)
+# on real MSFT/NVDA filings, so they keep their own pass.
+_LINE_BREAK_RE = re.compile(r"<br\b[^>]*>|</tr\s*>", re.IGNORECASE)
+_BLOCK_TAG_RE = re.compile(
+    r"</?(?:p|div|section|article|main|header|footer|h[1-6]|li|ul|ol|"
+    r"table|thead|tbody|tfoot|blockquote|pre|hr)\b[^>]*>",
+    re.IGNORECASE,
+)
+_ANY_TAG_RE = re.compile(r"<[^>]+>")
+_COVER_MARKER_RE = re.compile(r"UNITED STATES SECURITIES", re.IGNORECASE)
 
 
 def _at(recent: dict, key: str, index: int):
@@ -410,8 +456,14 @@ def _clean_lines(text: str) -> list[str]:
     lines = []
     blank = 0
     for raw in (text or "").replace("\r\n", "\n").replace("\r", "\n").split("\n"):
-        line = re.sub(r"[ \t\f\v]+", " ", raw).strip(" \t|")
-        line = re.sub(r"\s*\|\s*", " | ", line).strip(" |")
+        # Fast path: most cleaned lines need no regex work at all.
+        if raw == raw.strip() and "  " not in raw and "\t" not in raw \
+                and "\f" not in raw and "\v" not in raw and "|" not in raw:
+            line = raw
+        else:
+            line = _WS_RUN_RE.sub(" ", raw).strip(" \t|")
+            if "|" in line:
+                line = _PIPE_PAD_RE.sub(" | ", line).strip(" |")
         if not line:
             blank += 1
             if blank <= 1 and lines:
@@ -443,32 +495,20 @@ def _html_to_text_with_meta(raw) -> tuple[str, bool]:
     if "<" in text and ">" in text:
         # Inline XBRL headers and other non-filing chrome are not
         # disclosure text.  Remove them before block conversion.
-        text = re.sub(r"<!--.*?-->", " ", text, flags=re.DOTALL)
-        text = re.sub(
-            r"<ix:header\b.*?</ix:header\s*>", "\n\n", text,
-            flags=re.IGNORECASE | re.DOTALL,
-        )
-        text = re.sub(
-            r"<(script|style|head|noscript|svg|canvas)\b.*?</\1\s*>",
-            "\n\n", text, flags=re.IGNORECASE | re.DOTALL,
-        )
-        marker = "UNITED STATES SECURITIES"
-        marker_at = text.upper().find(marker, 0, 400_000)
-        if marker_at > 0:
-            text = text[marker_at:]
+        # One combined pass instead of three full-document scans;
+        # MSFT's span-soup 10-Qs are 5.5-7.7 MB of HTML.
+        text = _COMMENT_OR_CHROME_RE.sub("\n\n", text)
+        marker = _COVER_MARKER_RE.search(text, 0, 400_000)
+        if marker and marker.start() > 0:
+            text = text[marker.start():]
 
         # Block elements become paragraph boundaries.  Inline tags
         # are removed without inserting a space, which preserves
         # words/numbers split across spans and inline XBRL tags.
-        text = re.sub(r"<br\b[^>]*>", "\n", text, flags=re.IGNORECASE)
-        text = re.sub(r"</t[dh]\s*>", " | ", text, flags=re.IGNORECASE)
-        text = re.sub(r"</tr\s*>", "\n", text, flags=re.IGNORECASE)
-        text = re.sub(
-            r"</?(?:p|div|section|article|main|header|footer|h[1-6]|li|ul|ol|"
-            r"table|thead|tbody|tfoot|blockquote|pre|hr)\b[^>]*>",
-            "\n\n", text, flags=re.IGNORECASE,
-        )
-        text = re.sub(r"<[^>]+>", "", text)
+        text = _LINE_BREAK_RE.sub("\n", text)
+        text = _CELL_END_RE.sub(" | ", text)
+        text = _BLOCK_TAG_RE.sub("\n\n", text)
+        text = _ANY_TAG_RE.sub("", text)
 
     text = html_lib.unescape(text)
     text = (text.replace("\u00a0", " ").replace("\u200b", "")
@@ -497,6 +537,12 @@ def _parse_heading(text: str) -> dict:
     raw = re.sub(r"\s+", " ", str(text or "")).strip()
     toc_like = bool(_TOC_TAIL_RE.search(raw)) or "..." in raw or "…" in raw
     cleaned = _TOC_TAIL_RE.sub("", raw).strip(" .:-")
+    # Some filers merge page furniture into the heading line, e.g.
+    # "Table of Contents Item 2—Unregistered Sales..." (COST).
+    # Strip that prefix so the real Item boundary is still detected
+    # instead of leaking the next section into the previous one.
+    cleaned = re.sub(r"^table of contents\s+", "", cleaned, flags=re.IGNORECASE)
+    cleaned = re.sub(r"^\d{1,4}\s+(?=item\b)", "", cleaned, flags=re.IGNORECASE)
     match = _HEADING_RE.match(cleaned)
     if not match:
         return {
@@ -504,7 +550,7 @@ def _parse_heading(text: str) -> dict:
             "title_norm": _normalize_heading(cleaned), "toc_like": toc_like,
         }
     part, item, title = match.groups()
-    title = (title or "").strip(" .:-")
+    title = (title or "").strip(" .:-—–")
     # A table-of-contents row can be "Risk Factors 42" without dot
     # leaders.  Only strip the number when the remaining title is a
     # plausible heading; the toc_like flag still penalizes it.
@@ -564,16 +610,24 @@ def _is_generic_boundary(line: str, parsed: dict) -> bool:
 def _heading_candidates(lines: list[str], specs: list[dict]) -> tuple[list[dict], list[int]]:
     candidates = []
     boundaries = {}
+    parsed_cache: list[dict | None] = [None] * len(lines)
+
+    def parsed_at(position: int) -> dict:
+        cached = parsed_cache[position]
+        if cached is None:
+            cached = _parse_heading(lines[position])
+            parsed_cache[position] = cached
+        return cached
 
     for index, line in enumerate(lines):
-        if not line or len(line) > 220:
+        if not line or len(line) > 220 or not _HEADING_HINT_RE.search(line):
             continue
         variants = [(line, index + 1)]
         if index + 1 < len(lines):
             next_line = lines[index + 1]
             if next_line and len(next_line) <= 180:
-                first = _parse_heading(line)
-                second = _parse_heading(next_line)
+                first = parsed_at(index)
+                second = parsed_at(index + 1)
                 first_norm = first["title_norm"]
                 combined_norm = _normalize_heading(f"{first['title']} {second['title']}")
                 should_combine = False
@@ -590,7 +644,7 @@ def _heading_candidates(lines: list[str], specs: list[dict]) -> tuple[list[dict]
                     variants.append((f"{line} {next_line}", index + 2))
 
         for raw, content_line in variants:
-            parsed = _parse_heading(raw)
+            parsed = parsed_at(index) if raw == line else _parse_heading(raw)
             if _is_generic_boundary(raw, parsed) and not parsed["toc_like"]:
                 boundaries.setdefault(index, None)
             title_norm = parsed["title_norm"]
@@ -642,7 +696,7 @@ def _heading_candidates(lines: list[str], specs: list[dict]) -> tuple[list[dict]
     return list(deduped.values()), sorted(boundaries.items())
 
 
-def extract_sections(text: str, form: str) -> dict:
+def extract_sections(text: str, form: str, pre_cleaned: bool = False) -> dict:
     """Extract comparable major sections from cleaned filing text.
 
     Candidate headings are scored by exact title, expected item,
@@ -650,9 +704,14 @@ def extract_sections(text: str, form: str) -> dict:
     That combination rejects table-of-contents rows (short span,
     page-number tail, early position) without requiring every filer
     to format headings identically.
+
+    ``pre_cleaned`` is for text that already came out of
+    html_to_text (whose lines are _clean_lines output): re-cleaning
+    200K+ characters line by line was a measurable Worker CPU cost
+    paid twice per request for no change in result.
     """
     specs = _SECTION_SPECS.get((form or "").upper(), [])
-    lines = _clean_lines(text or "")
+    lines = (text or "").split("\n") if pre_cleaned else _clean_lines(text or "")
     if not specs or not lines:
         return {}
 
@@ -736,16 +795,30 @@ def _word_count(text: str) -> int:
     return len(_WORD_RE.findall(text or ""))
 
 
-def _is_table_like(text: str) -> bool:
-    tokens = _tokens(text)
+def _is_table_like(text: str, tokens: list[str] | None = None) -> bool:
+    if "|" in text:
+        return True
+    if not _DIGIT_RE.search(text or ""):
+        return False
+    if tokens is None:
+        tokens = _tokens(text)
     if not tokens:
         return False
-    numeric = sum(any(char.isdigit() for char in token) for token in tokens)
-    return "|" in text or numeric / len(tokens) >= 0.45
+    # Tokens are alphanumeric; only non-alpha tokens can contain a
+    # digit, so the regex check runs on a small minority.  The old
+    # any(char.isdigit() ...) form was the diff's top CPU hotspot.
+    numeric = sum(
+        1 for token in tokens
+        if not token.isalpha() and _DIGIT_RE.search(token)
+    )
+    return numeric / len(tokens) >= 0.45
 
 
 def _is_noise_unit(text: str) -> bool:
-    stripped = re.sub(r"\s+", " ", text or "").strip()
+    stripped = text or ""
+    if "  " in stripped or "\t" in stripped or "\n" in stripped:
+        stripped = _MULTI_WS_RE.sub(" ", stripped)
+    stripped = stripped.strip()
     if not stripped:
         return True
     if _PAGE_NUMBER_RE.match(stripped):
@@ -807,13 +880,18 @@ def _paragraph_units(section_text: str) -> tuple[list[dict], bool]:
 
     # Filers often emit one visual line per div.  Rejoin obvious
     # continuations, but never merge table rows into prose.
+    # Table-likeness is computed once per block and carried in a
+    # parallel list; the merge loop previously re-tokenized both
+    # neighbours on every iteration.
     merged = []
+    merged_table = []
     for block in blocks:
+        block_table = _is_table_like(block)
         if merged:
             previous = merged[-1]
             previous_terminal = previous.rstrip().endswith((".", "!", "?", ":", ";"))
             starts_continuation = bool(block[:1].islower() or block[:1].isdigit())
-            if (not _is_table_like(previous) and not _is_table_like(block)
+            if (not merged_table[-1] and not block_table
                     and ((len(previous) < 95 and not previous_terminal)
                          or (starts_continuation and not previous_terminal)
                          or previous.rstrip().endswith("-"))):
@@ -821,6 +899,7 @@ def _paragraph_units(section_text: str) -> tuple[list[dict], bool]:
                 merged[-1] = f"{previous.rstrip()}{separator}{block}"
                 continue
         merged.append(block)
+        merged_table.append(block_table)
 
     raw_units = []
     for block in merged:
@@ -829,14 +908,18 @@ def _paragraph_units(section_text: str) -> tuple[list[dict], bool]:
     units = []
     truncated = False
     for text in raw_units:
-        text = re.sub(r"\s+", " ", text).strip(" |")
+        if "  " in text or "\t" in text or "\n" in text:
+            text = _MULTI_WS_RE.sub(" ", text)
+        text = text.strip(" |")
         if _is_noise_unit(text):
             continue
         if len(units) >= MAX_UNITS_PER_SECTION:
             truncated = True
             break
         tokens = _tokens(text)
-        content = _content_tokens(text)
+        # Same result as _content_tokens(text) without tokenizing
+        # the paragraph a second time.
+        content = [token for token in tokens if token not in _STOPWORDS] or tokens
         units.append({
             "text": text,
             "normalized": " ".join(tokens),
@@ -845,7 +928,7 @@ def _paragraph_units(section_text: str) -> tuple[list[dict], bool]:
             "content_counter": Counter(content),
             "words": _word_count(text),
             "index": len(units) + 1,
-            "table_like": _is_table_like(text),
+            "table_like": _is_table_like(text, tokens),
         })
     return units, truncated
 
@@ -897,8 +980,14 @@ def _number_occurrences(text: str) -> list[dict]:
 
 
 def _number_diff(old_text: str, new_text: str) -> dict:
-    old_occurrences = _number_occurrences(old_text or "")
-    new_occurrences = _number_occurrences(new_text or "")
+    return _number_diff_from_occurrences(
+        _number_occurrences(old_text or ""),
+        _number_occurrences(new_text or ""),
+    )
+
+
+def _number_diff_from_occurrences(old_occurrences: list[dict],
+                                  new_occurrences: list[dict]) -> dict:
     old_counts = Counter(item["key"] for item in old_occurrences)
     new_counts = Counter(item["key"] for item in new_occurrences)
 
@@ -930,9 +1019,13 @@ def _number_diff(old_text: str, new_text: str) -> dict:
 
 
 def _all_number_spans(text: str) -> list[dict]:
+    return _number_spans_from_occurrences(_number_occurrences(text or ""))
+
+
+def _number_spans_from_occurrences(occurrences: list[dict]) -> list[dict]:
     return [
         {"start": item["start"], "end": item["end"], "text": item["text"]}
-        for item in _number_occurrences(text or "")[:40]
+        for item in occurrences[:40]
     ]
 
 
@@ -950,7 +1043,6 @@ def _symmetric_difference(left: Counter, right: Counter) -> int:
 
 def _rank_change(change_type: str, old_unit, new_unit, churn: int,
                  number_diff: dict) -> float:
-    text = " ".join(unit["text"] for unit in (old_unit, new_unit) if unit)
     words = max(
         old_unit["words"] if old_unit else 0,
         new_unit["words"] if new_unit else 0,
@@ -959,7 +1051,13 @@ def _rank_change(change_type: str, old_unit, new_unit, churn: int,
     score += min(words, 220) * 0.18
     score += min(number_diff.get("non_year_count", 0), 12) * 14
     score += min(number_diff.get("count", 0), 16) * 2
-    terms = set(_tokens(text))
+    # Material terms are never stopwords, so the units' existing
+    # content tokens give the same intersection as re-tokenizing
+    # the joined paragraph text.
+    terms = set()
+    for unit in (old_unit, new_unit):
+        if unit:
+            terms.update(unit["content_tokens"])
     score += min(len(terms & _MATERIAL_TERMS), 5) * 7
     if change_type == "changed":
         score += 18
@@ -1023,6 +1121,17 @@ def diff_section_texts(old_text: str, new_text: str, section_key: str = "section
             unmatched_new.append(unit)
     unmatched_old = [unit for unit in old_units
                      if unit["index"] not in matched_old_indexes]
+    # Number occurrences are computed once per unmatched unit and
+    # reused across every candidate pair; recomputing them per pair
+    # was a major Worker CPU cost on number-dense MD&A sections.
+    old_numbers = {
+        unit["index"]: _number_occurrences(unit["text"])
+        for unit in unmatched_old
+    }
+    new_numbers = {
+        unit["index"]: _number_occurrences(unit["text"])
+        for unit in unmatched_new
+    }
 
     # Near-duplicate candidates come from shared four-word shingles.
     # Posting lists longer than 30 are boilerplate and are ignored,
@@ -1079,7 +1188,10 @@ def diff_section_texts(old_text: str, new_text: str, section_key: str = "section
             old_unit = old_by_index[old_index]
             similarity = _dice(
                 old_unit["content_counter"], new_unit["content_counter"])
-            number_diff = _number_diff(old_unit["text"], new_unit["text"])
+            number_diff = _number_diff_from_occurrences(
+                old_numbers[old_unit["index"]],
+                new_numbers[new_unit["index"]],
+            )
             threshold = 0.58
             if min(old_unit["words"], new_unit["words"]) < 18:
                 threshold = 0.66
@@ -1133,12 +1245,12 @@ def diff_section_texts(old_text: str, new_text: str, section_key: str = "section
     for new_unit in unmatched_new:
         if new_unit["index"] in paired_new:
             continue
-        numbers = _number_occurrences(new_unit["text"])
+        numbers = new_numbers[new_unit["index"]]
         number_diff = {
             "removed": [],
             "added": list(dict.fromkeys(item["text"] for item in numbers))[:20],
             "removed_spans": [],
-            "added_spans": _all_number_spans(new_unit["text"]),
+            "added_spans": _number_spans_from_occurrences(numbers),
             "count": len(numbers),
             "non_year_count": sum(not item["is_year"] for item in numbers),
         }
@@ -1157,11 +1269,11 @@ def diff_section_texts(old_text: str, new_text: str, section_key: str = "section
     for old_unit in unmatched_old:
         if old_unit["index"] in paired_old:
             continue
-        numbers = _number_occurrences(old_unit["text"])
+        numbers = old_numbers[old_unit["index"]]
         number_diff = {
             "removed": list(dict.fromkeys(item["text"] for item in numbers))[:20],
             "added": [],
-            "removed_spans": _all_number_spans(old_unit["text"]),
+            "removed_spans": _number_spans_from_occurrences(numbers),
             "added_spans": [],
             "count": len(numbers),
             "non_year_count": sum(not item["is_year"] for item in numbers),
@@ -1291,15 +1403,16 @@ def _base_payload(ticker: str, company_name: str = "", cik=None) -> dict:
 def build_filing_diff_payload(ticker: str, company_name: str, cik,
                               current: dict, previous: dict,
                               current_text: str, previous_text: str,
-                              limitations: list[str] | None = None) -> dict:
+                              limitations: list[str] | None = None,
+                              pre_cleaned: bool = False) -> dict:
     """Build the public payload from two cleaned filing texts."""
     form = (current or {}).get("form") or (previous or {}).get("form") or ""
     specs = sorted(
         _SECTION_SPECS.get(form, []),
         key=lambda spec: _SECTION_ORDER.get(spec["key"], 99),
     )
-    current_sections = extract_sections(current_text, form)
-    previous_sections = extract_sections(previous_text, form)
+    current_sections = extract_sections(current_text, form, pre_cleaned=pre_cleaned)
+    previous_sections = extract_sections(previous_text, form, pre_cleaned=pre_cleaned)
 
     payload = _base_payload(ticker, company_name, cik)
     payload.update({
@@ -1481,16 +1594,48 @@ def _error_payload(ticker: str, code: str, message: str,
     return payload
 
 
-async def _fetch_document_text(filing: dict) -> tuple[str, bool, int]:
-    raw = await fetch_bytes(
-        filing["url"],
-        headers={"User-Agent": edgar_mod.UA},
-        timeout=45,
+async def _with_cancel_retry(factory, attempts: int, delays) -> object:
+    """Run an async fetch factory, retrying only CancelledError.
+
+    fetch_bytes already retries HTTP 429/5xx and properly
+    converted timeouts internally.  The one failure it cannot
+    retry is a wait_for cancellation surfacing as CancelledError
+    in the Python Worker (see DOC_FETCH_TIMEOUT_S): that is a
+    BaseException, so it escaped every except-Exception handler
+    and became Cloudflare 1101 at exactly the fetch timeout.
+    Here it is treated as what it is -- a fetch timeout -- and
+    retried a bounded number of times; exhaustion raises
+    TimeoutError so the caller returns the retryable error
+    payload instead of dying.  Converting a genuine external
+    cancellation is bounded by ``attempts`` and also protects
+    other awaiters sharing the deduped in-flight task.
+    """
+    for attempt in range(attempts):
+        try:
+            return await factory()
+        except asyncio.CancelledError:
+            if attempt == attempts - 1:
+                raise TimeoutError(
+                    "SEC fetch cancelled at its timeout") from None
+            delay = delays[min(attempt, len(delays) - 1)] if delays else 0
+            if delay:
+                await asyncio.sleep(delay)
+    raise TimeoutError("SEC fetch cancelled at its timeout")  # pragma: no cover
+
+
+async def _fetch_document_bytes(filing: dict) -> bytes:
+    raw = await _with_cancel_retry(
+        lambda: fetch_bytes(
+            filing["url"],
+            headers={"User-Agent": edgar_mod.UA},
+            timeout=DOC_FETCH_TIMEOUT_S,
+        ),
+        DOC_FETCH_ATTEMPTS,
+        DOC_FETCH_RETRY_DELAYS_S,
     )
     if len(raw) > MAX_DOCUMENT_BYTES:
         raise ValueError("oversized_document")
-    text, truncated = _html_to_text_with_meta(raw)
-    return text, truncated, len(raw)
+    return raw
 
 
 async def filing_diff_for_ticker(ticker: str) -> dict:
@@ -1500,7 +1645,9 @@ async def filing_diff_for_ticker(ticker: str) -> dict:
         raise ValueError("Enter a valid ticker symbol.")
 
     try:
-        facts = await async_get_company_facts(normalized)
+        facts = await _with_cancel_retry(
+            lambda: async_get_company_facts(normalized), 2,
+            DOC_FETCH_RETRY_DELAYS_S[:1])
         if not isinstance(facts, dict) or facts.get("error"):
             return _unavailable_payload(
                 normalized, "", None, "ticker_not_found",
@@ -1509,7 +1656,9 @@ async def filing_diff_for_ticker(ticker: str) -> dict:
             )
         company_name = facts.get("company_name", "")
         cik = facts.get("cik")
-        submissions = await _submissions(facts["cik_padded"])
+        submissions = await _with_cancel_retry(
+            lambda: _submissions(facts["cik_padded"]), 2,
+            DOC_FETCH_RETRY_DELAYS_S[:1])
         recent = ((submissions or {}).get("filings") or {}).get("recent") or {}
         pair = select_filing_pair(int(cik), recent)
         if pair["status"] != "ok":
@@ -1526,11 +1675,26 @@ async def filing_diff_for_ticker(ticker: str) -> dict:
         current = pair["current"]
         previous = pair["previous"]
         limitations = list(pair.get("limitations") or [])
-        # Sequential document fetches respect SEC fair access and
-        # avoid bursting the Worker's shared egress address.
+        # The two documents are fetched concurrently: two bounded
+        # requests stay well under SEC fair-access limits (the
+        # ticker/submissions lookups before them are sequential).
+        # Cleaning then runs sequentially and each raw document is
+        # released before the next clean, so peak memory holds one
+        # raw HTML document plus its cleaned text, not both cleans
+        # interleaved.  Successful live first loads are 2-3.3s;
+        # the bounded cancel-retry in _fetch_document_bytes is
+        # what keeps a throttled SEC fetch from becoming a 1101.
         try:
-            current_text, current_truncated, current_bytes = await _fetch_document_text(current)
-            previous_text, previous_truncated, previous_bytes = await _fetch_document_text(previous)
+            current_raw, previous_raw = await asyncio.gather(
+                _fetch_document_bytes(current),
+                _fetch_document_bytes(previous),
+            )
+            current_bytes = len(current_raw)
+            current_text, current_truncated = _html_to_text_with_meta(current_raw)
+            del current_raw
+            previous_bytes = len(previous_raw)
+            previous_text, previous_truncated = _html_to_text_with_meta(previous_raw)
+            del previous_raw
         except ValueError as exc:
             if str(exc) == "oversized_document":
                 return _unavailable_payload(
@@ -1567,6 +1731,7 @@ async def filing_diff_for_ticker(ticker: str) -> dict:
         payload = build_filing_diff_payload(
             normalized, company_name, cik, current, previous,
             current_text, previous_text, limitations=limitations,
+            pre_cleaned=True,
         )
         payload["source"]["submissions_url"] = (
             f"https://data.sec.gov/submissions/CIK{facts['cik_padded']}.json"
@@ -1584,7 +1749,11 @@ async def filing_diff_for_ticker(ticker: str) -> dict:
             "SEC EDGAR could not be reached or returned an error. Retry shortly.",
             retryable=True,
         )
-    except (TimeoutError, asyncio.TimeoutError):
+    except (TimeoutError, asyncio.TimeoutError, asyncio.CancelledError):
+        # CancelledError is listed deliberately: in the Python
+        # Worker a fetch timeout can surface that way (see
+        # _with_cancel_retry), and it must become this retryable
+        # payload, not an unhandled Cloudflare 1101.
         return _error_payload(
             normalized, "sec_timeout",
             "SEC EDGAR took too long to respond. Retry shortly.",

@@ -700,7 +700,7 @@
     showStatus(
       "loading",
       "Loading " + normalized + " Filing Diff…",
-      "Finding the latest comparable SEC filing pair, fetching both primary documents, extracting major sections, and ranking paragraph changes. First load can take up to a minute; cached repeats are faster.",
+      "Finding the latest comparable SEC filing pair, fetching both primary documents, extracting major sections, and ranking paragraph changes. First load usually takes a few seconds, but can take up to about 90 seconds when EDGAR is throttling and the service retries; cached repeats are faster.",
       "Fetching",
       false
     );
