@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Earnings Quality X-Ray — Is Reported Profit Turning Into Cash? | Earnings Ledger</title>
+<meta name="description" content="Twelve quarters of SEC XBRL facts for one company: net income against operating and free cash flow, cash conversion, share-based compensation, capex, buybacks and dividends, net debt, and share-count change. Every number source-linked, ratios computed deterministically, flags framed as questions. No score, no recommendation.">
+
+<meta property="og:title" content="Earnings Quality X-Ray — Is Reported Profit Turning Into Cash?">
+<meta property="og:description" content="Net income vs operating and free cash flow over 12 quarters of SEC XBRL facts, with cash conversion, SBC and capex intensity, capital return, net debt, and questions — not verdicts. Every number links to its SEC source.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/earnings-quality">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Earnings Quality X-Ray — Is Reported Profit Turning Into Cash?">
+<meta name="twitter:description" content="Twelve quarters of SEC XBRL facts: profit vs cash flow, cash conversion, SBC, capex, capital return, and net debt. Flags are questions, never a score.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/earnings-quality">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219e"></script>
+<link rel="stylesheet" href="styles.css?v=20261219e">
+<link rel="stylesheet" href="earnings-quality.css?v=20261226a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Earnings Quality X-Ray","item":"https://earningsbrief.pages.dev/earnings-quality"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Earnings Quality X-Ray</a>
+<div class="shell earnings-quality-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link is-active" aria-current="page">Quality X-Ray</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Earnings Quality X-Ray</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="eq-hero">
+    <div class="eq-hero-copy">
+      <p class="eyebrow">SEC XBRL company facts · 12 quarters · source-linked</p>
+      <h1>Quality X-Ray <span>Is reported profit turning into cash?</span></h1>
+      <p class="eq-lede">Net income is an accounting result; cash is what arrived. This page puts <strong>reported profit beside operating and free cash flow for twelve quarters</strong> of SEC XBRL facts, so you can see whether earnings are converting into cash — and what share-based pay, capex, buybacks, and dividends do to that picture.</p>
+      <ul class="eq-proof-points" aria-label="How the Quality X-Ray works">
+        <li><strong>Source proof</strong><span>Every number traces to an XBRL fact in an SEC filing — tag, form, filed date, and accession are shown per quarter.</span></li>
+        <li><strong>Deterministic ratios</strong><span>Cash conversion, accrual gap, and the rest are computed by fixed formulas stated on this page. No model, no estimate.</span></li>
+        <li><strong>Questions, not verdicts</strong><span>Flags ask what to check next. There is no quality score and no recommendation, by design.</span></li>
+      </ul>
+    </div>
+
+    <section class="card eq-search-card" aria-labelledby="eq-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="eq-search-heading">X-ray the last 12 quarters</h2>
+      <form id="eq-form" class="eq-form">
+        <label class="label" for="eq-ticker">Ticker symbol</label>
+        <div class="eq-search-row">
+          <input id="eq-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="eq-form-hint eq-status">
+          <button class="btn-primary" id="eq-submit" type="submit">Run X-Ray</button>
+        </div>
+        <p class="hint" id="eq-form-hint">Deep-linkable as <code>/earnings-quality?ticker=MSFT</code>. First load can take a few seconds while SEC company facts are fetched; repeat views are cached.</p>
+      </form>
+      <div class="eq-quick" aria-label="Example tickers">
+        <span>Try</span>
+        <button type="button" class="chip eq-quick-btn" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip eq-quick-btn" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip eq-quick-btn" data-ticker="AAPL">AAPL</button>
+        <button type="button" class="chip eq-quick-btn" data-ticker="JPM">JPM</button>
+      </div>
+      <div class="eq-method-note">
+        <strong>Reading it honestly</strong>
+        <span>One quarter of weak conversion is usually timing — receivables, inventory, tax payments. Twelve quarters show whether the gap closes. For banks and insurers, operating cash flow and capex mean something different; missing metrics stay missing rather than being estimated.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card eq-status-card" id="eq-status-card" aria-labelledby="eq-status-heading">
+    <div class="eq-status-head">
+      <div>
+        <p class="eyebrow">Live SEC facts scan</p>
+        <h2 id="eq-status-heading" tabindex="-1">Loading Earnings Quality X-Ray…</h2>
+      </div>
+      <span class="tag tag-blue" id="eq-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="eq-status" role="status" aria-live="polite">Fetching SEC XBRL company facts and aligning twelve quarters of profit, cash flow, share-based compensation, capex, and capital return.</p>
+    <div class="eq-loading-bars" id="eq-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="eq-status-actions" class="eq-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="eq-retry">Retry</button>
+      <a class="btn-secondary eq-action-link" href="earnings-quality?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="eq-results" hidden aria-labelledby="eq-results-heading">
+    <div class="eq-summary-head">
+      <div>
+        <p class="eyebrow" id="eq-company-eyebrow">Earnings Quality X-Ray</p>
+        <h2 id="eq-results-heading" tabindex="-1">Earnings quality</h2>
+        <p class="eq-generated" id="eq-generated"></p>
+      </div>
+      <div class="eq-summary-actions">
+        <a class="btn-secondary eq-action-link" id="eq-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <button type="button" class="btn-secondary" id="eq-csv">Download CSV</button>
+        <button type="button" class="btn-secondary" id="eq-copy-summary">Copy summary</button>
+        <button type="button" class="btn-secondary" id="eq-print">Print X-Ray</button>
+      </div>
+    </div>
+    <p class="eq-copy-status" id="eq-copy-status" role="status" aria-live="polite"></p>
+
+    <p class="eq-window-line" id="eq-window-line"></p>
+    <div class="eq-kpi-grid" id="eq-kpi-grid" aria-label="Trailing-twelve-month earnings quality indicators"></div>
+    <p class="eq-growth-line" id="eq-growth-line" hidden></p>
+
+    <section class="card eq-card" aria-labelledby="eq-flags-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Questions to ask</p>
+          <h3 id="eq-flags-heading">Flags — prompts, not verdicts</h3>
+        </div>
+        <span class="tag tag-gray">Fixed thresholds · no score</span>
+      </div>
+      <p class="eq-card-sub">Each flag below fired because a deterministic threshold was crossed in the SEC facts. A flag is a reason to open the filing and ask why — seasonality, working-capital timing, and one-off items explain many of them. Nothing here rates the company.</p>
+      <div id="eq-flags-list"></div>
+    </section>
+
+    <section class="card eq-card" aria-labelledby="eq-bars-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Profit vs cash</p>
+          <h3 id="eq-bars-heading">Net income, operating cash flow, and free cash flow by quarter</h3>
+        </div>
+        <span class="tag tag-gray">USD · oldest to newest</span>
+      </div>
+      <div class="eq-chart-legend" aria-hidden="true">
+        <span class="eq-legend-ni">Net income</span>
+        <span class="eq-legend-ocf">Operating cash flow</span>
+        <span class="eq-legend-fcf">Free cash flow</span>
+      </div>
+      <div class="eq-chart-wrap" id="eq-bars-chart" role="img" aria-label="Grouped bar chart of quarterly net income, operating cash flow, and free cash flow. The quarter table below lists every value."></div>
+      <p class="eq-chart-note">Bars below the zero line are negative quarters. A missing bar means the metric was not reported for that quarter in the facts used — it is never drawn as zero. Exact values are in the quarter table.</p>
+    </section>
+
+    <section class="card eq-card" aria-labelledby="eq-lines-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Conversion and intensity</p>
+          <h3 id="eq-lines-heading">Cash conversion, SBC, and capex over time</h3>
+        </div>
+        <span class="tag tag-gray">Gaps are real gaps</span>
+      </div>
+      <div class="eq-chart-legend" aria-hidden="true">
+        <span class="eq-legend-conv">Cash conversion (OCF ÷ net income, ×)</span>
+        <span class="eq-legend-sbc">SBC % of revenue</span>
+        <span class="eq-legend-capex">Capex % of revenue</span>
+      </div>
+      <div class="eq-chart-wrap" id="eq-lines-chart" role="img" aria-label="Line chart of quarterly cash conversion, share-based compensation as a percent of revenue, and capex as a percent of revenue. The quarter table below lists the underlying values."></div>
+      <p class="eq-chart-note">Cash conversion is only defined when net income is positive, so loss quarters break the line instead of producing a misleading multiple. Missing SBC or capex facts also break their lines — points are never interpolated across a gap.</p>
+    </section>
+
+    <section class="card eq-card" aria-labelledby="eq-table-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every quarter, every number</p>
+          <h3 id="eq-table-heading">Quarter table</h3>
+        </div>
+        <span class="tag tag-gray">† derived — hover for the derivation</span>
+      </div>
+      <p class="eq-card-sub">Values are as reported in SEC XBRL facts for each quarter. A † marks a value derived by a stated formula (for example free cash flow = operating cash flow − capex) rather than reported directly. Expand “Sources” on any row for the XBRL tag, form, filed date, and accession behind each metric.</p>
+      <div class="eq-controls">
+        <div class="eq-filter-group" role="group" aria-label="Quarter table order">
+          <span class="eq-controls-label" aria-hidden="true">Order</span>
+          <button type="button" class="eq-chip-btn eq-order-btn is-on" data-order="newest" aria-pressed="true">Newest first</button>
+          <button type="button" class="eq-chip-btn eq-order-btn" data-order="oldest" aria-pressed="false">Oldest first</button>
+          <button type="button" class="eq-chip-btn" id="eq-prov-toggle" aria-pressed="false">Expand all sources</button>
+        </div>
+      </div>
+      <p class="eq-result-count" id="eq-table-count" role="status" aria-live="polite"></p>
+      <div class="eq-table-wrap">
+        <table class="eq-table" id="eq-quarter-table">
+          <caption class="eq-visually-hidden">Quarterly revenue, net income, operating and free cash flow, share-based compensation, capex, capital return, cash conversion, and accrual gap, each linked to its SEC source</caption>
+          <thead><tr>
+            <th scope="col">Quarter</th>
+            <th scope="col" class="eq-num">Revenue</th>
+            <th scope="col" class="eq-num">Net income</th>
+            <th scope="col" class="eq-num">Operating CF</th>
+            <th scope="col" class="eq-num">Free CF</th>
+            <th scope="col" class="eq-num">SBC</th>
+            <th scope="col" class="eq-num">Capex</th>
+            <th scope="col" class="eq-num">Buybacks + dividends</th>
+            <th scope="col" class="eq-num">Cash conv.</th>
+            <th scope="col" class="eq-num">Accrual gap</th>
+            <th scope="col">Source</th>
+          </tr></thead>
+          <tbody id="eq-quarter-tbody"></tbody>
+        </table>
+      </div>
+      <div class="eq-empty" id="eq-quarter-empty" hidden></div>
+    </section>
+
+    <section class="card eq-card" aria-labelledby="eq-coverage-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Provenance</p>
+          <h3 id="eq-coverage-heading">What was found — and what was not</h3>
+        </div>
+        <span class="tag tag-gray">XBRL tags named</span>
+      </div>
+      <p class="eq-card-sub">A metric is only shown when a matching XBRL fact exists in the company’s SEC filings. Metrics that could not be found are listed with the tags that were tried, so an empty cell is an auditable absence — never a silent estimate.</p>
+      <div class="eq-coverage-grid">
+        <div>
+          <h4 class="eq-coverage-title">Available metrics</h4>
+          <ul class="eq-coverage-list" id="eq-coverage-available"></ul>
+          <div class="eq-empty" id="eq-coverage-available-empty" hidden></div>
+        </div>
+        <div>
+          <h4 class="eq-coverage-title">Missing metrics</h4>
+          <ul class="eq-coverage-list" id="eq-coverage-missing"></ul>
+          <div class="eq-empty" id="eq-coverage-missing-empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card eq-card" aria-labelledby="eq-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="eq-method-heading">Formulas, stated plainly</h3>
+      <div class="eq-formula-grid">
+        <article><h4>Cash conversion</h4><p>Operating cash flow ÷ net income, shown as a multiple (×). Computed <strong>only when net income is positive</strong> — dividing by a loss produces a number with no useful meaning, so loss quarters show no conversion.</p></article>
+        <article><h4>Accrual gap</h4><p>Net income − operating cash flow, in USD. A persistently positive gap means profit is running ahead of operating cash; working-capital build, non-cash gains, or revenue recognised before collection are the usual places to look.</p></article>
+        <article><h4>Free cash flow</h4><p>Operating cash flow − capital expenditures. Where the filing does not report free cash flow directly, it is derived this way and marked † with the derivation.</p></article>
+        <article><h4>Capital return</h4><p>Share buybacks + dividends paid, in USD, and as a percent of free cash flow over the trailing twelve months. Returning more than free cash flow is funded from cash on hand or debt — the balance figures above show which.</p></article>
+        <article><h4>Net debt / net cash</h4><p>Total debt − (cash and equivalents + short-term investments) at the latest balance-sheet date, on the debt basis named with the figure. A negative result is reported as net cash. Debt basis matters: some filers split current and non-current debt differently.</p></article>
+        <article><h4>Banks and insurers</h4><p>For banks, insurers, and other financials, operating cash flow and capex do not carry the same meaning as for an industrial or software company, and several concepts here may not be reported at all. Missing metrics stay missing — this page does not substitute a proxy.</p></article>
+      </div>
+      <ul class="eq-limitations" id="eq-limitations"></ul>
+      <p class="meta" id="eq-source-line"></p>
+      <p class="meta">Educational demo, not investment advice. Cash conversion varies with seasonality and working-capital timing; a single quarter proves little either way. Verify material figures in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="earnings-quality">Quality X-Ray</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261219e"></script>
+<script defer src="earnings-quality.js?v=20261226a"></script>
+</body>
+</html>
