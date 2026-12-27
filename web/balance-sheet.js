@@ -13,7 +13,7 @@
 
   var API_BASE = "https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev";
   var TICKER_RE = /^[A-Z][A-Z0-9.\-]{0,9}$/;
-  var TIMEOUT_MS = 90000;
+  var TIMEOUT_MS = 150000;
   var SVG_NS = "http://www.w3.org/2000/svg";
 
   var METRIC_LABELS = {

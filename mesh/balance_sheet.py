@@ -27,12 +27,7 @@ import re
 import time
 from datetime import date, datetime, timezone
 
-from .async_tools import (
-    _fetch_companyfacts,
-    _fetch_concept,
-    async_get_company_facts,
-    async_get_quarterly_facts,
-)
+from .async_tools import _fetch_concept, async_get_company_facts
 from .earnings_quality import (
     derive_discrete_ytd_by_start,
     merge_flow_rows,
@@ -51,7 +46,6 @@ __all__ = [
 
 TICKER_RE = re.compile(r"[A-Z][A-Z0-9.\-]{0,9}")
 QUARTERS_SHOWN = 12
-FACTS_LIMIT = 16
 MIN_QUARTERS = 4
 CACHE_TTL_OK_S = 60 * 60
 CACHE_TTL_UNAVAILABLE_S = 15 * 60
@@ -785,15 +779,22 @@ async def balance_sheet_for_ticker(ticker: str) -> dict:
                 status="unavailable", retryable=False)
         cik = int(facts["cik"])
 
-        quarterly_task = asyncio.create_task(async_get_quarterly_facts(
-            cik, limit=FACTS_LIMIT,
-            companyfacts_fetch=_fetch_companyfacts))
+        # Revenue only from the quarterly-facts family: fetching
+        # the full async_get_quarterly_facts sweep (~15 extra
+        # concepts) pushed first loads toward the page timeout
+        # for one series, so fetch its tags directly.
+        revenue_task = asyncio.create_task(_fetch_concept_rows(
+            cik, "revenue",
+            ["RevenueFromContractWithCustomerExcludingAssessedTax",
+             "Revenues", "SalesRevenueNet"], "flow"))
         extra_tasks = [
             asyncio.create_task(
                 _fetch_concept_rows(cik, metric, tags, kind))
             for metric, (tags, kind) in CONCEPTS.items()
         ]
-        quarterly = await quarterly_task
+        _rev_metric, revenue_entry = await revenue_task
+        quarterly = {"total_revenue": revenue_entry} \
+            if revenue_entry else {}
         extras = dict(await asyncio.gather(*extra_tasks))
 
         anchor_rows = ((extras.get("total_assets") or {})
