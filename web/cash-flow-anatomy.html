@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cash Flow Anatomy — Sources &amp; Uses: Where Did the Cash Go? | Earnings Ledger</title>
+<meta name="description" content="Twelve quarters of SEC XBRL cash-flow facts for one company: operating, investing, and financing sections reconciled against the reported net change in cash with the residual disclosed, free cash flow, allocation of operating cash flow, capital return against free cash flow, net debt issuance, and securities flows. Every number source-linked, flags framed as questions. No score, no recommendation.">
+
+<meta property="og:title" content="Cash Flow Anatomy — Sources &amp; Uses">
+<meta property="og:description" content="Where the cash came from and where it went over 12 quarters of SEC XBRL facts, with the three cash-flow sections reconciled to the reported change in cash. Every number links to its SEC source; flags are questions, never a verdict.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/cash-flow-anatomy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Cash Flow Anatomy — Sources &amp; Uses">
+<meta name="twitter:description" content="Sources and uses of cash over 12 quarters of SEC XBRL facts, sections reconciled to the reported change in cash. Flags are questions, never a score.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/cash-flow-anatomy">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219e"></script>
+<link rel="stylesheet" href="styles.css?v=20261219e">
+<link rel="stylesheet" href="cash-flow-anatomy.css?v=20261228a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Cash Flow Anatomy","item":"https://earningsbrief.pages.dev/cash-flow-anatomy"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Cash Flow Anatomy</a>
+<div class="shell cash-flow-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link is-active" aria-current="page">Cash Flow</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Cash Flow Anatomy</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="cf-hero">
+    <div class="cf-hero-copy">
+      <p class="eyebrow">SEC XBRL company facts · 12 quarters · source-linked</p>
+      <h1>Cash Flow Anatomy <span>Sources &amp; uses — where did the cash go?</span></h1>
+      <p class="cf-lede">Earnings are an opinion; the cash-flow statement is the audit trail. This page follows <strong>twelve quarters of cash</strong> — what operations generated, what capex, acquisitions, buybacks, and dividends consumed, what debt and stock issuance added — and checks that the three sections actually add up to the reported change in cash.</p>
+      <ul class="cf-proof-points" aria-label="How Cash Flow Anatomy works">
+        <li><strong>Source proof</strong><span>Every number traces to an XBRL fact in an SEC filing — tag, form, filed date, and accession are shown per quarter.</span></li>
+        <li><strong>Reconciled, residual shown</strong><span>Operating + investing + financing + FX is checked against the reported net change in cash every quarter. Any residual is disclosed, never plugged.</span></li>
+        <li><strong>Questions, not verdicts</strong><span>Flags ask what to check next. There is no cash-flow score and no recommendation, by design.</span></li>
+      </ul>
+    </div>
+
+    <section class="card cf-search-card" aria-labelledby="cf-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="cf-search-heading">Trace the last 12 quarters</h2>
+      <form id="cf-form" class="cf-form">
+        <label class="label" for="cf-ticker">Ticker symbol</label>
+        <div class="cf-search-row">
+          <input id="cf-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="cf-form-hint cf-status">
+          <button class="btn-primary" id="cf-submit" type="submit">Run Anatomy</button>
+        </div>
+        <p class="hint" id="cf-form-hint">Deep-linkable as <code>/cash-flow-anatomy?ticker=MSFT</code>. First load can take a few seconds while SEC company facts are fetched; repeat views are cached.</p>
+      </form>
+      <div class="cf-quick" aria-label="Example tickers">
+        <span>Try</span>
+        <button type="button" class="chip cf-quick-btn" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip cf-quick-btn" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip cf-quick-btn" data-ticker="AAPL">AAPL</button>
+        <button type="button" class="chip cf-quick-btn" data-ticker="XOM">XOM</button>
+      </div>
+      <div class="cf-method-note">
+        <strong>Reading it honestly</strong>
+        <span>Buybacks above free cash flow can be a deliberate draw on a cash pile or a payout running ahead of the business — the flags ask which, they do not decide. Payment lines are filed as positive amounts; section totals carry their sign.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card cf-status-card" id="cf-status-card" aria-labelledby="cf-status-heading">
+    <div class="cf-status-head">
+      <div>
+        <p class="eyebrow">Live SEC facts scan</p>
+        <h2 id="cf-status-heading" tabindex="-1">Loading Cash Flow Anatomy…</h2>
+      </div>
+      <span class="tag tag-blue" id="cf-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="cf-status" role="status" aria-live="polite">Fetching SEC XBRL company facts and aligning twelve quarters of operating, investing, and financing cash flow.</p>
+    <div class="cf-loading-bars" id="cf-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="cf-status-actions" class="cf-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="cf-retry">Retry</button>
+      <a class="btn-secondary cf-action-link" href="cash-flow-anatomy?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="cf-results" hidden aria-labelledby="cf-results-heading">
+    <div class="cf-summary-head">
+      <div>
+        <p class="eyebrow" id="cf-company-eyebrow">Cash Flow Anatomy</p>
+        <h2 id="cf-results-heading" tabindex="-1">Cash flow</h2>
+        <p class="cf-generated" id="cf-generated"></p>
+      </div>
+      <div class="cf-summary-actions">
+        <a class="btn-secondary cf-action-link" id="cf-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <a class="btn-secondary cf-action-link" id="cf-balance-link" href="balance-sheet?ticker=MSFT">Balance Sheet X-Ray</a>
+        <a class="btn-secondary cf-action-link" id="cf-quality-link" href="earnings-quality?ticker=MSFT">Quality X-Ray</a>
+        <button type="button" class="btn-secondary" id="cf-csv">Download CSV</button>
+        <button type="button" class="btn-secondary" id="cf-copy-summary">Copy summary</button>
+        <button type="button" class="btn-secondary" id="cf-print">Print Anatomy</button>
+      </div>
+    </div>
+    <p class="cf-copy-status" id="cf-copy-status" role="status" aria-live="polite"></p>
+
+    <p class="cf-window-line" id="cf-window-line"></p>
+    <div class="cf-kpi-grid" id="cf-kpi-grid" aria-label="Trailing-twelve-month cash-flow indicators"></div>
+    <p class="cf-growth-line" id="cf-prior-line" hidden></p>
+
+    <section class="card cf-card" aria-labelledby="cf-flags-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Questions to ask</p>
+          <h3 id="cf-flags-heading">Flags — prompts, not verdicts</h3>
+        </div>
+        <span class="tag tag-gray">Fixed thresholds · no score</span>
+      </div>
+      <p class="cf-card-sub">Each flag below fired because a deterministic threshold was crossed in the SEC facts. A flag is a reason to open the filing and ask why — build-outs, deal years, and deliberate cash-pile draws explain many of them. Nothing here rates the company.</p>
+      <div id="cf-flags-list"></div>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-sources-uses-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Sources &amp; uses · trailing twelve months</p>
+          <h3 id="cf-sources-uses-heading">Where the cash came from, where it went</h3>
+        </div>
+        <span class="tag tag-gray">Filed amounts · % of operating cash flow</span>
+      </div>
+      <p class="cf-card-sub">Trailing-twelve-month filed amounts, each also shown as a percent of trailing operating cash flow (only when that is positive). A missing row means the filer does not tag that concept comparably — it is not zero, and it is listed in the coverage section with the tags tried.</p>
+      <div class="cf-su-grid">
+        <div>
+          <h4 class="cf-su-title">Sources</h4>
+          <div class="cf-su-list" id="cf-sources-list"></div>
+        </div>
+        <div>
+          <h4 class="cf-su-title">Uses</h4>
+          <div class="cf-su-list is-uses" id="cf-uses-list"></div>
+        </div>
+      </div>
+      <div class="cf-empty" id="cf-sources-uses-empty" hidden></div>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-chart-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Twelve quarters</p>
+          <h3 id="cf-chart-heading">Operating and free cash flow against the other sections</h3>
+        </div>
+        <span class="tag tag-gray">Discrete quarters · gaps are real gaps</span>
+      </div>
+      <div class="cf-chart-legend" aria-hidden="true">
+        <span class="cf-legend-ocf">Operating cash flow</span>
+        <span class="cf-legend-fcf">Free cash flow (OCF − capex)</span>
+        <span class="cf-legend-inv">Investing</span>
+        <span class="cf-legend-fin">Financing</span>
+      </div>
+      <div class="cf-chart-wrap" id="cf-bars-chart" role="img" aria-label="Grouped bar chart of quarterly operating cash flow, free cash flow, investing cash flow, and financing cash flow. The quarter table below lists the underlying values."></div>
+      <p class="cf-chart-note">Bars below the zero line are cash consumed. A missing bar means the filer did not report that section for the quarter, or capex was not tagged so free cash flow cannot be built — never a zero. Exact values are in the quarter table.</p>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-recon-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Reconciliation</p>
+          <h3 id="cf-recon-heading">Do the sections add up to the change in cash?</h3>
+        </div>
+        <span class="tag tag-gray">Residual disclosed, never plugged</span>
+      </div>
+      <p class="cf-card-sub">Computed change is operating + investing + financing + FX (FX treated as zero where no FX line is reported — the basis is stated per quarter in the payload). Residual is the reported net change minus the computed change. The cash-balance change is the balance-sheet cash line quarter to quarter; its gap to the reported change usually reflects restricted cash, which the reported line often includes and the balance line excludes.</p>
+      <div class="cf-table-wrap">
+        <table class="cf-table" id="cf-recon-table">
+          <caption class="cf-visually-hidden">Per-quarter reconciliation of operating, investing, financing, and FX cash flow against the reported net change in cash, with residual and cash-balance gap</caption>
+          <thead><tr>
+            <th scope="col">Quarter</th>
+            <th scope="col" class="cf-num">Computed change</th>
+            <th scope="col" class="cf-num">Reported change</th>
+            <th scope="col" class="cf-num">Residual</th>
+            <th scope="col" class="cf-num">Residual % gross</th>
+            <th scope="col" class="cf-num">Cash balance Δ</th>
+            <th scope="col" class="cf-num">Balance gap</th>
+            <th scope="col">Status</th>
+          </tr></thead>
+          <tbody id="cf-recon-tbody"></tbody>
+        </table>
+      </div>
+      <div class="cf-empty" id="cf-recon-empty" hidden></div>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-table-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every quarter, every number</p>
+          <h3 id="cf-table-heading">Quarter table</h3>
+        </div>
+        <span class="tag tag-gray">† derived — hover for the derivation</span>
+      </div>
+      <p class="cf-card-sub">Values are discrete quarters from SEC XBRL facts; cash-flow concepts are reported year-to-date in 10-Qs and differenced into quarters, and those cells are marked derived with their derivation under “Sources”. Expand “Sources” on any row for the XBRL tag, form, filed date, and accession behind each metric.</p>
+      <div class="cf-controls">
+        <div class="cf-filter-group" role="group" aria-label="Quarter table order">
+          <span class="cf-controls-label" aria-hidden="true">Order</span>
+          <button type="button" class="cf-chip-btn cf-order-btn is-on" data-order="newest" aria-pressed="true">Newest first</button>
+          <button type="button" class="cf-chip-btn cf-order-btn" data-order="oldest" aria-pressed="false">Oldest first</button>
+          <button type="button" class="cf-chip-btn" id="cf-prov-toggle" aria-pressed="false">Expand all sources</button>
+        </div>
+      </div>
+      <p class="cf-result-count" id="cf-table-count" role="status" aria-live="polite"></p>
+      <div class="cf-table-wrap">
+        <table class="cf-table" id="cf-quarter-table">
+          <caption class="cf-visually-hidden">Quarterly operating, investing, and financing cash flow, reported net change in cash, capital expenditure, free cash flow, buybacks, dividends paid, and capital return, each linked to its SEC source</caption>
+          <thead><tr>
+            <th scope="col">Quarter</th>
+            <th scope="col" class="cf-num">Operating</th>
+            <th scope="col" class="cf-num">Investing</th>
+            <th scope="col" class="cf-num">Financing</th>
+            <th scope="col" class="cf-num">Net change</th>
+            <th scope="col" class="cf-num">Capex</th>
+            <th scope="col" class="cf-num">Free cash flow</th>
+            <th scope="col" class="cf-num">Buybacks</th>
+            <th scope="col" class="cf-num">Dividends</th>
+            <th scope="col" class="cf-num">Capital return</th>
+            <th scope="col">Source</th>
+          </tr></thead>
+          <tbody id="cf-quarter-tbody"></tbody>
+        </table>
+      </div>
+      <div class="cf-empty" id="cf-quarter-empty" hidden></div>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-coverage-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Provenance</p>
+          <h3 id="cf-coverage-heading">What was found — and what was not</h3>
+        </div>
+        <span class="tag tag-gray">XBRL tags named</span>
+      </div>
+      <p class="cf-card-sub">A metric is only shown when a matching XBRL fact exists in the company’s SEC filings. Metrics that could not be found are listed with the tags that were tried, so an empty cell is an auditable absence — never a silent estimate.</p>
+      <div class="cf-coverage-grid">
+        <div>
+          <h4 class="cf-coverage-title">Available metrics</h4>
+          <ul class="cf-coverage-list" id="cf-coverage-available"></ul>
+          <div class="cf-empty" id="cf-coverage-available-empty" hidden></div>
+        </div>
+        <div>
+          <h4 class="cf-coverage-title">Missing metrics</h4>
+          <ul class="cf-coverage-list" id="cf-coverage-missing"></ul>
+          <div class="cf-empty" id="cf-coverage-missing-empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card cf-card" aria-labelledby="cf-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="cf-method-heading">Formulas, stated plainly</h3>
+      <div class="cf-formula-grid">
+        <article><h4>Discrete quarters</h4><p>Cash-flow concepts are reported year-to-date in 10-Qs, so each quarter is the year-to-date figure minus the prior quarter’s, within the same fiscal year; Q4 is the full year minus nine months. Differenced cells are marked derived with the subtraction shown.</p></article>
+        <article><h4>Free cash flow</h4><p>Operating cash flow minus capital expenditure, both as filed for the same period. It does not subtract finance-lease principal or other investing lines, and it is null where capex is not tagged.</p></article>
+        <article><h4>Reconciliation</h4><p>Operating + investing + financing + FX against the reported net change in cash, per quarter and trailing twelve months. Where no FX line is reported it is treated as zero and the basis says so; the residual is disclosed either way.</p></article>
+        <article><h4>Capital return</h4><p>Buybacks plus dividends paid, summing only the components the filer tags — a non-dividend-payer’s return is its buybacks. A tagged component missing for a period makes the total null rather than partial.</p></article>
+        <article><h4>Net debt issuance &amp; securities flow</h4><p>Debt proceeds minus debt repayments, and securities proceeds minus securities purchases. Both sides must be reported; a filer tagging only one side shows null instead of a one-sided figure.</p></article>
+        <article><h4>Allocation</h4><p>Capex, acquisitions, buybacks, and dividends as percents of operating cash flow, shown only when operating cash flow is positive. One tag per concept is used — the candidate reaching the most recent quarter — and the coverage section names it.</p></article>
+      </div>
+      <ul class="cf-limitations" id="cf-limitations"></ul>
+      <p class="meta" id="cf-source-line"></p>
+      <p class="meta">Educational demo, not investment advice. Cash flow is seasonal and deal-driven; a single quarter proves little either way. Verify material figures in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="earnings-quality">Quality X-Ray</a> · <a href="balance-sheet">Balance Sheet X-Ray</a> · <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261219e"></script>
+<script defer src="cash-flow-anatomy.js?v=20261228a"></script>
+</body>
+</html>
