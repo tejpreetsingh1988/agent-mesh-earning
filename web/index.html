@@ -29,13 +29,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<script src="theme-init.js?v=20261219e"></script>
-<link rel="stylesheet" href="styles.css?v=20261228b">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<script src="theme-init.js?v=20261229a"></script>
+<link rel="stylesheet" href="styles.css?v=20261229a">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229a">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="manifest" href="manifest.webmanifest">
-<script src="index-init.js?v=20261219e"></script>
+<script src="index-init.js?v=20261229a"></script>
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
@@ -52,7 +52,7 @@
       <a href="./" class="top-nav-link nav-home is-active" aria-current="page">Home</a>
       <a href="companies/" class="top-nav-link">Companies</a>
       <a href="calendar" class="top-nav-link">Calendar</a>
-      <a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a>
+      <a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a><a href="per-share" class="top-nav-link">Per-Share</a>
       <a href="compare" class="top-nav-link">Compare</a>
       <a href="watchlist" class="top-nav-link">Watchlist</a>
       <a href="glossary" class="top-nav-link" id="nav-glossary-link">Glossary</a>
@@ -93,12 +93,17 @@
         <p class="eyebrow">Shipped this week · one big feature a day, now two</p>
         <h2 id="new-week-heading">New this week</h2>
       </div>
-      <span class="tag tag-blue">Dec 24–28</span>
+      <span class="tag tag-blue">Dec 24–29</span>
     </div>
-    <p class="new-week-sub">Six new SEC-facts labs landed in five days. Each one is deterministic, source-linked to the filing behind every number, and honest about what a filer does not tag. Pick a ticker inside any of them.</p>
+    <p class="new-week-sub">Seven new SEC-facts labs landed in six days. Each one is deterministic, source-linked to the filing behind every number, and honest about what a filer does not tag. Pick a ticker inside any of them.</p>
     <ul class="new-week-grid">
+      <li><a class="new-week-card" href="per-share?ticker=MSFT">
+        <span class="new-week-date">Dec 29 · tonight</span>
+        <strong>Per-Share &amp; Dilution Anatomy</strong>
+        <span>What one share owns — EPS, buyback shrinkage vs dilution, the dilution gap, and cash flow per share over 12 quarters.</span>
+        <span class="new-week-cta">Open Per-Share &rarr;</span></a></li>
       <li><a class="new-week-card" href="margin-anatomy?ticker=MSFT">
-        <span class="new-week-date">Dec 28 · tonight</span>
+        <span class="new-week-date">Dec 28</span>
         <strong>Margin &amp; Operating Leverage Anatomy</strong>
         <span>Where each revenue dollar goes — margins, R&amp;D and SG&amp;A intensity, operating leverage, incremental margin over 12 quarters.</span>
         <span class="new-week-cta">Open Margins &rarr;</span></a></li>
@@ -565,7 +570,7 @@
 
         <section class="card" id="sec-filings" tabindex="-1" hidden>
           <h3>Recent filings</h3>
-          <p class="meta">Want paragraph-level changes between the latest periodic filing and the prior filing of the same form? <a href="filing-diff">Open Filing Diff</a> and enter the ticker there. Want to see what insiders actually bought and sold in the open market — grants and tax withholding kept separate? <a href="insider-radar">Open Insider &amp; Filing Radar</a>. Want to know whether reported profit is turning into cash — cash conversion, accrual gap, stock comp, capex and capital return over 12 quarters, every number linked to its SEC filing? <a href="earnings-quality">Open Earnings Quality X-Ray</a>. Want liquidity, leverage, and the cash conversion cycle instead? <a href="balance-sheet">Open Balance Sheet X-Ray</a>. Want to follow the cash itself — sources and uses over 12 quarters, with the three cash-flow sections reconciled to the reported change in cash and any residual disclosed? <a href="cash-flow-anatomy">Open Cash Flow Anatomy</a>. Want to know where each revenue dollar goes — margins, R&amp;D and SG&amp;A intensity, operating leverage and incremental margin over 12 quarters? <a href="margin-anatomy">Open Margin Anatomy</a>.</p>
+          <p class="meta">Want paragraph-level changes between the latest periodic filing and the prior filing of the same form? <a href="filing-diff">Open Filing Diff</a> and enter the ticker there. Want to see what insiders actually bought and sold in the open market — grants and tax withholding kept separate? <a href="insider-radar">Open Insider &amp; Filing Radar</a>. Want to know whether reported profit is turning into cash — cash conversion, accrual gap, stock comp, capex and capital return over 12 quarters, every number linked to its SEC filing? <a href="earnings-quality">Open Earnings Quality X-Ray</a>. Want liquidity, leverage, and the cash conversion cycle instead? <a href="balance-sheet">Open Balance Sheet X-Ray</a>. Want to follow the cash itself — sources and uses over 12 quarters, with the three cash-flow sections reconciled to the reported change in cash and any residual disclosed? <a href="cash-flow-anatomy">Open Cash Flow Anatomy</a>. Want to know where each revenue dollar goes — margins, R&amp;D and SG&amp;A intensity, operating leverage and incremental margin over 12 quarters? <a href="margin-anatomy">Open Margin Anatomy</a>. Want to know what one share owns — EPS, share-count shrinkage or dilution, and cash flow per share over 12 quarters? <a href="per-share">Open Per-Share Anatomy</a>.</p>
           <div id="filing-filters" class="analyst-controls" role="group" aria-label="Filter filings by form"></div>
           <ul id="b-filings" class="list"></ul>
         </section>
@@ -736,7 +741,7 @@
     <p class="footer-credit footer-credit--demoted">Interface built on the shadcn/ui design system (MIT) — forked at
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
-    <a href="companies/">Companies</a> &middot; <a href="calendar">Calendar</a> &middot; <a href="filing-diff">Filing Diff</a> &middot; <a href="insider-radar">Insider Radar</a> &middot; <a href="earnings-quality">Quality X-Ray</a> &middot; <a href="balance-sheet">Balance Sheet X-Ray</a> &middot; <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> &middot; <a href="compare">Compare</a> &middot; <a href="watchlist">Watchlist</a> &middot; <a href="glossary">Glossary</a> &middot; <a href="methodology">Methodology &amp; data</a> · Built for educational verification demos.</p>
+    <a href="companies/">Companies</a> &middot; <a href="calendar">Calendar</a> &middot; <a href="filing-diff">Filing Diff</a> &middot; <a href="insider-radar">Insider Radar</a> &middot; <a href="earnings-quality">Quality X-Ray</a> &middot; <a href="balance-sheet">Balance Sheet X-Ray</a> &middot; <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="per-share">Per-Share Anatomy</a> &middot; <a href="compare">Compare</a> &middot; <a href="watchlist">Watchlist</a> &middot; <a href="glossary">Glossary</a> &middot; <a href="methodology">Methodology &amp; data</a> · Built for educational verification demos.</p>
     <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K command palette · j/k move between claims · ? all shortcuts.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
@@ -764,9 +769,9 @@
   </ul>
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
-<script defer src="calendar-lib.js?v=20261219e"></script>
-<script defer src="library.js?v=20261219e"></script>
-<script defer src="app.js?v=20261219e"></script>
-<script defer src="identity.js?v=20261219e"></script>
+<script defer src="calendar-lib.js?v=20261229a"></script>
+<script defer src="library.js?v=20261229a"></script>
+<script defer src="app.js?v=20261229a"></script>
+<script defer src="identity.js?v=20261229a"></script>
 </body>
 </html>
