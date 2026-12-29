@@ -294,7 +294,7 @@
     els.kpiGrid.appendChild(isNum(ttm.gross_margin_pct)
       ? kpiCard(formatPct(ttm.gross_margin_pct),
           "Gross margin (TTM)",
-          "Gross profit " + formatMoneyCompact(ttm.gross_profit) +
+          "Gross profit " + formatMoneyCompact(ttm.gross_profit_total) +
           " on revenue; " + formatPp(cmp.gross_margin_pp) +
           " against the prior twelve months.")
       : kpiCard("Not available", "Gross margin (TTM)",
@@ -400,7 +400,7 @@
       }
     }
     bit("revenue", ttm.revenue, prior.revenue);
-    bit("gross profit", ttm.gross_profit, prior.gross_profit);
+    bit("gross profit", ttm.gross_profit_total, prior.gross_profit_total);
     bit("operating income", ttm.operating_income,
         prior.operating_income);
     bit("net income", ttm.net_income, prior.net_income);
@@ -851,7 +851,8 @@
       "opex_ratio_pct", "revenue_yoy_pct", "revenue_seq_pct",
       "opex_growth_yoy_pct", "operating_leverage_gap_pp",
       "incremental_operating_margin_pct",
-      "effective_tax_rate_pct", "sga_total", "opex_total"];
+      "effective_tax_rate_pct", "sga_total", "opex_total",
+      "gross_profit_total"];
     var header = ["ticker", "period_end", "label"]
       .concat(METRIC_ORDER).concat(derivedKeys);
     var lines = [header.map(csvCell).join(",")];

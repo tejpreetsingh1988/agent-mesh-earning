@@ -240,3 +240,15 @@ def test_stale_revenue_tag_unavailable_not_current():
     assert p["status"] == "unavailable"
     assert p["reason"]["code"] == "stale_xbrl_history"
     assert p["summary"] is None
+
+
+def test_gross_profit_derived_from_cogs_when_untagged():
+    extras = _extras()
+    extras.pop("gross_profit")
+    p = _payload(extras)
+    latest = p["quarters"][0]["derived"]
+    # Revenue 100 - COGS 40 = 60 derived gross profit.
+    assert latest["gross_profit_total"] == 60e9
+    assert latest["gross_margin_pct"] == 60.0
+    assert "Revenue minus cost of revenue" in latest["gross_profit_basis"]
+    assert p["summary"]["ttm"]["gross_margin_pct"] == 60.0

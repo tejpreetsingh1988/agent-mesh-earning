@@ -193,6 +193,23 @@ def _metric_cell(cik: int, tag, row) -> dict | None:
     return cell
 
 
+def _gross_profit_total(val: dict):
+    """Gross profit as filed, else revenue minus cost of revenue
+    (WMT/COST/CVX/BROS tag COGS but no GrossProfit line).
+    Returns (value, basis)."""
+    filed = val.get("gross_profit")
+    if filed is not None:
+        return filed, "Gross profit as filed."
+    revenue, cost = val.get("revenue"), val.get("cost_of_revenue")
+    if revenue is not None and cost is not None:
+        return (round(revenue - cost, 2),
+                "Revenue minus cost of revenue, both as filed — "
+                "the filer does not tag a gross-profit line.")
+    return None, ("No gross profit or cost-of-revenue concept is "
+                  "tagged comparably (expected for banks and "
+                  "insurers).")
+
+
 def _sga_total(val: dict):
     """SG&A as filed, or selling/marketing + general/admin where
     the filer splits it.  Returns (value, basis)."""
@@ -223,7 +240,8 @@ def _opex_total(val: dict):
     filed = val.get("operating_expenses")
     if filed is not None:
         return filed, "Operating expenses as filed."
-    gross, op = val.get("gross_profit"), val.get("operating_income")
+    gross, _gb = _gross_profit_total(val)
+    op = val.get("operating_income")
     if gross is not None and op is not None:
         return (round(gross - op, 2),
                 "Gross profit minus operating income, both as "
@@ -240,9 +258,11 @@ def _margins(val: dict) -> dict:
     sga, sga_basis = _sga_total(val)
     opex, opex_basis = _opex_total(val)
     pretax, tax = val.get("pretax_income"), val.get("income_tax")
+    gross_total, gross_basis = _gross_profit_total(val)
     return {
-        "gross_margin_pct": _pct_of_positive(
-            val.get("gross_profit"), revenue),
+        "gross_profit_total": gross_total,
+        "gross_profit_basis": gross_basis,
+        "gross_margin_pct": _pct_of_positive(gross_total, revenue),
         "operating_margin_pct": _pct_of_positive(
             val.get("operating_income"), revenue),
         "net_margin_pct": _pct_of_positive(
