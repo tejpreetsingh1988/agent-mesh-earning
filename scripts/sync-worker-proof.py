@@ -175,7 +175,7 @@ def _orchestrator() -> None:
            "ownership.py", "history.py", "dividends.py", "shareholder_yield.py",
            "past_reactions.py", "calendar.py", "news_rss.py", "edgar.py", "filings.py",
            "filing_diff.py", "insider_radar.py", "earnings_quality.py",
-           "balance_sheet.py", "cash_flow_anatomy.py",
+           "balance_sheet.py", "cash_flow_anatomy.py", "margin_anatomy.py",
            # history.py -> async_tools.py, whose closure is
            # stdlib-only (same set the critic proof vendors):
            "async_tools.py", "edgar_facts.py", "consensus.py", "transcript.py",

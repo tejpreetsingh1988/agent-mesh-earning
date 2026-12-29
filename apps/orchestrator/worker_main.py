@@ -45,6 +45,7 @@ from mesh.insider_radar import insider_radar_cached
 from mesh.earnings_quality import earnings_quality_cached
 from mesh.balance_sheet import balance_sheet_cached
 from mesh.cash_flow_anatomy import cash_flow_anatomy_cached
+from mesh.margin_anatomy import margin_anatomy_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -1008,6 +1009,37 @@ async def cash_flow_anatomy(ticker: str = "", request: Request = None):
         })
     try:
         data = await cash_flow_anatomy_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
+
+
+@app.api_route("/margin-anatomy", methods=["GET", "HEAD"])
+async def margin_anatomy(ticker: str = "", request: Request = None):
+    """Margin & Operating Leverage Anatomy: 12 quarters of SEC XBRL
+    income-statement facts anchored on revenue — gross, operating
+    and net margin, R&D and SG&A intensity, opex ratio, revenue
+    growth, operating leverage, incremental operating margin and
+    effective tax rate — computed deterministically in
+    mesh/margin_anatomy.py. Every metric cell links to its SEC
+    filing; missing concepts stay missing. Successful scans cache
+    for one hour; unavailable states cache briefly; upstream
+    errors carry a top-level error so the shared cache helper
+    shortens them to 30 seconds. HEAD does not trigger SEC work.
+    Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await margin_anatomy_cached(ticker)
     except ValueError as e:
         return JSONResponse(status_code=400, content={
             "status": "error",

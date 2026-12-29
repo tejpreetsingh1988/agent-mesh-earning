@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Margin &amp; Operating Leverage Anatomy — Where Does Revenue Go? | Earnings Ledger</title>
+<meta name="description" content="Twelve quarters of SEC XBRL income-statement facts for one company: gross, operating, and net margin, R&D and SG&A intensity, opex ratio, revenue growth, operating leverage, incremental operating margin, and effective tax rate. Every number source-linked, flags framed as questions. No score, no recommendation.">
+
+<meta property="og:title" content="Margin &amp; Operating Leverage Anatomy">
+<meta property="og:description" content="Where each revenue dollar goes over 12 quarters of SEC XBRL facts — margins, cost intensity, operating leverage, and incremental margin. Every number links to its SEC source; flags are questions, never a verdict.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/margin-anatomy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Margin &amp; Operating Leverage Anatomy">
+<meta name="twitter:description" content="Margins, cost intensity, and operating leverage over 12 quarters of SEC XBRL facts. Flags are questions, never a score.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/margin-anatomy">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261219e"></script>
+<link rel="stylesheet" href="styles.css?v=20261219e">
+<link rel="stylesheet" href="margin-anatomy.css?v=20261228b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261219e">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Margin Anatomy","item":"https://earningsbrief.pages.dev/margin-anatomy"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Margin Anatomy</a>
+<div class="shell margin-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link is-active" aria-current="page">Margins</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Margin Anatomy</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="ma-hero">
+    <div class="ma-hero-copy">
+      <p class="eyebrow">SEC XBRL company facts · 12 quarters · source-linked</p>
+      <h1>Margin Anatomy <span>Where does each revenue dollar go?</span></h1>
+      <p class="ma-lede">Revenue growth is only half the story — the other half is what it costs to earn it. This page dissects <strong>twelve quarters of the income statement</strong>: gross, operating, and net margin, what R&amp;D and SG&amp;A take, whether costs are growing faster than revenue, and how much of each new revenue dollar drops through to operating income.</p>
+      <ul class="ma-proof-points" aria-label="How Margin Anatomy works">
+        <li><strong>Source proof</strong><span>Every number traces to an XBRL fact in an SEC filing — tag, form, filed date, and accession are shown per quarter.</span></li>
+        <li><strong>Leverage, measured</strong><span>Revenue growth against opex growth, and incremental operating margin on the year-on-year revenue change — formulas stated, gaps shown as gaps.</span></li>
+        <li><strong>Questions, not verdicts</strong><span>Flags ask what to check next. There is no margin score and no recommendation, by design.</span></li>
+      </ul>
+    </div>
+
+    <section class="card ma-search-card" aria-labelledby="ma-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="ma-search-heading">Dissect the last 12 quarters</h2>
+      <form id="ma-form" class="ma-form">
+        <label class="label" for="ma-ticker">Ticker symbol</label>
+        <div class="ma-search-row">
+          <input id="ma-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="ma-form-hint ma-status">
+          <button class="btn-primary" id="ma-submit" type="submit">Run Anatomy</button>
+        </div>
+        <p class="hint" id="ma-form-hint">Deep-linkable as <code>/margin-anatomy?ticker=MSFT</code>. First load can take a few seconds while SEC company facts are fetched; repeat views are cached.</p>
+      </form>
+      <div class="ma-quick" aria-label="Example tickers">
+        <span>Try</span>
+        <button type="button" class="chip ma-quick-btn" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip ma-quick-btn" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip ma-quick-btn" data-ticker="WMT">WMT</button>
+        <button type="button" class="chip ma-quick-btn" data-ticker="BROS">BROS</button>
+      </div>
+      <div class="ma-method-note">
+        <strong>Reading it honestly</strong>
+        <span>A falling margin can be investment, mix, or trouble — the flags ask which, they do not decide. Banks and insurers file no classified gross profit, so those margins stay honestly missing.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card ma-status-card" id="ma-status-card" aria-labelledby="ma-status-heading">
+    <div class="ma-status-head">
+      <div>
+        <p class="eyebrow">Live SEC facts scan</p>
+        <h2 id="ma-status-heading" tabindex="-1">Loading Margin Anatomy…</h2>
+      </div>
+      <span class="tag tag-blue" id="ma-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="ma-status" role="status" aria-live="polite">Fetching SEC XBRL company facts and aligning twelve quarters of revenue, margins, and operating costs.</p>
+    <div class="ma-loading-bars" id="ma-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="ma-status-actions" class="ma-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="ma-retry">Retry</button>
+      <a class="btn-secondary ma-action-link" href="margin-anatomy?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="ma-results" hidden aria-labelledby="ma-results-heading">
+    <div class="ma-summary-head">
+      <div>
+        <p class="eyebrow" id="ma-company-eyebrow">Margin Anatomy</p>
+        <h2 id="ma-results-heading" tabindex="-1">Margins</h2>
+        <p class="ma-generated" id="ma-generated"></p>
+      </div>
+      <div class="ma-summary-actions">
+        <a class="btn-secondary ma-action-link" id="ma-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <a class="btn-secondary ma-action-link" id="ma-cashflow-link" href="cash-flow-anatomy?ticker=MSFT">Cash Flow Anatomy</a>
+        <a class="btn-secondary ma-action-link" id="ma-quality-link" href="earnings-quality?ticker=MSFT">Quality X-Ray</a>
+        <button type="button" class="btn-secondary" id="ma-csv">Download CSV</button>
+        <button type="button" class="btn-secondary" id="ma-copy-summary">Copy summary</button>
+        <button type="button" class="btn-secondary" id="ma-print">Print Anatomy</button>
+      </div>
+    </div>
+    <p class="ma-copy-status" id="ma-copy-status" role="status" aria-live="polite"></p>
+
+    <p class="ma-window-line" id="ma-window-line"></p>
+    <div class="ma-kpi-grid" id="ma-kpi-grid" aria-label="Trailing-twelve-month margin indicators"></div>
+    <p class="ma-growth-line" id="ma-prior-line" hidden></p>
+
+    <section class="card ma-card" aria-labelledby="ma-flags-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Questions to ask</p>
+          <h3 id="ma-flags-heading">Flags — prompts, not verdicts</h3>
+        </div>
+        <span class="tag tag-gray">Fixed thresholds · no score</span>
+      </div>
+      <p class="ma-card-sub">Each flag below fired because a deterministic threshold was crossed in the SEC facts. A flag is a reason to open the filing and ask why — investment cycles, deal years, and mix shifts explain many of them. Nothing here rates the company.</p>
+      <div id="ma-flags-list"></div>
+    </section>
+
+    <section class="card ma-card" aria-labelledby="ma-bridge-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Revenue bridge · trailing twelve months</p>
+          <h3 id="ma-bridge-heading">Where each revenue dollar went</h3>
+        </div>
+        <span class="tag tag-gray">Filed amounts · % of revenue</span>
+      </div>
+      <p class="ma-card-sub">Trailing-twelve-month filed amounts as percents of trailing revenue. The residual is a real remainder — other operating expense lines the filer tags separately — disclosed, never plugged into a named line. A missing row means the filer does not tag that concept comparably; it is not zero.</p>
+      <div class="ma-su-list" id="ma-bridge-list"></div>
+      <div class="ma-empty" id="ma-bridge-empty" hidden></div>
+    </section>
+
+    <section class="card ma-card" aria-labelledby="ma-chart-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Twelve quarters</p>
+          <h3 id="ma-chart-heading">Margin lines against revenue</h3>
+        </div>
+        <span class="tag tag-gray">Discrete quarters · gaps are real gaps</span>
+      </div>
+      <div class="ma-chart-legend" aria-hidden="true">
+        <span class="ma-legend-gross">Gross margin</span>
+        <span class="ma-legend-operating">Operating margin</span>
+        <span class="ma-legend-net">Net margin</span>
+        <span class="ma-legend-revenue">Revenue (bars, right scale)</span>
+      </div>
+      <div class="ma-chart-wrap" id="ma-margin-chart" role="img" aria-label="Line chart of quarterly gross, operating, and net margin percent with revenue bars. The quarter table below lists the underlying values."></div>
+      <p class="ma-chart-note">A break in a line means that margin could not be built for the quarter — for example a bank with no classified gross profit — never a zero. Exact values are in the quarter table.</p>
+    </section>
+
+    <section class="card ma-card" aria-labelledby="ma-table-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every quarter, every number</p>
+          <h3 id="ma-table-heading">Quarter table</h3>
+        </div>
+        <span class="tag tag-gray">† derived — hover for the derivation</span>
+      </div>
+      <p class="ma-card-sub">Values are discrete quarters from SEC XBRL facts; Q4 is the full year minus nine months and year-to-date rows are differenced only to fill gaps, and those cells are marked derived under “Sources”. Expand “Sources” on any row for the XBRL tag, form, filed date, and accession behind each metric.</p>
+      <div class="ma-controls">
+        <div class="ma-filter-group" role="group" aria-label="Quarter table order">
+          <span class="ma-controls-label" aria-hidden="true">Order</span>
+          <button type="button" class="ma-chip-btn ma-order-btn is-on" data-order="newest" aria-pressed="true">Newest first</button>
+          <button type="button" class="ma-chip-btn ma-order-btn" data-order="oldest" aria-pressed="false">Oldest first</button>
+          <button type="button" class="ma-chip-btn" id="ma-prov-toggle" aria-pressed="false">Expand all sources</button>
+        </div>
+      </div>
+      <p class="ma-result-count" id="ma-table-count" role="status" aria-live="polite"></p>
+      <div class="ma-table-wrap">
+        <table class="ma-table" id="ma-quarter-table">
+          <caption class="ma-visually-hidden">Quarterly revenue, revenue growth year-on-year, gross margin, operating margin, net margin, R&amp;D intensity, SG&amp;A intensity, opex ratio, and incremental operating margin, each linked to its SEC source</caption>
+          <thead><tr>
+            <th scope="col">Quarter</th>
+            <th scope="col" class="ma-num">Revenue</th>
+            <th scope="col" class="ma-num">Rev YoY</th>
+            <th scope="col" class="ma-num">Gross margin</th>
+            <th scope="col" class="ma-num">Operating margin</th>
+            <th scope="col" class="ma-num">Net margin</th>
+            <th scope="col" class="ma-num">R&amp;D % rev</th>
+            <th scope="col" class="ma-num">SG&amp;A % rev</th>
+            <th scope="col" class="ma-num">Opex ratio</th>
+            <th scope="col" class="ma-num">Incremental margin</th>
+            <th scope="col">Source</th>
+          </tr></thead>
+          <tbody id="ma-quarter-tbody"></tbody>
+        </table>
+      </div>
+      <div class="ma-empty" id="ma-quarter-empty" hidden></div>
+    </section>
+
+    <section class="card ma-card" aria-labelledby="ma-coverage-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Provenance</p>
+          <h3 id="ma-coverage-heading">What was found — and what was not</h3>
+        </div>
+        <span class="tag tag-gray">XBRL tags named</span>
+      </div>
+      <p class="ma-card-sub">A metric is only shown when a matching XBRL fact exists in the company’s SEC filings. Metrics that could not be found are listed with the tags that were tried, so an empty cell is an auditable absence — never a silent estimate.</p>
+      <div class="ma-coverage-grid">
+        <div>
+          <h4 class="ma-coverage-title">Available metrics</h4>
+          <ul class="ma-coverage-list" id="ma-coverage-available"></ul>
+          <div class="ma-empty" id="ma-coverage-available-empty" hidden></div>
+        </div>
+        <div>
+          <h4 class="ma-coverage-title">Missing metrics</h4>
+          <ul class="ma-coverage-list" id="ma-coverage-missing"></ul>
+          <div class="ma-empty" id="ma-coverage-missing-empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card ma-card" aria-labelledby="ma-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="ma-method-heading">Formulas, stated plainly</h3>
+      <div class="ma-formula-grid">
+        <article><h4>Discrete quarters</h4><p>Income-statement quarters are filed directly in 10-Qs; Q4 is the full year minus nine months, and year-to-date rows are differenced within a fiscal year only to fill gaps. Differenced cells are marked derived with the subtraction shown.</p></article>
+        <article><h4>Margins &amp; intensity</h4><p>Gross, operating, and net profit divided by revenue; R&amp;D, SG&amp;A, and total opex as percents of revenue. Shown only when revenue is positive. SG&amp;A is the combined line as filed, or selling &amp; marketing plus general &amp; administrative where the filer splits it.</p></article>
+        <article><h4>Operating leverage</h4><p>Revenue growth minus opex growth, year-on-year, in percentage points. Positive means revenue is outgrowing costs; negative means costs are outgrowing revenue. Opex is as filed, else gross profit minus operating income — never revenue minus operating income, which is not opex for banks.</p></article>
+        <article><h4>Incremental margin</h4><p>Change in operating income year-on-year divided by the change in revenue. Above the operating margin, growth drops through at a richer rate; negative while revenue grows means costs absorbed more than the new revenue. Volatile when the revenue change is small.</p></article>
+        <article><h4>Effective tax rate</h4><p>Income tax expense divided by pre-tax income, shown only when pre-tax income is positive. Discrete tax items can move a single quarter far from the statutory rate; the trailing rate is the steadier read.</p></article>
+        <article><h4>Revenue bridge</h4><p>Cost of revenue, R&amp;D, and SG&amp;A as percents of trailing revenue, with the residual — revenue minus those parts and operating income — disclosed as other operating expense. One tag per concept is used; the coverage section names it.</p></article>
+      </div>
+      <ul class="ma-limitations" id="ma-limitations"></ul>
+      <p class="meta" id="ma-source-line"></p>
+      <p class="meta">Educational demo, not investment advice. Margins are seasonal and mix-driven; a single quarter proves little either way. Verify material figures in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="earnings-quality">Quality X-Ray</a> · <a href="balance-sheet">Balance Sheet X-Ray</a> · <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261219e"></script>
+<script defer src="margin-anatomy.js?v=20261228b"></script>
+</body>
+</html>
