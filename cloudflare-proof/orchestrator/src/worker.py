@@ -47,6 +47,7 @@ from mesh.balance_sheet import balance_sheet_cached
 from mesh.cash_flow_anatomy import cash_flow_anatomy_cached
 from mesh.margin_anatomy import margin_anatomy_cached
 from mesh.per_share_anatomy import per_share_anatomy_cached
+from mesh.filing_cadence import filing_cadence_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -1076,6 +1077,40 @@ async def per_share(ticker: str = "", request: Request = None):
         })
     try:
         data = await per_share_anatomy_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
+
+
+@app.api_route("/filing-cadence", methods=["GET", "HEAD"])
+async def filing_cadence(ticker: str = "", request: Request = None):
+    """Disclosure & Filing Cadence Tracker: SEC submissions-feed
+    metadata only — periodic-report lag (period end to filed)
+    for the last ~12 10-Q/10-K reports with median and trend vs
+    the company's own history, Item 2.02 earnings-release gaps,
+    8-K item mix trailing 12 months, amendments, NT late-filing
+    notices, Item 4.02 non-reliance flags, days since the last
+    filing, and filing frequency by form group — computed
+    deterministically in mesh/filing_cadence.py. Foreign 6-K/
+    20-F filers get a labelled foreign view, never fake
+    quarterly lags. Every row links to its SEC filing.
+    Successful scans cache for one hour; unavailable states
+    cache briefly; upstream errors carry a top-level error so
+    the shared cache helper shortens them to 30 seconds. HEAD
+    does not trigger SEC work. Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await filing_cadence_cached(ticker)
     except ValueError as e:
         return JSONResponse(status_code=400, content={
             "status": "error",
