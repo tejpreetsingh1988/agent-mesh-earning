@@ -3252,3 +3252,60 @@ dialog.shortcuts-dialog,.shortcuts-dialog{max-height:min(80dvh,640px)}
 @media (prefers-reduced-motion:reduce){.labs-switcher-link{transition:none}}
 @media (forced-colors:active){.labs-switcher-link{border:1px solid ButtonText}.labs-switcher-link.is-current{outline:2px solid Highlight;outline-offset:-2px}}
 @media print{.labs-switcher{display:none!important}}
+
+/* Daily UI/UX improvement (Dec 30, 2026): sticky lab-table
+   headers + sticky first column. Long lab tables now scroll
+   inside their card with the header row and row labels pinned,
+   instead of scrolling the whole page and losing column meaning
+   (most felt at 360px, where tables also scroll sideways).
+   Print returns to static, fully expanded tables. */
+.bs-table-wrap,.ca-table-wrap,.cf-table-wrap,.eq-table-wrap,
+.fc-table-wrap,.ir-table-wrap,.ma-table-wrap,.ps-table-wrap,
+.me-table-wrap{
+  max-height:min(72vh,760px);overflow:auto;overscroll-behavior:contain;
+  scrollbar-width:thin;border-radius:10px;
+  box-shadow:inset -14px 0 14px -14px rgba(0,0,0,.45)}
+.bs-table thead th,.ca-table thead th,.cf-table thead th,
+.eq-table thead th,.fc-table thead th,.ir-table thead th,
+.ma-table thead th,.ps-table thead th,.me-table thead th{
+  position:sticky;top:0;z-index:3;background:var(--card);
+  box-shadow:0 1px 0 var(--border)}
+.bs-table tbody td:first-child,.ca-table tbody td:first-child,
+.cf-table tbody td:first-child,.eq-table tbody td:first-child,
+.fc-table tbody td:first-child,.ir-table tbody td:first-child,
+.ma-table tbody td:first-child,.ps-table tbody td:first-child,
+.me-table tbody td:first-child,
+.bs-table thead th:first-child,.ca-table thead th:first-child,
+.cf-table thead th:first-child,.eq-table thead th:first-child,
+.fc-table thead th:first-child,.ir-table thead th:first-child,
+.ma-table thead th:first-child,.ps-table thead th:first-child,
+.me-table thead th:first-child{
+  position:sticky;left:0;z-index:2;background:var(--card);
+  box-shadow:1px 0 0 var(--border)}
+.bs-table thead th:first-child,.ca-table thead th:first-child,
+.cf-table thead th:first-child,.eq-table thead th:first-child,
+.fc-table thead th:first-child,.ir-table thead th:first-child,
+.ma-table thead th:first-child,.ps-table thead th:first-child,
+.me-table thead th:first-child{z-index:4}
+@media (forced-colors:active){
+  .bs-table thead th,.ca-table thead th,.cf-table thead th,
+  .eq-table thead th,.fc-table thead th,.ir-table thead th,
+  .ma-table thead th,.ps-table thead th,.me-table thead th{
+    background:Canvas;border-bottom:2px solid CanvasText}
+  .bs-table-wrap,.ca-table-wrap,.cf-table-wrap,.eq-table-wrap,
+  .fc-table-wrap,.ir-table-wrap,.ma-table-wrap,.ps-table-wrap,
+  .me-table-wrap{box-shadow:none;border:1px solid CanvasText}
+}
+@media print{
+  .bs-table-wrap,.ca-table-wrap,.cf-table-wrap,.eq-table-wrap,
+  .fc-table-wrap,.ir-table-wrap,.ma-table-wrap,.ps-table-wrap,
+  .me-table-wrap{max-height:none;overflow:visible;box-shadow:none}
+  .bs-table thead th,.ca-table thead th,.cf-table thead th,
+  .eq-table thead th,.fc-table thead th,.ir-table thead th,
+  .ma-table thead th,.ps-table thead th,.me-table thead th,
+  .bs-table tbody td:first-child,.ca-table tbody td:first-child,
+  .cf-table tbody td:first-child,.eq-table tbody td:first-child,
+  .fc-table tbody td:first-child,.ir-table tbody td:first-child,
+  .ma-table tbody td:first-child,.ps-table tbody td:first-child,
+  .me-table tbody td:first-child{position:static;box-shadow:none}
+}
