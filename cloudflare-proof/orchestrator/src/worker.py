@@ -48,6 +48,7 @@ from mesh.cash_flow_anatomy import cash_flow_anatomy_cached
 from mesh.margin_anatomy import margin_anatomy_cached
 from mesh.per_share_anatomy import per_share_anatomy_cached
 from mesh.filing_cadence import filing_cadence_cached
+from mesh.capital_allocation import capital_allocation_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -1111,6 +1112,39 @@ async def filing_cadence(ticker: str = "", request: Request = None):
         })
     try:
         data = await filing_cadence_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
+
+
+@app.api_route("/capital-allocation", methods=["GET", "HEAD"])
+async def capital_allocation(ticker: str = "", request: Request = None):
+    """Capital Allocation Anatomy: 12 quarters of SEC XBRL facts
+    anchored on operating cash flow — cash deployment (capex +
+    acquisitions + buybacks + dividends paid) and its mix, each
+    use as a percent of OCF, R&D as expensed reinvestment (never
+    double-counted into deployment), reinvestment ratio,
+    shareholder return against free cash flow, net debt flow —
+    computed deterministically in mesh/capital_allocation.py.
+    Every metric cell links to its SEC filing; missing concepts
+    stay missing. Successful scans cache for one hour;
+    unavailable states cache briefly; upstream errors carry a
+    top-level error so the shared cache helper shortens them to
+    30 seconds. HEAD does not trigger SEC work. Only an invalid
+    ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await capital_allocation_cached(ticker)
     except ValueError as e:
         return JSONResponse(status_code=400, content={
             "status": "error",
