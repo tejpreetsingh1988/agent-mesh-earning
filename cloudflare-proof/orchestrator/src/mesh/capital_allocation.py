@@ -550,8 +550,6 @@ def build_capital_allocation_payload(
         entry = extras.get(metric)
         if entry and entry.get("rows"):
             series[metric] = (entry.get("tag"), entry["rows"])
-    tagged = set(series)
-
     anchor_rows = series.get("operating_cash_flow", (None, []))[1]
     period_ends = []
     for row in anchor_rows:
@@ -565,6 +563,15 @@ def build_capital_allocation_payload(
         metric: {r["period_end"]: r for r in rows
                  if r.get("period_end")}
         for metric, (_tag, rows) in series.items()
+    }
+
+    # A concept counts as tagged only if a row aligns to a shown
+    # quarter.  Rows that exist solely outside the window (an old
+    # acquisition, a retired debt line) must not block deployment
+    # totals for the shown quarters — coverage lists them missing.
+    tagged = {
+        metric for metric in METRIC_LABELS
+        if any(pe in by_period.get(metric, {}) for pe in period_ends)
     }
 
     quarters = []

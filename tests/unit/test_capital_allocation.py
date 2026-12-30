@@ -249,3 +249,19 @@ def test_coverage_names_tags_tried():
         "ResearchAndDevelopmentExpense"]
     available = {m["metric"] for m in data["coverage"]["available"]}
     assert "operating_cash_flow" in available
+
+
+def test_stale_unaligned_acquisitions_do_not_block_deployment():
+    # Rows exist under the tag but none align to the shown
+    # quarters (an old deal): deployment must still build from
+    # the aligned uses, and coverage lists acquisitions missing.
+    old = ["2020-09-30", "2020-06-30"]
+    data = _payload(acquisitions={
+        "tag": "PaymentsToAcquireBusinessesNetOfCashAcquired",
+        "rows": _rows([9e9, 9e9], periods=old)})
+    ttm = data["summary"]["ttm"]
+    assert ttm["acquisitions"] is None
+    assert ttm["cash_deployment"] == 80e9  # 40 capex+24 bb+16 div
+    assert ttm["reinvestment"] == 72e9  # capex 40 + R&D 32
+    missing = {m["metric"] for m in data["coverage"]["missing"]}
+    assert "acquisitions" in missing
