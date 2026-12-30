@@ -531,8 +531,12 @@
       (w.history_may_be_truncated
         ? " · TRUNCATED: older archive history was not fully " +
           "read, so counts cover the scanned range only."
-        : " · full requested window covered by the feed range " +
-          "scanned.");
+        : w.actual_from > w.requested_from
+          ? " · the SEC feed for this CIK begins " +
+            formatDate(w.actual_from) + " with no older archive " +
+            "listed, so counts cover that shorter range only."
+          : " · full requested window covered by the feed range " +
+            "scanned.");
 
     var s = data.summary || {};
     if (s.non_reliance_count > 0) {

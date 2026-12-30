@@ -188,6 +188,20 @@ def test_foreign_6k_labelled_uncategorised():
     assert all(c["count"] == 0 for c in p["categories"])
 
 
+def test_short_feed_history_disclosed_not_truncated():
+    rows = [
+        {"form": "6-K", "filed": "2026-12-07", "desc": "Report"},
+        {"form": "6-K", "filed": "2026-12-01", "desc": "Report"},
+    ]
+    p = build_material_events_payload(
+        "BN", "BROOKFIELD CORP", 1001085, _submissions(rows),
+        today=TODAY)
+    assert p["window"]["history_may_be_truncated"] is False
+    assert p["window"]["actual_from"] == "2026-12-01"
+    assert any("feed for this CIK begins 2026-12-01" in text
+               for text in p["limitations"])
+
+
 def test_unknown_filer_unavailable():
     rows = [{"form": "NPORT-P", "filed": "2026-11-01"}]
     p = _payload(rows)

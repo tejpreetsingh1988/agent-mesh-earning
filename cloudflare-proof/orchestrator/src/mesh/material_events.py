@@ -610,6 +610,17 @@ def build_material_events_payload(ticker: str, company_name: str,
             "failed). Counts cover the scanned range only and "
             "may understate the full three years for this very "
             "frequent filer.")
+    if not truncated and oldest_scanned \
+            and oldest_scanned > window_from:
+        limitations.insert(0,
+            f"The SEC submissions feed for this CIK begins "
+            f"{oldest_scanned.isoformat()} and lists no older "
+            "archive files, so the atlas covers "
+            f"{oldest_scanned.isoformat()} to "
+            f"{today.isoformat()} rather than the full "
+            "trailing three years. Earlier events filed under "
+            "a predecessor CIK, if any, are not in this feed "
+            "and are not shown.")
     if filer_kind == "foreign":
         limitations.insert(0,
             "Foreign private issuer view: this filer reports "
