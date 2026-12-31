@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tax Anatomy — What Does the Tax Line Actually Say? | Earnings Ledger</title>
+<meta name="description" content="Twelve quarters of SEC XBRL tax facts for one company: pre-tax income, effective vs cash tax rate, current vs deferred tax mix, deferred tax assets and liabilities, unrecognized tax benefits, valuation allowance, and taxes payable. Every number source-linked, flags framed as questions. No score, no recommendation.">
+
+<meta property="og:title" content="Tax Anatomy">
+<meta property="og:description" content="Effective rate vs cash rate, current vs deferred, deferred balances and unrecognized tax benefits over 12 quarters of SEC XBRL facts. Every number links to its SEC source; flags are questions, never a verdict.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/tax-anatomy">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Tax Anatomy">
+<meta name="twitter:description" content="Effective vs cash tax rate, current/deferred mix, deferred balances, and unrecognized tax benefits over 12 quarters. Flags are questions, never a score.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/tax-anatomy">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20261231b"></script>
+<link rel="stylesheet" href="styles.css?v=20261231b">
+<link rel="stylesheet" href="tax-anatomy.css?v=20261231b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261231b">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Tax Anatomy","item":"https://earningsbrief.pages.dev/tax-anatomy"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Tax Anatomy</a>
+<div class="shell tax-anatomy-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a><a href="per-share" class="top-nav-link">Per-Share</a><a href="filing-cadence" class="top-nav-link">Filing Cadence</a><a href="capital-allocation" class="top-nav-link">Capital Allocation</a><a href="material-events" class="top-nav-link">Material Events</a><a href="tax-anatomy" class="top-nav-link is-active" aria-current="page">Tax Anatomy</a><a href="ownership-atlas" class="top-nav-link">Ownership Atlas</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="labs-switcher" aria-label="Earnings Ledger labs"><span class="labs-switcher-label" aria-hidden="true">Labs</span><div class="labs-switcher-links"><a class="labs-switcher-link" href="filing-diff">Filing Diff</a><a class="labs-switcher-link" href="insider-radar">Insider Radar</a><a class="labs-switcher-link" href="earnings-quality">Quality X-Ray</a><a class="labs-switcher-link" href="balance-sheet">Balance Sheet</a><a class="labs-switcher-link" href="cash-flow-anatomy">Cash Flow</a><a class="labs-switcher-link" href="margin-anatomy">Margins</a><a class="labs-switcher-link" href="per-share">Per-Share</a><a class="labs-switcher-link" href="filing-cadence">Filing Cadence</a><a class="labs-switcher-link" href="capital-allocation">Capital Allocation</a><a class="labs-switcher-link" href="material-events">Material Events</a><a class="labs-switcher-link is-current" href="tax-anatomy" aria-current="page">Tax Anatomy</a><a class="labs-switcher-link" href="ownership-atlas">Ownership Atlas</a></div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Tax Anatomy</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="tx-hero">
+    <div class="tx-hero-copy">
+      <p class="eyebrow">SEC XBRL company facts · 12 quarters · source-linked</p>
+      <h1>Tax Anatomy <span>What does the tax line actually say?</span></h1>
+      <p class="tx-lede">The tax line is where accounting meets cash. This page follows <strong>twelve quarters of pre-tax income</strong> through the effective rate, the cash actually paid, the current-versus-deferred split, and the balance sheet behind them — deferred tax assets and liabilities, unrecognized tax benefits, and the valuation allowance — so you can see whether the rate is a run-rate or a one-off.</p>
+      <ul class="tx-proof-points" aria-label="How Tax Anatomy works">
+        <li><strong>Source proof</strong><span>Every number traces to an XBRL fact in an SEC filing — tag, form, filed date, and accession are shown per quarter.</span></li>
+        <li><strong>Rates with guards</strong><span>Effective and cash rates are shown only on positive pre-tax income. In a loss period they stay missing, with the reason stated — never sign-flipped.</span></li>
+        <li><strong>Questions, not verdicts</strong><span>Flags ask what to check next in the tax footnote. There is no tax score and no recommendation, by design.</span></li>
+      </ul>
+    </div>
+
+    <section class="card tx-search-card" aria-labelledby="tx-search-heading">
+      <p class="eyebrow">Start with a ticker</p>
+      <h2 id="tx-search-heading">Follow the last 12 quarters of tax</h2>
+      <form id="tx-form" class="tx-form">
+        <label class="label" for="tx-ticker">Ticker symbol</label>
+        <div class="tx-search-row">
+          <input id="tx-ticker" name="ticker" type="text" inputmode="text" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="10" value="MSFT" aria-describedby="tx-form-hint tx-status">
+          <button class="btn-primary" id="tx-submit" type="submit">Run Anatomy</button>
+        </div>
+        <p class="hint" id="tx-form-hint">Deep-linkable as <code>/tax-anatomy?ticker=MSFT</code>. First load can take a few seconds while SEC company facts are fetched; repeat views are cached.</p>
+      </form>
+      <div class="tx-quick lab-quick-picks" aria-label="Quick-pick tickers">
+        <span>Try</span>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="MSFT">MSFT</button>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="NVDA">NVDA</button>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="JPM">JPM</button>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="WMT">WMT</button>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="CVX">CVX</button>
+        <button type="button" class="chip tx-quick-btn lab-quick-chip" data-ticker="UNH">UNH</button>
+      </div>
+      <div class="tx-method-note">
+        <strong>Reading it honestly</strong>
+        <span>A low rate can be structure or a settlement; a high cash rate can be timing. The flags ask which — they do not decide.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card tx-status-card" id="tx-status-card" aria-labelledby="tx-status-heading">
+    <div class="tx-status-head">
+      <div>
+        <p class="eyebrow">Live SEC facts scan</p>
+        <h2 id="tx-status-heading" tabindex="-1">Loading Tax Anatomy…</h2>
+      </div>
+      <span class="tag tag-blue" id="tx-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="tx-status" role="status" aria-live="polite">Fetching SEC XBRL company facts and aligning twelve quarters of pre-tax income and tax.</p>
+    <div class="tx-loading-bars" id="tx-loading" aria-hidden="true">
+      <span></span><span></span><span></span>
+    </div>
+    <div id="tx-status-actions" class="tx-status-actions" hidden>
+      <button type="button" class="btn-secondary" id="tx-retry">Retry</button>
+      <a class="btn-secondary tx-action-link" href="tax-anatomy?ticker=MSFT">Open MSFT example</a>
+    </div>
+  </section>
+
+  <section id="tx-results" hidden aria-labelledby="tx-results-heading">
+    <div class="tx-summary-head">
+      <div>
+        <p class="eyebrow" id="tx-company-eyebrow">Tax Anatomy</p>
+        <h2 id="tx-results-heading" tabindex="-1">Tax anatomy</h2>
+        <p class="tx-generated" id="tx-generated"></p>
+      </div>
+      <div class="tx-summary-actions">
+        <a class="btn-secondary tx-action-link" id="tx-briefing-link" href="./?ticker=MSFT">Open verified briefing</a>
+        <a class="btn-secondary tx-action-link" id="tx-margin-link" href="margin-anatomy?ticker=MSFT">Margin Anatomy</a>
+        <a class="btn-secondary tx-action-link" id="tx-balancesheet-link" href="balance-sheet?ticker=MSFT">Balance Sheet X-Ray</a>
+        <button type="button" class="btn-secondary" id="tx-csv">Download CSV</button>
+        <button type="button" class="btn-secondary" id="tx-copy-summary">Copy summary</button>
+        <button type="button" class="btn-secondary" id="tx-print">Print Anatomy</button>
+      </div>
+    </div>
+    <p class="tx-copy-status" id="tx-copy-status" role="status" aria-live="polite"></p>
+
+    <p class="tx-window-line" id="tx-window-line"></p>
+    <div class="tx-kpi-grid" id="tx-kpi-grid" aria-label="Trailing-twelve-month tax indicators"></div>
+    <p class="tx-growth-line" id="tx-prior-line" hidden></p>
+
+    <section class="card tx-card" aria-labelledby="tx-mix-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Current vs deferred</p>
+          <h3 id="tx-mix-heading">What the trailing tax expense is made of</h3>
+        </div>
+        <span class="tag tag-gray">TTM · share of tax expense</span>
+      </div>
+      <p class="tx-card-sub">Each bar is one component of trailing tax expense, sized by its share of the total. Cash taxes paid sits below the line: it is the cash record — settlements, refunds, and instalments included — not a component of the expense, and its bar is scaled to pre-tax income instead.</p>
+      <div id="tx-mix-list"></div>
+      <div class="tx-empty" id="tx-mix-empty" hidden></div>
+    </section>
+
+    <section class="card tx-card" aria-labelledby="tx-flags-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Questions to ask</p>
+          <h3 id="tx-flags-heading">Flags — prompts, not verdicts</h3>
+        </div>
+        <span class="tag tag-gray">Fixed thresholds · no score</span>
+      </div>
+      <p class="tx-card-sub">Each flag below fired because a deterministic threshold was crossed in the SEC facts. A flag is a reason to open the tax footnote and ask why — settlements, valuation-allowance moves, and law changes explain many of them. Nothing here rates the company.</p>
+      <div id="tx-flags-list"></div>
+    </section>
+
+    <section class="card tx-card" aria-labelledby="tx-chart-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Twelve quarters</p>
+          <h3 id="tx-chart-heading">Effective vs cash tax rate, on pre-tax income</h3>
+        </div>
+        <span class="tag tag-gray">Discrete quarters · gaps are real gaps</span>
+      </div>
+      <div class="tx-chart-legend" aria-hidden="true">
+        <span class="tx-legend-pretax">Pre-tax income (bars, left)</span>
+        <span class="tx-legend-eff">Effective rate (line, right)</span>
+        <span class="tx-legend-cash">Cash rate (line, right)</span>
+      </div>
+      <div class="tx-chart-wrap" id="tx-chart" role="img" aria-label="Bar chart of quarterly pre-tax income with effective and cash tax rate lines on a percent scale. Rates are missing in loss quarters. The quarter table below lists the underlying values."></div>
+      <p class="tx-chart-note">Bars are pre-tax income on the dollar scale; lines are the effective and cash tax rates on the percent scale. A missing line segment means the rate was not presented that quarter — pre-tax income was not positive, or the tax fact was not tagged — never a zero. Exact values are in the quarter table.</p>
+    </section>
+
+    <section class="card tx-card" aria-labelledby="tx-table-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every quarter, every number</p>
+          <h3 id="tx-table-heading">Quarter table</h3>
+        </div>
+        <span class="tag tag-gray">† derived — hover for the derivation</span>
+      </div>
+      <p class="tx-card-sub">Flow lines are discrete quarters (year-to-date rows differenced; Q4 is the full year minus nine months, marked derived under “Sources”). Deferred balances, unrecognized tax benefits, and taxes payable are period-end balances, never differenced. Expand “Sources” on any row for the XBRL tag, form, filed date, and accession behind each metric.</p>
+      <div class="tx-controls">
+        <div class="tx-filter-group" role="group" aria-label="Quarter table order">
+          <span class="tx-controls-label" aria-hidden="true">Order</span>
+          <button type="button" class="tx-chip-btn tx-order-btn is-on" data-order="newest" aria-pressed="true">Newest first</button>
+          <button type="button" class="tx-chip-btn tx-order-btn" data-order="oldest" aria-pressed="false">Oldest first</button>
+          <button type="button" class="tx-chip-btn" id="tx-prov-toggle" aria-pressed="false">Expand all sources</button>
+        </div>
+      </div>
+      <p class="tx-result-count" id="tx-table-count" role="status" aria-live="polite"></p>
+      <div class="tx-table-wrap">
+        <table class="tx-table" id="tx-quarter-table">
+          <caption class="tx-visually-hidden">Quarterly pre-tax income, income tax expense, effective and cash tax rates, cash taxes paid, current and deferred tax, net deferred position, and unrecognized tax benefits, each linked to its SEC source</caption>
+          <thead><tr>
+            <th scope="col">Quarter</th>
+            <th scope="col" class="tx-num">Pre-tax income</th>
+            <th scope="col" class="tx-num">Tax expense</th>
+            <th scope="col" class="tx-num">Effective rate</th>
+            <th scope="col" class="tx-num">Cash taxes paid</th>
+            <th scope="col" class="tx-num">Cash rate</th>
+            <th scope="col" class="tx-num">Current tax</th>
+            <th scope="col" class="tx-num">Deferred tax</th>
+            <th scope="col" class="tx-num">Net deferred</th>
+            <th scope="col" class="tx-num">Unrecognized benefits</th>
+            <th scope="col">Source</th>
+          </tr></thead>
+          <tbody id="tx-quarter-tbody"></tbody>
+        </table>
+      </div>
+      <div class="tx-empty" id="tx-quarter-empty" hidden></div>
+    </section>
+
+    <section class="card tx-card" aria-labelledby="tx-coverage-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Provenance</p>
+          <h3 id="tx-coverage-heading">What was found — and what was not</h3>
+        </div>
+        <span class="tag tag-gray">XBRL tags named</span>
+      </div>
+      <p class="tx-card-sub">A metric is only shown when a matching XBRL fact exists in the company’s SEC filings. Metrics that could not be found are listed with the tags that were tried, so an empty cell is an auditable absence — never a silent estimate. Balance-sheet tax facts are often tagged only in the annual 10-K.</p>
+      <div class="tx-coverage-grid">
+        <div>
+          <h4 class="tx-coverage-title">Available metrics</h4>
+          <ul class="tx-coverage-list" id="tx-coverage-available"></ul>
+          <div class="tx-empty" id="tx-coverage-available-empty" hidden></div>
+        </div>
+        <div>
+          <h4 class="tx-coverage-title">Missing metrics</h4>
+          <ul class="tx-coverage-list" id="tx-coverage-missing"></ul>
+          <div class="tx-empty" id="tx-coverage-missing-empty" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card tx-card" aria-labelledby="tx-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="tx-method-heading">Formulas, stated plainly</h3>
+      <div class="tx-formula-grid">
+        <article><h4>Effective tax rate</h4><p>Income tax expense divided by pre-tax income, shown only when pre-tax income is positive. In a loss period the rate is missing with the reason stated — the ratio flips sign and meaning, so no rate is presented. A negative rate on positive income is a net tax benefit.</p></article>
+        <article><h4>Cash tax rate &amp; the gap</h4><p>Cash taxes paid divided by pre-tax income, same guard. Cash paid includes settlements, refunds, and instalments for other years. The gap is cash paid minus tax expense, in dollars and in points of pre-tax income.</p></article>
+        <article><h4>Current vs deferred</h4><p>Each component as a share of total tax expense, shown only when the total is positive. Current plus deferred should reconcile to the total; any gap is shown as filed, never plugged.</p></article>
+        <article><h4>Net deferred position</h4><p>Deferred tax assets, net, minus deferred tax liabilities, net, at the period end — both sides must align. Positive is a net asset (future deductions recognised); negative is a net liability. Jurisdictional netting inside the filed tags is as reported.</p></article>
+        <article><h4>Unrecognized benefits &amp; allowance</h4><p>Unrecognized tax benefits are set against trailing pre-tax income. The valuation allowance is shown against net deferred assets plus the allowance — an approximation of the gross asset not expected to be realised.</p></article>
+        <article><h4>Discrete quarters &amp; balances</h4><p>Flow lines are differenced from year-to-date rows and Q4 is the full year minus nine months — marked derived. Balances align to the quarter end and are never differenced or summed. A stale pre-tax tag (latest quarter over 270 days old) is unavailable, never current.</p></article>
+      </div>
+      <ul class="tx-limitations" id="tx-limitations"></ul>
+      <p class="meta" id="tx-source-line"></p>
+      <p class="meta">Educational demo, not investment advice. Tax is lumpy — settlements and discrete items dominate single quarters; the trailing twelve months are the steadier read. Verify material figures in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="earnings-quality">Quality X-Ray</a> · <a href="balance-sheet">Balance Sheet X-Ray</a> · <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="per-share">Per-Share Anatomy</a> · <a href="filing-cadence">Filing Cadence Tracker</a> · <a href="capital-allocation">Capital Allocation Anatomy</a> · <a href="material-events">Material Events Atlas</a> · <a href="tax-anatomy">Tax Anatomy</a> · <a href="ownership-atlas">Ownership &amp; Control Atlas</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20261231b"></script>
+<script defer src="tax-anatomy.js?v=20261231b"></script>
+</body>
+</html>

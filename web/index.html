@@ -29,13 +29,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
-<script src="theme-init.js?v=20261229b"></script>
-<link rel="stylesheet" href="styles.css?v=20261230b">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261229b">
+<script src="theme-init.js?v=20261231b"></script>
+<link rel="stylesheet" href="styles.css?v=20261231b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261231b">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
   <link rel="manifest" href="manifest.webmanifest">
-<script src="index-init.js?v=20261229b"></script>
+<script src="index-init.js?v=20261231b"></script>
 </head>
 <body>
 <a class="skip-link" href="#search-card">Skip to company search</a>
@@ -52,7 +52,7 @@
       <a href="./" class="top-nav-link nav-home is-active" aria-current="page">Home</a>
       <a href="companies/" class="top-nav-link">Companies</a>
       <a href="calendar" class="top-nav-link">Calendar</a>
-      <a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a><a href="per-share" class="top-nav-link">Per-Share</a><a href="filing-cadence" class="top-nav-link">Filing Cadence</a><a href="capital-allocation" class="top-nav-link">Capital Allocation</a><a href="material-events" class="top-nav-link">Material Events</a>
+      <a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a><a href="per-share" class="top-nav-link">Per-Share</a><a href="filing-cadence" class="top-nav-link">Filing Cadence</a><a href="capital-allocation" class="top-nav-link">Capital Allocation</a><a href="material-events" class="top-nav-link">Material Events</a><a href="tax-anatomy" class="top-nav-link">Tax Anatomy</a><a href="ownership-atlas" class="top-nav-link">Ownership Atlas</a>
       <a href="compare" class="top-nav-link">Compare</a>
       <a href="watchlist" class="top-nav-link">Watchlist</a>
       <a href="glossary" class="top-nav-link" id="nav-glossary-link">Glossary</a>
@@ -93,17 +93,27 @@
         <p class="eyebrow">Shipped this week · one big feature a day, now two</p>
         <h2 id="new-week-heading">New this week</h2>
       </div>
-      <span class="tag tag-blue">Dec 24–30</span>
+      <span class="tag tag-blue">Dec 24–31</span>
     </div>
-    <p class="new-week-sub">Ten new labs landed in seven days — eight SEC-facts anatomies plus a filing-cadence tracker and a material-events atlas. Each one is deterministic, source-linked to the filing behind every number, and honest about what a filer does not tag. Pick a ticker inside any of them.</p>
+    <p class="new-week-sub">Twelve new labs landed in eight days — nine SEC-facts anatomies plus a filing-cadence tracker, a material-events atlas, and an ownership &amp; control atlas. Each one is deterministic, source-linked to the filing behind every number, and honest about what a filer does not tag. Pick a ticker inside any of them.</p>
     <ul class="new-week-grid">
+      <li><a class="new-week-card" href="ownership-atlas?ticker=MSFT">
+        <span class="new-week-date">Dec 31 · today</span>
+        <strong>Ownership &amp; Control Atlas</strong>
+        <span>Who is filing around control — activist 13D vs passive 13G, amendment intensity, and proxy cadence over three years. Filing counts only; holder names are not parsed.</span>
+        <span class="new-week-cta">Open Ownership Atlas &rarr;</span></a></li>
+      <li><a class="new-week-card" href="tax-anatomy?ticker=MSFT">
+        <span class="new-week-date">Dec 31 · today</span>
+        <strong>Tax Anatomy</strong>
+        <span>What the tax line actually says — effective vs cash rate, current vs deferred, deferred balances, and unrecognized tax benefits over 12 quarters.</span>
+        <span class="new-week-cta">Open Tax Anatomy &rarr;</span></a></li>
       <li><a class="new-week-card" href="material-events?ticker=MSFT">
-        <span class="new-week-date">Dec 30 · today</span>
+        <span class="new-week-date">Dec 30</span>
         <strong>Material Events Atlas</strong>
         <span>Three years of 8-Ks decoded — agreements, leadership changes, impairments, guidance, restatements — searchable, categorised, every event SEC-linked.</span>
         <span class="new-week-cta">Open Material Events &rarr;</span></a></li>
       <li><a class="new-week-card" href="capital-allocation?ticker=MSFT">
-        <span class="new-week-date">Dec 30 · today</span>
+        <span class="new-week-date">Dec 30</span>
         <strong>Capital Allocation Anatomy</strong>
         <span>Where the operating cash actually goes — capex, acquisitions, buybacks, dividends, and debt, and how the mix shifted over 12 quarters.</span>
         <span class="new-week-cta">Open Capital Allocation &rarr;</span></a></li>
@@ -585,7 +595,7 @@
 
         <section class="card" id="sec-filings" tabindex="-1" hidden>
           <h3>Recent filings</h3>
-          <p class="meta">Want paragraph-level changes between the latest periodic filing and the prior filing of the same form? <a href="filing-diff">Open Filing Diff</a> and enter the ticker there. Want to see what insiders actually bought and sold in the open market — grants and tax withholding kept separate? <a href="insider-radar">Open Insider &amp; Filing Radar</a>. Want to know whether reported profit is turning into cash — cash conversion, accrual gap, stock comp, capex and capital return over 12 quarters, every number linked to its SEC filing? <a href="earnings-quality">Open Earnings Quality X-Ray</a>. Want liquidity, leverage, and the cash conversion cycle instead? <a href="balance-sheet">Open Balance Sheet X-Ray</a>. Want to follow the cash itself — sources and uses over 12 quarters, with the three cash-flow sections reconciled to the reported change in cash and any residual disclosed? <a href="cash-flow-anatomy">Open Cash Flow Anatomy</a>. Want to know where each revenue dollar goes — margins, R&amp;D and SG&amp;A intensity, operating leverage and incremental margin over 12 quarters? <a href="margin-anatomy">Open Margin Anatomy</a>. Want to know what one share owns — EPS, share-count shrinkage or dilution, and cash flow per share over 12 quarters? <a href="per-share">Open Per-Share Anatomy</a>. Want to know where the operating cash actually goes — capex, acquisitions, buybacks, dividends, and debt against operating cash flow, and how the deployment mix shifted over 12 quarters? <a href="capital-allocation">Open Capital Allocation Anatomy</a>. Want to know what material events it has had to report — three years of 8-Ks decoded into agreements, leadership changes, impairments, and restatements? <a href="material-events">Open Material Events Atlas</a>. Want to know how promptly it files — periodic-report lag against its own median, earnings-release gaps, amendments, late-filing notices, and Item 4.02 non-reliance flags? <a href="filing-cadence">Open Filing Cadence Tracker</a>.</p>
+          <p class="meta">Want paragraph-level changes between the latest periodic filing and the prior filing of the same form? <a href="filing-diff">Open Filing Diff</a> and enter the ticker there. Want to see what insiders actually bought and sold in the open market — grants and tax withholding kept separate? <a href="insider-radar">Open Insider &amp; Filing Radar</a>. Want to know whether reported profit is turning into cash — cash conversion, accrual gap, stock comp, capex and capital return over 12 quarters, every number linked to its SEC filing? <a href="earnings-quality">Open Earnings Quality X-Ray</a>. Want liquidity, leverage, and the cash conversion cycle instead? <a href="balance-sheet">Open Balance Sheet X-Ray</a>. Want to follow the cash itself — sources and uses over 12 quarters, with the three cash-flow sections reconciled to the reported change in cash and any residual disclosed? <a href="cash-flow-anatomy">Open Cash Flow Anatomy</a>. Want to know where each revenue dollar goes — margins, R&amp;D and SG&amp;A intensity, operating leverage and incremental margin over 12 quarters? <a href="margin-anatomy">Open Margin Anatomy</a>. Want to know what one share owns — EPS, share-count shrinkage or dilution, and cash flow per share over 12 quarters? <a href="per-share">Open Per-Share Anatomy</a>. Want to know where the operating cash actually goes — capex, acquisitions, buybacks, dividends, and debt against operating cash flow, and how the deployment mix shifted over 12 quarters? <a href="capital-allocation">Open Capital Allocation Anatomy</a>. Want to know what material events it has had to report — three years of 8-Ks decoded into agreements, leadership changes, impairments, and restatements? <a href="material-events">Open Material Events Atlas</a>. Want to know what the tax line actually says — effective vs cash rate, current vs deferred, and the deferred balances behind them? <a href="tax-anatomy">Open Tax Anatomy</a>. Want to know who is filing around control — activist 13D vs passive 13G holders, amendment clusters, and whether the annual proxy is on cadence? <a href="ownership-atlas">Open Ownership &amp; Control Atlas</a>. Want to know how promptly it files — periodic-report lag against its own median, earnings-release gaps, amendments, late-filing notices, and Item 4.02 non-reliance flags? <a href="filing-cadence">Open Filing Cadence Tracker</a>.</p>
           <div id="filing-filters" class="analyst-controls" role="group" aria-label="Filter filings by form"></div>
           <ul id="b-filings" class="list"></ul>
         </section>
@@ -756,7 +766,7 @@
     <p class="footer-credit footer-credit--demoted">Interface built on the shadcn/ui design system (MIT) — forked at
     <a href="https://github.com/tejpreetsingh1988/ui">tejpreetsingh1988/ui</a>.
     Charts: <a href="https://github.com/chartjs/Chart.js">Chart.js</a> (MIT).
-    <a href="companies/">Companies</a> &middot; <a href="calendar">Calendar</a> &middot; <a href="filing-diff">Filing Diff</a> &middot; <a href="insider-radar">Insider Radar</a> &middot; <a href="earnings-quality">Quality X-Ray</a> &middot; <a href="balance-sheet">Balance Sheet X-Ray</a> &middot; <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="per-share">Per-Share Anatomy</a> &middot; <a href="filing-cadence">Filing Cadence Tracker</a> · <a href="capital-allocation">Capital Allocation Anatomy</a> · <a href="material-events">Material Events Atlas</a> &middot; <a href="compare">Compare</a> &middot; <a href="watchlist">Watchlist</a> &middot; <a href="glossary">Glossary</a> &middot; <a href="methodology">Methodology &amp; data</a> · Built for educational verification demos.</p>
+    <a href="companies/">Companies</a> &middot; <a href="calendar">Calendar</a> &middot; <a href="filing-diff">Filing Diff</a> &middot; <a href="insider-radar">Insider Radar</a> &middot; <a href="earnings-quality">Quality X-Ray</a> &middot; <a href="balance-sheet">Balance Sheet X-Ray</a> &middot; <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="per-share">Per-Share Anatomy</a> &middot; <a href="filing-cadence">Filing Cadence Tracker</a> · <a href="capital-allocation">Capital Allocation Anatomy</a> · <a href="material-events">Material Events Atlas</a> · <a href="tax-anatomy">Tax Anatomy</a> · <a href="ownership-atlas">Ownership &amp; Control Atlas</a> &middot; <a href="compare">Compare</a> &middot; <a href="watchlist">Watchlist</a> &middot; <a href="glossary">Glossary</a> &middot; <a href="methodology">Methodology &amp; data</a> · Built for educational verification demos.</p>
     <p class="meta shortcuts-note">Shortcuts: / search · Esc close/back · Cmd/Ctrl-K command palette · j/k move between claims · ? all shortcuts.
     <button type="button" class="btn-secondary" id="explainer-again">Show the explainer again</button>
     <button type="button" class="btn-secondary" id="glossary-link" aria-expanded="false" aria-controls="glossary-list">Glossary</button></p>
@@ -784,9 +794,9 @@
   </ul>
   <form method="dialog"><button type="submit" class="btn-secondary">Close</button></form>
 </dialog>
-<script defer src="calendar-lib.js?v=20261229b"></script>
-<script defer src="library.js?v=20261229b"></script>
-<script defer src="app.js?v=20261229b"></script>
-<script defer src="identity.js?v=20261229b"></script>
+<script defer src="calendar-lib.js?v=20261231b"></script>
+<script defer src="library.js?v=20261231b"></script>
+<script defer src="app.js?v=20261231b"></script>
+<script defer src="identity.js?v=20261231b"></script>
 </body>
 </html>

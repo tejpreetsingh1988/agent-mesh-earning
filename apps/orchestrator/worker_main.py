@@ -50,6 +50,8 @@ from mesh.per_share_anatomy import per_share_anatomy_cached
 from mesh.filing_cadence import filing_cadence_cached
 from mesh.capital_allocation import capital_allocation_cached
 from mesh.material_events import material_events_cached
+from mesh.tax_anatomy import tax_anatomy_cached
+from mesh.ownership_atlas import ownership_atlas_cached
 from mesh.history import history_for_ticker
 from mesh.dividends import dividends_for_ticker
 from mesh.shareholder_yield import shareholder_yield_for_ticker
@@ -1191,6 +1193,70 @@ async def material_events(ticker: str = "", request: Request = None):
     ttl = 3600 if data.get("status") == "ok" else 900
     return _cached(data, ttl, request)
 
+
+@app.api_route("/tax-anatomy", methods=["GET", "HEAD"])
+async def tax_anatomy(ticker: str = "", request: Request = None):
+    """Tax Anatomy: 12 quarters of SEC XBRL facts anchored on
+    pre-tax income — effective vs cash tax rate (shown only on
+    positive pre-tax income), cash-vs-expense gap, current/
+    deferred mix, net deferred position, unrecognized tax
+    benefits, valuation allowance, taxes payable — computed
+    deterministically in mesh/tax_anatomy.py. Every metric cell
+    links to its SEC filing; missing concepts stay missing.
+    Successful scans cache for one hour; unavailable states
+    cache briefly; upstream errors carry a top-level error so
+    the shared cache helper shortens them to 30 seconds. HEAD
+    does not trigger SEC work. Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await tax_anatomy_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
+
+
+@app.api_route("/ownership-atlas", methods=["GET", "HEAD"])
+async def ownership_atlas(ticker: str = "", request: Request = None):
+    """Ownership & Control Atlas: trailing-three-year SEC
+    ownership and proxy filings (SC 13D/13D/A activist-intent,
+    SC 13G/13G/A passive, DEF 14A, DEFA14A, DEF 14C, PRE 14A)
+    from the submissions feed, bounded archive blocks fetched
+    only when needed — computed in mesh/ownership_atlas.py.
+    Filing counts only: holder names and percentages inside
+    documents are not parsed, so no holder leaderboard is
+    claimed; Forms 3/4/5 counted as context only. Foreign
+    6-K/20-F issuers labelled; truncation disclosed. Every
+    filing links to its SEC document and index. Successful
+    scans cache for one hour; unavailable states cache
+    briefly; upstream errors carry a top-level error so the
+    shared cache helper shortens them to 30 seconds. HEAD
+    does not trigger SEC work. Only an invalid ticker is a 400."""
+    if request is not None and request.method == "HEAD":
+        return Response(status_code=200, headers={
+            "Cache-Control": "public, max-age=3600, stale-while-revalidate=3600",
+            "Content-Type": "application/json",
+        })
+    try:
+        data = await ownership_atlas_cached(ticker)
+    except ValueError as e:
+        return JSONResponse(status_code=400, content={
+            "status": "error",
+            "error": str(e),
+            "reason": {"code": "invalid_ticker", "message": str(e),
+                       "retryable": False},
+        })
+    ttl = 3600 if data.get("status") == "ok" else 900
+    return _cached(data, ttl, request)
 
 @app.api_route("/history", methods=["GET", "HEAD"])
 async def history(ticker: str = "", metric: str = "total_revenue", request: Request = None):

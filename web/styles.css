@@ -3309,3 +3309,21 @@ dialog.shortcuts-dialog,.shortcuts-dialog{max-height:min(80dvh,640px)}
   .ma-table tbody td:first-child,.ps-table tbody td:first-child,
   .me-table tbody td:first-child{position:static;box-shadow:none}
 }
+
+/* Dec 31, 2026 UI/UX: standard quick-pick ticker chips on every
+   lab search card (MSFT, NVDA, JPM, WMT, CVX, UNH). Class-based
+   only; each chip reuses its page's existing quick-button handler,
+   which fills that lab's ticker input and runs the search. */
+.lab-quick-picks{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.lab-quick-chip{min-height:40px;font-family:var(--font-mono);font-size:13px;font-weight:700}
+.lab-quick-chip:focus-visible{outline:2px solid var(--foreground);outline-offset:2px}
+@media (pointer:coarse){.lab-quick-chip{min-height:44px;min-width:44px}}
+@media (prefers-reduced-motion:reduce){.lab-quick-chip{transition:none}}
+@media print{.lab-quick-picks{display:none!important}}
+/* Ownership Atlas table: sticky header/first column like the
+   other labs (Dec 30 UI/UX pattern). */
+.oa-table-wrap{max-height:560px;overflow:auto}
+.oa-table thead th{position:sticky;top:0;z-index:3;background:var(--card);box-shadow:0 1px 0 var(--border)}
+.oa-table thead th:first-child{left:0;z-index:4}
+.oa-table tbody td:first-child{position:sticky;left:0;z-index:2;background:var(--card);box-shadow:1px 0 0 var(--border)}
+@media print{.oa-table-wrap{max-height:none;overflow:visible}.oa-table thead th,.oa-table tbody td:first-child{position:static;box-shadow:none}}
