@@ -3327,3 +3327,32 @@ dialog.shortcuts-dialog,.shortcuts-dialog{max-height:min(80dvh,640px)}
 .oa-table thead th:first-child{left:0;z-index:4}
 .oa-table tbody td:first-child{position:sticky;left:0;z-index:2;background:var(--card);box-shadow:1px 0 0 var(--border)}
 @media print{.oa-table-wrap{max-height:none;overflow:visible}.oa-table thead th,.oa-table tbody td:first-child{position:static;box-shadow:none}}
+
+/* Organized nav (Jan 2, 2027): 19 flat links -> Home/Companies/Calendar/
+   Labs(grouped)/Portfolio/Compare/Watchlist/More. CSS-only menus:
+   hover on desktop, focus-within for keyboard/touch tap. */
+.nav-menu{position:relative;display:inline-flex}
+.nav-menu-btn{background:none;border:0;font:inherit;cursor:pointer}
+.nav-menu-caret{font-size:10px;opacity:.7}
+.nav-menu-panel{position:absolute;top:calc(100% + 8px);right:0;z-index:60;display:none;
+  background:var(--card);border:1px solid var(--border);border-radius:14px;
+  box-shadow:0 18px 48px rgba(0,0,0,.38);padding:14px}
+.nav-menu:hover .nav-menu-panel,.nav-menu:focus-within .nav-menu-panel{display:flex}
+.nav-menu-panel-labs{gap:22px;width:min(92vw,580px)}
+.nav-menu-panel-more{min-width:180px}
+.nav-menu-group{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.nav-menu-heading{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted-foreground);padding:2px 10px 7px;white-space:nowrap}
+.nav-menu-link{color:var(--foreground);text-decoration:none;padding:7px 10px;border-radius:8px;
+  font-size:14px;white-space:nowrap}
+.nav-menu-link:hover,.nav-menu-link:focus-visible{background:var(--muted)}
+.nav-menu-link.is-active{font-weight:700;box-shadow:inset 2px 0 0 var(--accent)}
+.labs-switcher-group{font-size:10px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--muted-foreground);align-self:center;padding:0 2px 0 12px;white-space:nowrap}
+.labs-switcher-group:first-child{padding-left:2px}
+@media (max-width:720px){
+  .nav-menu-panel-labs{flex-direction:column;gap:10px;width:min(92vw,340px);
+    max-height:70vh;overflow:auto}
+  .nav-menu-link{padding:10px}
+}
+@media print{.nav-menu-panel{display:none!important}}
