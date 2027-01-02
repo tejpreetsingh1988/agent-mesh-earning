@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en-CA" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Portfolio Earnings Command Center — Every Holding, One Verified Board | Earnings Ledger</title>
+<meta name="description" content="Up to ten tickers on one board: trailing revenue, profit, operating and free cash flow, cash conversion, margins, capital return, net debt or cash, and quality flags — each from SEC XBRL via Earnings Quality, medians labelled with n. No score, no recommendation.">
+
+<meta property="og:title" content="Portfolio Earnings Command Center">
+<meta property="og:description" content="Ten holdings, one board: cash conversion, FCF margin, capital return, net debt and quality flags from SEC XBRL. Medians labelled with n; flags are questions, never a verdict.">
+<meta property="og:url" content="https://earningsbrief.pages.dev/portfolio">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Earnings Ledger">
+<meta property="og:locale" content="en_CA">
+<meta property="og:image" content="https://earningsbrief.pages.dev/og.png">
+<meta property="og:image:alt" content="Earnings Ledger — verified earnings briefings. Figures traced to SEC filings; withheld claims disclosed.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:image" content="https://earningsbrief.pages.dev/og.png">
+<meta name="twitter:title" content="Portfolio Earnings Command Center">
+<meta name="twitter:description" content="Cash conversion, FCF margin, capital return, net debt and quality flags across up to ten tickers. Flags are questions, never a score.">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Earnings Ledger">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" id="theme-color" content="#0a0a0c">
+<link rel="canonical" href="https://earningsbrief.pages.dev/portfolio">
+
+<link rel="preconnect" href="https://mesh-orchestrator-proof.tejpreetsingh1988.workers.dev" crossorigin>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=JetBrains+Mono:wght@400;600&amp;display=swap" rel="stylesheet">
+<script src="theme-init.js?v=20270101b"></script>
+<link rel="stylesheet" href="styles.css?v=20270101b">
+<link rel="stylesheet" href="portfolio.css?v=20270101b">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20270101b">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="manifest" href="manifest.webmanifest">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Earnings Ledger","item":"https://earningsbrief.pages.dev/"},{"@type":"ListItem","position":2,"name":"Portfolio Earnings Command Center","item":"https://earningsbrief.pages.dev/portfolio"}]}</script>
+</head>
+<body>
+<a class="skip-link" href="#main-content">Skip to Portfolio Command Center</a>
+<div class="shell portfolio-shell">
+<nav class="top-nav" aria-label="Primary navigation">
+<a class="top-nav-brand" href="./"><span class="top-nav-dot" aria-hidden="true"></span><span>Earnings Ledger</span></a>
+<div class="top-nav-links"><a href="./" class="top-nav-link">Home</a><a href="companies/" class="top-nav-link">Companies</a><a href="calendar" class="top-nav-link">Calendar</a><a href="filing-diff" class="top-nav-link">Filing Diff</a><a href="insider-radar" class="top-nav-link">Insider Radar</a><a href="earnings-quality" class="top-nav-link">Quality X-Ray</a><a href="balance-sheet" class="top-nav-link">Balance Sheet</a><a href="cash-flow-anatomy" class="top-nav-link">Cash Flow</a><a href="margin-anatomy" class="top-nav-link">Margins</a><a href="per-share" class="top-nav-link">Per-Share</a><a href="filing-cadence" class="top-nav-link">Filing Cadence</a><a href="capital-allocation" class="top-nav-link">Capital Allocation</a><a href="material-events" class="top-nav-link">Material Events</a><a href="tax-anatomy" class="top-nav-link">Tax Anatomy</a><a href="ownership-atlas" class="top-nav-link">Ownership Atlas</a><a href="lease-anatomy" class="top-nav-link">Lease Anatomy</a><a href="portfolio" class="top-nav-link is-active" aria-current="page">Portfolio</a><a href="compare" class="top-nav-link">Compare</a><a href="watchlist" class="top-nav-link">Watchlist</a><a href="glossary" class="top-nav-link">Glossary</a>
+<button type="button" class="btn-secondary copy-link-btn" id="copy-link-btn">Copy link</button><span class="copy-status" id="copy-link-status" role="status" aria-live="polite"></span>
+<button type="button" class="btn-secondary theme-toggle top-nav-theme" id="theme-toggle" aria-pressed="true"><span class="tt-to-light">Light mode</span><span class="tt-to-dark">Dark mode</span></button>
+</div></nav>
+<nav class="labs-switcher" aria-label="Earnings Ledger labs"><span class="labs-switcher-label" aria-hidden="true">Labs</span><div class="labs-switcher-links"><a class="labs-switcher-link" href="filing-diff">Filing Diff</a><a class="labs-switcher-link" href="insider-radar">Insider Radar</a><a class="labs-switcher-link" href="earnings-quality">Quality X-Ray</a><a class="labs-switcher-link" href="balance-sheet">Balance Sheet</a><a class="labs-switcher-link" href="cash-flow-anatomy">Cash Flow</a><a class="labs-switcher-link" href="margin-anatomy">Margins</a><a class="labs-switcher-link" href="per-share">Per-Share</a><a class="labs-switcher-link" href="filing-cadence">Filing Cadence</a><a class="labs-switcher-link" href="capital-allocation">Capital Allocation</a><a class="labs-switcher-link" href="material-events">Material Events</a><a class="labs-switcher-link" href="tax-anatomy">Tax Anatomy</a><a class="labs-switcher-link" href="ownership-atlas">Ownership Atlas</a><a class="labs-switcher-link" href="lease-anatomy">Lease Anatomy</a><a class="labs-switcher-link is-current" href="portfolio" aria-current="page">Portfolio</a></div></nav>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="./">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Portfolio</span></nav>
+
+<main id="main-content" tabindex="-1">
+  <header class="pf-hero">
+    <div class="pf-hero-copy">
+      <p class="eyebrow">SEC XBRL via Earnings Quality · up to 10 tickers · source-linked</p>
+      <h1>Portfolio Earnings Command Center <span>Every holding, one verified board.</span></h1>
+      <p class="pf-lede">Labs look at one company at a time. This board runs the <strong>Earnings Quality scan across up to ten tickers</strong> — trailing revenue, profit, operating and free cash flow, cash conversion, FCF margin, stock-comp and capex intensity, capital return, net debt or net cash, and every quality flag — then lines them up with labelled medians so the holding that needs a closer look stands out.</p>
+      <ul class="pf-proof-points" aria-label="How the Portfolio Command Center works">
+        <li><strong>Sequential, spaced scans</strong><span>Tickers run one at a time with a pause between them, so SEC is never burst. Progress is shown per ticker and a run can be cancelled.</span></li>
+        <li><strong>Medians with n</strong><span>Every median names how many holdings it covers. A missing figure is excluded and counted, never treated as zero.</span></li>
+        <li><strong>Questions, not verdicts</strong><span>Flag counts are prompts to open the full lab, not a portfolio score. There is no recommendation, by design.</span></li>
+      </ul>
+    </div>
+    <section class="card pf-search-card" aria-labelledby="pf-search-heading">
+      <p class="eyebrow">Build your board</p>
+      <h2 id="pf-search-heading">Up to ten tickers</h2>
+      <form id="pf-form" class="pf-form">
+        <label class="label" for="pf-tickers">Ticker symbols</label>
+        <textarea id="pf-tickers" name="tickers" rows="3" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-describedby="pf-form-hint pf-status">MSFT NVDA JPM WMT CVX UNH</textarea>
+        <div class="pf-search-row">
+          <button class="btn-primary" id="pf-submit" type="submit">Run board</button>
+          <button class="btn-secondary" id="pf-watchlist" type="button">Load my watchlist</button>
+          <button class="btn-secondary" id="pf-cancel" type="button" hidden>Cancel run</button>
+        </div>
+        <p class="hint" id="pf-form-hint">Separate with spaces or commas; duplicates are dropped and the first ten are used. Deep-linkable as <code>/portfolio?tickers=MSFT,NVDA,JPM</code>. First load per ticker can take a few seconds; repeat views are cached for an hour.</p>
+      </form>
+      <div class="pf-method-note">
+        <strong>Reading it honestly</strong>
+        <span>Trailing figures are each company’s own last four reported quarters — period ends differ. The board compares quality, not calendars.</span>
+      </div>
+    </section>
+  </header>
+
+  <section class="card pf-status-card" id="pf-status-card" aria-labelledby="pf-status-heading">
+    <div class="pf-status-head">
+      <div>
+        <p class="eyebrow">Live SEC facts scan</p>
+        <h2 id="pf-status-heading" tabindex="-1">Loading the board…</h2>
+      </div>
+      <span class="tag tag-blue" id="pf-status-tag">Fetching</span>
+    </div>
+    <p class="body-text" id="pf-status" role="status" aria-live="polite">Scanning tickers one at a time.</p>
+    <div class="pf-loading-bars" id="pf-loading" aria-hidden="true"><span></span><span></span><span></span></div>
+    <ul class="pf-progress" id="pf-progress" aria-label="Per-ticker scan progress"></ul>
+  </section>
+
+  <section id="pf-results" hidden aria-labelledby="pf-results-heading">
+    <div class="pf-summary-head">
+      <div>
+        <p class="eyebrow">Portfolio board</p>
+        <h2 id="pf-results-heading" tabindex="-1">Holdings compared</h2>
+        <p class="pf-generated" id="pf-generated"></p>
+      </div>
+      <div class="pf-summary-actions">
+        <button type="button" class="btn-secondary" id="pf-csv">Download CSV</button>
+        <button type="button" class="btn-secondary" id="pf-copy-summary">Copy summary</button>
+        <button type="button" class="btn-secondary" id="pf-print">Print board</button>
+      </div>
+    </div>
+    <p class="pf-copy-status" id="pf-copy-status" role="status" aria-live="polite"></p>
+    <div class="pf-kpi-grid" id="pf-kpi-grid" aria-label="Portfolio medians"></div>
+
+    <section class="card pf-card" aria-labelledby="pf-table-heading">
+      <div class="card-head">
+        <div>
+          <p class="eyebrow">Every holding, every number</p>
+          <h3 id="pf-table-heading">Board table</h3>
+        </div>
+        <span class="tag tag-gray">Trailing 12 months · own period ends</span>
+      </div>
+      <p class="pf-card-sub">Click a column heading to sort. “Flags” counts Earnings Quality flag questions for that holding — open the holding’s Quality X-Ray for the evidence. A dash is an honest absence (untagged, unavailable, or a guard), never a zero.</p>
+      <div class="pf-controls">
+        <div class="pf-filter-group" role="group" aria-label="Board filters">
+          <button type="button" class="pf-chip-btn is-on" id="pf-filter-all" aria-pressed="true">All holdings</button>
+          <button type="button" class="pf-chip-btn" id="pf-filter-flagged" aria-pressed="false">Flagged only</button>
+          <button type="button" class="pf-chip-btn" id="pf-prov-toggle" aria-pressed="false">Expand all flags</button>
+        </div>
+      </div>
+      <p class="pf-result-count" id="pf-table-count" role="status" aria-live="polite"></p>
+      <div class="pf-table-wrap">
+        <table class="pf-table" id="pf-board-table">
+          <caption class="pf-visually-hidden">Trailing-twelve-month revenue, net income, operating and free cash flow, cash and FCF conversion, FCF margin, capital return share, net debt or cash, and quality flag count per holding</caption>
+          <thead><tr id="pf-board-head"></tr></thead>
+          <tbody id="pf-board-tbody"></tbody>
+        </table>
+      </div>
+      <div class="pf-empty" id="pf-board-empty" hidden></div>
+    </section>
+
+    <section class="card pf-card" aria-labelledby="pf-method-heading">
+      <p class="eyebrow">Method &amp; limitations</p>
+      <h3 id="pf-method-heading">Formulas, stated plainly</h3>
+      <div class="pf-formula-grid">
+        <article><h4>Source per holding</h4><p>Each row is that ticker’s Earnings Quality payload: SEC XBRL company facts over its last 12 fiscal quarters, trailing four summed. Every figure traces to the filing links inside the holding’s Quality X-Ray.</p></article>
+        <article><h4>Cash &amp; FCF conversion</h4><p>Operating cash flow and free cash flow (OCF minus capex) divided by net income, trailing. Below 1.0x, profit is not fully turning into cash; the flags ask why.</p></article>
+        <article><h4>Medians</h4><p>The median of the holdings that actually reported the figure, with n shown. Missing and unavailable holdings are excluded and named in the count — never zero-filled.</p></article>
+        <article><h4>Net debt / net cash</h4><p>Tagged total debt minus cash and short-term investments at the latest balance-sheet quarter the Quality scan could align. A dash means debt or cash could not be aligned, not that either is zero.</p></article>
+        <article><h4>Different calendars</h4><p>Trailing windows end on each company’s own latest reported quarter, so period ends differ across rows. This compares earnings quality, not the same calendar year.</p></article>
+        <article><h4>Sequential scans</h4><p>Tickers are fetched one at a time with a pause between requests to respect SEC fair access. Cached tickers return quickly; a cancelled run keeps the rows already scanned, labelled as partial.</p></article>
+      </div>
+      <ul class="pf-limitations" id="pf-limitations"></ul>
+      <p class="meta">Educational demo, not investment advice. Flag counts are questions with disclosed thresholds inside each holding’s lab — they do not rank holdings and there is no portfolio score. Verify material figures in the linked SEC filings before acting on them.</p>
+    </section>
+  </section>
+</main>
+</main>
+
+<footer><p>Educational demo, not investment advice. No buy, sell, or hold recommendation and no price target, by design.</p>
+<p class="footer-credit"><a href="companies/">Companies</a> · <a href="calendar">Calendar</a> · <a href="filing-diff">Filing Diff</a> · <a href="insider-radar">Insider Radar</a> · <a href="earnings-quality">Quality X-Ray</a> · <a href="balance-sheet">Balance Sheet X-Ray</a> · <a href="cash-flow-anatomy">Cash Flow Anatomy</a> · <a href="margin-anatomy">Margin Anatomy</a> · <a href="per-share">Per-Share Anatomy</a> · <a href="filing-cadence">Filing Cadence Tracker</a> · <a href="capital-allocation">Capital Allocation Anatomy</a> · <a href="material-events">Material Events Atlas</a> · <a href="tax-anatomy">Tax Anatomy</a> · <a href="ownership-atlas">Ownership &amp; Control Atlas</a> · <a href="lease-anatomy">Lease &amp; Commitments Anatomy</a> · <a href="portfolio">Portfolio Command Center</a> · <a href="compare">Compare</a> · <a href="watchlist">Watchlist</a> · <a href="glossary">Glossary</a> · <a href="methodology">Methodology &amp; data</a></p></footer>
+</div>
+<script defer src="page-common.js?v=20270101b"></script>
+<script defer src="portfolio.js?v=20270101b"></script>
+</body>
+</html>

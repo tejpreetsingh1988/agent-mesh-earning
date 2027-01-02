@@ -46,3 +46,17 @@ function syncThemeBtn() {
     }
   });
 })();
+
+// UI/UX (Jan 1, 2027): with 14 labs, the current lab in the labs
+// strip is often off-screen on a phone. Scroll the strip (never
+// the page) so the current lab is visible on load, and mark the
+// strip scrollable for assistive tech.
+(function () {
+  var strip = document.querySelector(".labs-switcher-links");
+  var current = strip && strip.querySelector(".is-current");
+  if (!strip || !current) return;
+  strip.setAttribute("tabindex", "0");
+  strip.setAttribute("aria-label", "Labs — scroll sideways for more");
+  var target = current.offsetLeft - (strip.clientWidth - current.clientWidth) / 2;
+  strip.scrollLeft = Math.max(0, target);
+})();
